@@ -1,0 +1,75 @@
+import { cn } from "@/lib/utils";
+
+const TONE_STYLES = {
+  primary: {
+    iconWrap: "bg-brand-soft text-primary",
+  },
+  sky: {
+    iconWrap: "bg-info-soft text-info",
+  },
+  purple: {
+    iconWrap: "bg-purple-soft text-purple",
+  },
+  warning: {
+    iconWrap: "bg-warning-soft text-warning",
+  },
+  success: {
+    iconWrap: "bg-success-soft text-success",
+  },
+  warm: {
+    iconWrap: "bg-purple-soft text-purple",
+  },
+  muted: {
+    iconWrap: "bg-muted text-muted-foreground",
+  },
+};
+
+/**
+ * Kartu statistik KPI operasional ringkas dengan font Poppins dan angka tabular.
+ */
+export function StatCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  tone = "primary",
+  badge,
+  className,
+}) {
+  const style = TONE_STYLES[tone] || TONE_STYLES.primary;
+
+  return (
+    <div className={cn("surface-card p-4 sm:p-5", className)}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground">{title}</p>
+          <p className="font-stat mt-1.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {value}
+          </p>
+        </div>
+
+        {Icon ? (
+          <div
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-xl",
+              style.iconWrap
+            )}
+          >
+            <Icon className="size-4" />
+          </div>
+        ) : null}
+      </div>
+
+      {subtitle || badge ? (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          {subtitle ? (
+            <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+          ) : (
+            <span />
+          )}
+          {badge}
+        </div>
+      ) : null}
+    </div>
+  );
+}

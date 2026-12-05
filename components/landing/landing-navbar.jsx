@@ -1,0 +1,91 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Menu, X } from "lucide-react";
+import { BrandLogo } from "@/components/shared/brand-logo";
+import { buttonVariants } from "@/components/ui/button";
+import { LANDING_NAV_LINKS } from "@/lib/landing-navigation";
+import { cn } from "@/lib/utils";
+
+export function LandingNavbar() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/90">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6">
+        <Link
+          href="/"
+          aria-label="Beranda"
+          className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <BrandLogo size={36} className="size-8 sm:size-9" />
+        </Link>
+
+        <nav
+          aria-label="Navigasi utama"
+          className="hidden items-center gap-6 md:flex"
+        >
+          {LANDING_NAV_LINKS.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="hidden items-center md:flex">
+          <Link
+            href="/login"
+            className={cn(
+              buttonVariants({ variant: "default", size: "default" }),
+              "px-5"
+            )}
+          >
+            Masuk
+          </Link>
+        </div>
+
+        <button
+          type="button"
+          aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((prev) => !prev)}
+          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted md:hidden"
+        >
+          {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+        </button>
+      </div>
+
+      {menuOpen ? (
+        <div className="border-t border-border bg-card px-4 py-3 md:hidden">
+          <nav aria-label="Navigasi seluler" className="flex flex-col gap-1">
+            {LANDING_NAV_LINKS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-foreground transition hover:bg-brand-soft hover:text-primary"
+              >
+                {item.label}
+              </a>
+            ))}
+            <Link
+              href="/login"
+              onClick={() => setMenuOpen(false)}
+              className={cn(
+                buttonVariants({ variant: "default", size: "lg" }),
+                "mt-2 w-full justify-center"
+              )}
+            >
+              Masuk
+            </Link>
+          </nav>
+        </div>
+      ) : null}
+    </header>
+  );
+}

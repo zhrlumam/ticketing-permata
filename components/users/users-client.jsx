@@ -1,0 +1,646 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Eye,
+  KeyRound,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  UserCheck,
+  UserMinus,
+  Users,
+  UserX,
+} from "lucide-react";
+import {
+  FilterDropdown,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
+import { PageHeader } from "@/components/shared/page-header";
+import { StatCard } from "@/components/shared/stat-card";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/components/shared/states";
+import { RoleBadge, StatusBadge } from "@/components/shared/status-badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
+import {
+  CreateUserDialog,
+  EditUserDialog,
+  ResetPasswordDialog,
+  ToggleUserStatusDialog,
+} from "@/components/users/user-dialogs";
+import { ROLES } from "@/lib/rbac-constants";
+import { cn } from "@/lib/utils";
+
+const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+function formatDate(iso) {
+  if (!iso) return "-";
+  return DATE_FORMATTER.format(new Date(iso));
+}
+
+export function UsersClient({
+  initialData,
+  roles,
+  canManageUsers,
+  actorId,
+  actorRoleName,
+}) {
+  const toast = useToast();
+  const [users, setUsers] = useState(initialData.items);
+  const [pagination, setPagination] = useState(initialData.pagination);
+  const [summary, setSummary] = useState(initialData.summary);
+
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [roleId, setRoleId] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState(null);
+  const [resetTarget, setResetTarget] = useState(null);
+  const [statusTarget, setStatusTarget] = useState(null);
+
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchUsers = useCallback(
+    async ({ targetPage, targetSearch, targetRoleId, targetStatus, signal }) => {
+      setLoading(true);
+      setErrorMessage("");
+
+      try {
+        const params = new URLSearchParams({
+          page: String(targetPage),
+          limit: "10",
+          roleId: targetRoleId,
+          status: targetStatus,
+        });
+        if (targetSearch) {
+          params.set("search", targetSearch);
+        }
+
+        const response = await fetch(`/api/users?${params.toString()}`, {
+          signal,
+        });
+        const payload = await response.json();
+
+        if (!response.ok || !payload.success) {
+          setErrorMessage(
+            payload.message || "Gagal memuat daftar pengguna."
+          );
+          return;
+        }
+
+        setUsers(payload.data);
+        setPagination(payload.pagination);
+        setSummary(payload.summary);
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        setErrorMessage("Terjadi kesalahan saat mengambil data pengguna.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
+    const controller = new AbortController();
+    fetchUsers({
+      targetPage: page,
+      targetSearch: debouncedSearch,
+      targetRoleId: roleId,
+      targetStatus: status,
+      signal: controller.signal,
+    });
+
+    return () => controller.abort();
+  }, [page, debouncedSearch, roleId, status, fetchUsers]);
+
+  function refreshCurrentList(message) {
+    if (message) {
+      toast.success(message);
+    }
+    fetchUsers({
+      targetPage: page,
+      targetSearch: debouncedSearch,
+      targetRoleId: roleId,
+      targetStatus: status,
+    });
+  }
+
+  function handleResetFilters() {
+    setSearch("");
+    setDebouncedSearch("");
+    setRoleId("all");
+    setStatus("all");
+    setPage(1);
+  }
+
+  function canEditRow(targetUser) {
+    if (!canManageUsers) return false;
+    if (
+      targetUser.role?.name === ROLES.SUPER_ADMIN &&
+      actorRoleName !== ROLES.SUPER_ADMIN
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  const hasActiveFilters =
+    Boolean(debouncedSearch) || roleId !== "all" || status !== "all";
+
+  const roleOptions = [
+    { value: "all", label: "Semua Role" },
+    ...roles.map((r) => ({ value: r.id, label: r.name })),
+  ];
+
+  const statusOptions = [
+    { value: "all", label: "Semua Status" },
+    { value: "active", label: "Aktif" },
+    { value: "inactive", label: "Nonaktif" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Sistem & Otorisasi"
+        title="Manajemen Pengguna"
+        description="Kelola akun pengguna internal Permata Fiber, penetapan role akses, aktivasi akun, dan reset password secara aman."
+        actions={
+          canManageUsers ? (
+            <Button type="button" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-4" />
+              Tambah Pengguna
+            </Button>
+          ) : null
+        }
+      />
+
+      {/* Ringkasan Pengguna */}
+      <section className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          title="Total Pengguna"
+          value={summary.total}
+          subtitle="Seluruh akun terdaftar di sistem"
+          icon={Users}
+          tone="primary"
+        />
+        <StatCard
+          title="Akun Aktif"
+          value={summary.active}
+          subtitle="Dapat login dan mengakses sistem"
+          icon={UserCheck}
+          tone="success"
+        />
+        <StatCard
+          title="Akun Nonaktif"
+          value={summary.inactive}
+          subtitle="Akses masuk dinonaktifkan sementara"
+          icon={UserX}
+          tone="muted"
+        />
+      </section>
+
+      {/* Tabel & Filter Pengguna */}
+      <Card className="overflow-hidden">
+        <div className="grid gap-3 border-b border-border bg-muted/25 p-4 sm:grid-cols-12 sm:px-6">
+          <div className="sm:col-span-5">
+            <SearchInput
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch("");
+                setPage(1);
+              }}
+              placeholder="Cari nama, email, atau nomor telepon..."
+              ariaLabel="Cari pengguna"
+            />
+          </div>
+
+          <div className="sm:col-span-3">
+            <FilterDropdown
+              value={roleId}
+              onChange={(e) => {
+                setRoleId(e.target.value);
+                setPage(1);
+              }}
+              options={roleOptions}
+              ariaLabel="Filter role"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <FilterDropdown
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+              options={statusOptions}
+              ariaLabel="Filter status akun"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 sm:col-span-2">
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                onClick={handleResetFilters}
+                className="w-full sm:w-auto"
+              >
+                <RotateCcw className="size-3.5" />
+                Reset
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                onClick={() => refreshCurrentList()}
+                disabled={loading}
+                className="w-full sm:w-auto"
+              >
+                <RefreshCw
+                  className={cn("size-3.5", loading && "animate-spin")}
+                />
+                Muat Ulang
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {errorMessage ? (
+          <ErrorState
+            title="Gagal memuat data pengguna"
+            message={errorMessage}
+            onRetry={() => refreshCurrentList()}
+          />
+        ) : loading && users.length === 0 ? (
+          <LoadingState message="Memuat daftar pengguna..." />
+        ) : users.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title={
+              hasActiveFilters
+                ? "Tidak ada pengguna yang cocok"
+                : "Belum ada pengguna terdaftar"
+            }
+            description={
+              hasActiveFilters
+                ? "Ubah kata kunci pencarian atau reset filter untuk melihat seluruh akun."
+                : "Tambahkan pengguna baru untuk mulai mengelola akses tim operasional."
+            }
+            action={
+              hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                >
+                  Reset Filter
+                </Button>
+              ) : null
+            }
+          />
+        ) : (
+          <div className="relative">
+            {loading ? (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]">
+                <span className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-medium text-muted-foreground shadow-sm">
+                  <Loader2 className="size-3.5 animate-spin text-primary" />
+                  Memperbarui...
+                </span>
+              </div>
+            ) : null}
+
+            {/* Mobile Card List */}
+            <div className="divide-y divide-border md:hidden">
+              {users.map((item) => {
+                const manageable = canEditRow(item);
+                const isSelf = item.id === actorId;
+
+                return (
+                  <div key={item.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xs font-bold text-primary">
+                          {item.name.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <Link
+                            href={`/dashboard/users/${item.id}`}
+                            className="block truncate text-sm font-semibold text-foreground hover:text-primary"
+                          >
+                            {item.name}
+                          </Link>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {item.email}
+                          </p>
+                        </div>
+                      </div>
+                      <StatusBadge isActive={item.isActive} />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <RoleBadge roleName={item.role?.name} />
+                      <span>
+                        {item.phone || "Tanpa telepon"} ·{" "}
+                        {formatDate(item.createdAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Link
+                        href={`/dashboard/users/${item.id}`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "gap-1"
+                        )}
+                      >
+                        <Eye className="size-3.5" />
+                        Detail
+                      </Link>
+
+                      {manageable ? (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditTarget(item)}
+                          >
+                            <Pencil className="size-3.5" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setResetTarget(item)}
+                          >
+                            <KeyRound className="size-3.5" />
+                            Reset
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={item.isActive ? "destructive" : "outline"}
+                            size="sm"
+                            disabled={isSelf && item.isActive}
+                            onClick={() => setStatusTarget(item)}
+                          >
+                            {item.isActive ? (
+                              <>
+                                <UserMinus className="size-3.5" />
+                                Nonaktifkan
+                              </>
+                            ) : (
+                              <>
+                                <UserCheck className="size-3.5" />
+                                Aktifkan
+                              </>
+                            )}
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Pengguna</TableHead>
+                    <TableHead>Telepon</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Terdaftar</TableHead>
+                    <TableHead className="text-right">Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {users.map((item) => {
+                    const manageable = canEditRow(item);
+                    const isSelf = item.id === actorId;
+
+                    return (
+                      <TableRow key={item.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xs font-bold text-primary">
+                              {item.name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <Link
+                                href={`/dashboard/users/${item.id}`}
+                                className="font-semibold text-foreground transition-colors hover:text-primary"
+                              >
+                                {item.name}
+                              </Link>
+                              <p className="truncate text-xs text-muted-foreground">
+                                {item.email}
+                              </p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {item.phone || "-"}
+                        </TableCell>
+                        <TableCell>
+                          <RoleBadge roleName={item.role?.name} />
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge isActive={item.isActive} />
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {formatDate(item.createdAt)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Link
+                              href={`/dashboard/users/${item.id}`}
+                              title="Lihat Detail"
+                              className={buttonVariants({
+                                variant: "outline",
+                                size: "xs",
+                              })}
+                            >
+                              <Eye className="size-3.5" />
+                              Detail
+                            </Link>
+
+                            {manageable ? (
+                              <>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  title="Edit Pengguna"
+                                  onClick={() => setEditTarget(item)}
+                                >
+                                  <Pencil className="size-3.5" />
+                                  Edit
+                                </Button>
+
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  title="Reset Password"
+                                  onClick={() => setResetTarget(item)}
+                                >
+                                  <KeyRound className="size-3.5" />
+                                  <span className="hidden lg:inline">
+                                    Reset
+                                  </span>
+                                </Button>
+
+                                <Button
+                                  type="button"
+                                  variant={
+                                    item.isActive ? "destructive" : "outline"
+                                  }
+                                  size="xs"
+                                  disabled={isSelf && item.isActive}
+                                  title={
+                                    isSelf && item.isActive
+                                      ? "Tidak dapat menonaktifkan akun sendiri"
+                                      : item.isActive
+                                      ? "Nonaktifkan Akun"
+                                      : "Aktifkan Akun"
+                                  }
+                                  onClick={() => setStatusTarget(item)}
+                                >
+                                  {item.isActive ? (
+                                    <>
+                                      <UserMinus className="size-3.5" />
+                                      <span className="hidden xl:inline">
+                                        Nonaktifkan
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <UserCheck className="size-3.5" />
+                                      <span className="hidden xl:inline">
+                                        Aktifkan
+                                      </span>
+                                    </>
+                                  )}
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        )}
+
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          currentCount={users.length}
+          itemLabel="pengguna"
+          loading={loading}
+          onPageChange={setPage}
+        />
+      </Card>
+
+      {canManageUsers ? (
+        <>
+          <CreateUserDialog
+            open={createOpen}
+            onOpenChange={setCreateOpen}
+            roles={roles}
+            actorRoleName={actorRoleName}
+            onSuccess={(_created, msg) => {
+              setPage(1);
+              refreshCurrentList(msg);
+            }}
+          />
+
+          <EditUserDialog
+            open={Boolean(editTarget)}
+            onOpenChange={(open) => {
+              if (!open) setEditTarget(null);
+            }}
+            user={editTarget}
+            roles={roles}
+            actorRoleName={actorRoleName}
+            onSuccess={(_updated, msg) => refreshCurrentList(msg)}
+          />
+
+          <ResetPasswordDialog
+            open={Boolean(resetTarget)}
+            onOpenChange={(open) => {
+              if (!open) setResetTarget(null);
+            }}
+            user={resetTarget}
+            onSuccess={(msg) => refreshCurrentList(msg)}
+          />
+
+          <ToggleUserStatusDialog
+            open={Boolean(statusTarget)}
+            onOpenChange={(open) => {
+              if (!open) setStatusTarget(null);
+            }}
+            user={statusTarget}
+            onSuccess={(_updated, msg) => refreshCurrentList(msg)}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}

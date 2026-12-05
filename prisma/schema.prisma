@@ -1,0 +1,627 @@
+
+// ======================================================
+// TICKETING PERMATA
+// Prisma ORM 6.19.3 + PostgreSQL
+// ======================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ======================================================
+// ENUM
+// ======================================================
+
+enum TicketType {
+  LAPORAN_KHUSUS
+  INSTALASI
+  MAINTENANCE
+  TERMINASI
+}
+
+enum TicketStatus {
+  BARU
+  PROSES
+  DONE
+}
+
+enum AssignmentStatus {
+  DITUGASKAN
+  DIAMBIL
+  SELESAI
+  DIBATALKAN
+}
+
+enum InventoryTransactionType {
+  STOK_MASUK
+  STOK_KELUAR
+  PEMAKAIAN_TIKET
+  TRANSFER
+  PENYESUAIAN_MASUK
+  PENYESUAIAN_KELUAR
+}
+
+// ======================================================
+// 1. ROLE & PERMISSION
+// ======================================================
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique
+  description String?
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique
+  description String?
+  roles       RolePermission[]
+  createdAt   DateTime         @default(now())
+}
+
+model RolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+}
+
+// ======================================================
+// 2. USER
+// ======================================================
+
+model User {
+  id               String             @id @default(uuid()) @db.Uuid
+  name             String
+  email            String             @unique
+  password         String
+  phone            String?
+  isActive         Boolean            @default(true)
+
+  roleId           String             @db.Uuid
+  role             Role               @relation(fields: [roleId], references: [id])
+
+  createdTickets   Ticket[]           @relation("TicketCreator")
+  assignments      TicketAssignment[] @relation("AssignedTechnician")
+  assignedBy       TicketAssignment[] @relation("AssignmentCreator")
+  ticketActivities TicketActivity[]
+  notifications    Notification[]
+  uploadedReports  FinanceReport[]
+  auditLogs        AuditLog[]
+
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([roleId, isActive])
+}
+
+// ======================================================
+// 3. PARTNER / MITRA
+// ======================================================
+
+model Partner {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  phone           String?
+  address         String?
+  isActive        Boolean  @default(true)
+
+  salesTickets    Ticket[] @relation("TicketSalesPartner")
+  executorTickets Ticket[] @relation("TicketExecutorPartner")
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([name])
+  @@index([isActive])
+}
+
+// ======================================================
+// 4. CUSTOMER / PELANGGAN
+// ======================================================
+
+model Customer {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String
+  phone       String?
+  nik         String?
+  address     String?
+  mapUrl      String?
+  longitude   Decimal?         @db.Decimal(10, 7)
+  latitude    Decimal?         @db.Decimal(10, 7)
+
+  services    CustomerService[]
+  tickets     Ticket[]
+
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([name])
+  @@index([phone])
+}
+
+// ======================================================
+// 5. SERVICE PACKAGE / PAKET INTERNET
+// ======================================================
+
+model ServicePackage {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique
+  speedMbps   Int?
+  description String?
+  isActive    Boolean          @default(true)
+
+  services    CustomerService[]
+  tickets     Ticket[]
+
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+// ======================================================
+// 6. CUSTOMER SERVICE / LAYANAN PELANGGAN
+// ======================================================
+
+model CustomerService {
+  id          String         @id @default(uuid()) @db.Uuid
+  customerId  String         @db.Uuid
+  packageId   String?        @db.Uuid
+  serviceCode String?        @unique
+  status      String         @default("AKTIF")
+  startedAt   DateTime?
+  endedAt     DateTime?
+  notes       String?
+
+  customer    Customer       @relation(fields: [customerId], references: [id])
+  servicePackage ServicePackage? @relation(fields: [packageId], references: [id])
+  tickets     Ticket[]
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([customerId])
+  @@index([packageId])
+  @@index([status])
+}
+
+// ======================================================
+// 7. TICKET / TABEL UTAMA TIKET
+// ======================================================
+
+model Ticket {
+  id                String       @id @default(uuid()) @db.Uuid
+  ticketNumber      String       @unique
+  type              TicketType
+  status            TicketStatus @default(BARU)
+
+  // Data umum tiket
+  ticketDate        DateTime     @default(now())
+  customerName      String
+  customerPhone     String?
+  customerAddress   String?
+
+  customerId        String?      @db.Uuid
+  customerServiceId String?      @db.Uuid
+  packageId         String?      @db.Uuid
+  packageName       String?
+
+  // Relasi mitra
+  salesPartnerId    String?      @db.Uuid
+  executorPartnerId String?      @db.Uuid
+
+  // Pembuat tiket
+  createdById       String       @db.Uuid
+
+  generalNotes      String?
+  completedAt       DateTime?
+
+  customer          Customer?       @relation(fields: [customerId], references: [id])
+  customerService   CustomerService? @relation(fields: [customerServiceId], references: [id])
+  servicePackage    ServicePackage? @relation(fields: [packageId], references: [id])
+
+  salesPartner      Partner? @relation("TicketSalesPartner", fields: [salesPartnerId], references: [id])
+  executorPartner   Partner? @relation("TicketExecutorPartner", fields: [executorPartnerId], references: [id])
+
+  createdBy         User @relation("TicketCreator", fields: [createdById], references: [id])
+
+  specialReport     TicketSpecialReport?
+  installation      TicketInstallation?
+  maintenance       TicketMaintenance?
+  termination       TicketTermination?
+
+  assignments       TicketAssignment[]
+  activities        TicketActivity[]
+  materialUsages    TicketMaterialUsage[]
+  inventoryTransactions InventoryTransaction[]
+  notifications     Notification[]
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([type, status])
+  @@index([ticketDate])
+  @@index([customerId])
+  @@index([salesPartnerId])
+  @@index([executorPartnerId])
+  @@index([createdById])
+}
+
+// ======================================================
+// 8. DETAIL LAPORAN KHUSUS
+// Format Agung:
+// NAMA, TLP, ALAMAT, MAP, LAYANAN, PAKET,
+// STATUS, TGL, TEKNISI, NOC, CS, KETERANGAN
+// ======================================================
+
+model TicketSpecialReport {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @unique @db.Uuid
+
+  layanan    String?
+  mapUrl     String?
+  noc        String?
+  cs         String?
+  keterangan String?
+
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// ======================================================
+// 9. DETAIL INSTALASI
+// Format Agung:
+// NAMA, ALAMAT, MAP, NIK, TLP, PAKET,
+// SALES, TEKNISI, PASANG, STATUS, TGL, KETERANGAN
+// ======================================================
+
+model TicketInstallation {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @unique @db.Uuid
+
+  nik        String?
+  mapUrl     String?
+  pasang     String?
+  snModem    String?
+  keterangan String?
+
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// ======================================================
+// 10. DETAIL MAINTENANCE
+// Format Agung:
+// NAMA, TLP, ALAMAT, KENDALA, STATUS, TGL,
+// TEKNISI, NOC, CS, KETERANGAN
+//
+// Tambahan untuk laporan Excel:
+// Jenis gangguan, kategori, SN modem baru/lama.
+// ======================================================
+
+model TicketMaintenance {
+  id               String   @id @default(uuid()) @db.Uuid
+  ticketId         String   @unique @db.Uuid
+
+  kendala          String?
+  jenisGangguan    String?
+  kategoriGangguan String?
+  snModemBaru      String?
+  snModemLama      String?
+
+  mapUrl           String?
+  noc              String?
+  cs               String?
+  keterangan       String?
+
+  ticket           Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// ======================================================
+// 11. DETAIL TERMINASI
+// Format Agung:
+// NAMA, ALAMAT, MAP, LONG, LAT,
+// TEKNISI, STATUS, TGL, KETERANGAN, MATERIAL
+//
+// Tambahan untuk laporan Excel:
+// Lokasi ODP dan nama ODP.
+// ======================================================
+
+model TicketTermination {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @unique @db.Uuid
+
+  mapUrl     String?
+  lokasiOdp  String?
+  namaOdp    String?
+  longitude  Decimal? @db.Decimal(10, 7)
+  latitude   Decimal? @db.Decimal(10, 7)
+  keterangan String?
+  material   String?
+
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// ======================================================
+// 12. TICKET ASSIGNMENT / PENUGASAN TEKNISI
+// Satu tiket bisa dikerjakan beberapa teknisi.
+// ======================================================
+
+model TicketAssignment {
+  id           String           @id @default(uuid()) @db.Uuid
+  ticketId     String           @db.Uuid
+  technicianId String           @db.Uuid
+  assignedById String?          @db.Uuid
+
+  status       AssignmentStatus @default(DITUGASKAN)
+
+  assignedAt   DateTime         @default(now())
+  acceptedAt   DateTime?
+  completedAt  DateTime?
+  notes        String?
+
+  ticket       Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  technician   User   @relation("AssignedTechnician", fields: [technicianId], references: [id])
+  assignedBy   User?  @relation("AssignmentCreator", fields: [assignedById], references: [id])
+
+  @@unique([ticketId, technicianId])
+  @@index([technicianId, status])
+  @@index([ticketId])
+}
+
+// ======================================================
+// 13. TICKET ACTIVITY / RIWAYAT TIKET
+// ======================================================
+
+model TicketActivity {
+  id          String        @id @default(uuid()) @db.Uuid
+  ticketId    String        @db.Uuid
+  actorId     String?       @db.Uuid
+
+  fromStatus  TicketStatus?
+  toStatus    TicketStatus?
+
+  action      String
+  description String?
+
+  createdAt   DateTime      @default(now())
+
+  ticket      Ticket        @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor       User?         @relation(fields: [actorId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@index([actorId])
+}
+
+// ======================================================
+// 14. INVENTORY CATEGORY / KATEGORI BARANG
+// ======================================================
+
+model InventoryCategory {
+  id          String          @id @default(uuid()) @db.Uuid
+  name        String          @unique
+  description String?
+
+  items       InventoryItem[]
+
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+// ======================================================
+// 15. INVENTORY ITEM / DATA BARANG
+// ======================================================
+
+model InventoryItem {
+  id           String                  @id @default(uuid()) @db.Uuid
+  code         String?                 @unique
+  name         String
+  unit         String
+  description  String?
+
+  categoryId   String                  @db.Uuid
+  isActive     Boolean                 @default(true)
+
+  category     InventoryCategory       @relation(fields: [categoryId], references: [id])
+  balances     InventoryBalance[]
+  transactions InventoryTransaction[]
+  ticketUsages TicketMaterialUsage[]
+
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  @@index([name])
+  @@index([categoryId])
+}
+
+// ======================================================
+// 16. STOCK LOCATION / LOKASI STOK
+// Contoh: Kantor, MGR, Server, Gudang Mitra, Teknisi.
+// ======================================================
+
+model StockLocation {
+  id                   String                @id @default(uuid()) @db.Uuid
+  code                 String?               @unique
+  name                 String
+  description          String?
+  isActive             Boolean               @default(true)
+
+  balances             InventoryBalance[]
+  transactionsFrom     InventoryTransaction[] @relation("TransactionFromLocation")
+  transactionsTo       InventoryTransaction[] @relation("TransactionToLocation")
+  ticketMaterialUsages TicketMaterialUsage[]
+
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  @@index([name])
+}
+
+// ======================================================
+// 17. INVENTORY BALANCE / JUMLAH STOK
+// Satu barang dapat memiliki stok di banyak lokasi.
+// ======================================================
+
+model InventoryBalance {
+  id          String        @id @default(uuid()) @db.Uuid
+  itemId      String        @db.Uuid
+  locationId  String        @db.Uuid
+
+  quantity    Decimal       @default(0) @db.Decimal(14, 3)
+  safetyStock Decimal       @default(0) @db.Decimal(14, 3)
+
+  item        InventoryItem @relation(fields: [itemId], references: [id])
+  location    StockLocation @relation(fields: [locationId], references: [id])
+
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([itemId, locationId])
+  @@index([locationId])
+}
+
+// ======================================================
+// 18. INVENTORY TRANSACTION / RIWAYAT STOK
+// ======================================================
+
+model InventoryTransaction {
+  id              String                   @id @default(uuid()) @db.Uuid
+  itemId          String                   @db.Uuid
+  type            InventoryTransactionType
+
+  quantity        Decimal                  @db.Decimal(14, 3)
+
+  fromLocationId  String?                  @db.Uuid
+  toLocationId    String?                  @db.Uuid
+
+  ticketId        String?                  @db.Uuid
+  ticketUsageId   String?                  @unique @db.Uuid
+
+  referenceNumber String?
+  notes           String?
+
+  createdAt       DateTime                 @default(now())
+
+  item            InventoryItem            @relation(fields: [itemId], references: [id])
+  fromLocation    StockLocation?           @relation("TransactionFromLocation", fields: [fromLocationId], references: [id])
+  toLocation      StockLocation?           @relation("TransactionToLocation", fields: [toLocationId], references: [id])
+  ticket          Ticket?                  @relation(fields: [ticketId], references: [id])
+  ticketUsage     TicketMaterialUsage?     @relation(fields: [ticketUsageId], references: [id])
+
+  @@index([itemId, createdAt])
+  @@index([ticketId])
+  @@index([type])
+}
+
+// ======================================================
+// 19. TICKET MATERIAL USAGE / PEMAKAIAN MATERIAL
+// ======================================================
+
+model TicketMaterialUsage {
+  id                    String                @id @default(uuid()) @db.Uuid
+  ticketId              String                @db.Uuid
+  itemId                String                @db.Uuid
+  locationId            String                @db.Uuid
+
+  quantity              Decimal               @db.Decimal(14, 3)
+  notes                 String?
+  deductedAt            DateTime?
+
+  ticket                Ticket                @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  item                  InventoryItem         @relation(fields: [itemId], references: [id])
+  location              StockLocation         @relation(fields: [locationId], references: [id])
+  inventoryTransaction  InventoryTransaction?
+
+  @@index([ticketId])
+  @@index([itemId, locationId])
+}
+
+// ======================================================
+// 20. FINANCE REPORT / ARSIP KEUANGAN BULANAN
+// Hanya Admin yang boleh mengelola melalui backend.
+// Tidak ada tabel pembayaran pelanggan.
+// ======================================================
+
+model FinanceReport {
+  id           String   @id @default(uuid()) @db.Uuid
+  title        String
+
+  month        Int
+  year         Int
+
+  fileName     String
+  fileUrl      String
+  mimeType     String?
+  fileSize     Int?
+  description  String?
+
+  uploadedById String   @db.Uuid
+  uploadedAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+
+  @@unique([month, year])
+  @@index([year, month])
+  @@index([uploadedById])
+}
+
+// ======================================================
+// 21. NOTIFICATION / NOTIFIKASI
+// ======================================================
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  ticketId  String?  @db.Uuid
+
+  title     String
+  message   String
+
+  isRead    Boolean  @default(false)
+  readAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket    Ticket?  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([ticketId])
+}
+
+// ======================================================
+// 22. AUDIT LOG / RIWAYAT AKTIVITAS SISTEM
+// ======================================================
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String?  @db.Uuid
+
+  action      String
+  entity      String
+  entityId    String?
+
+  oldData     Json?
+  newData     Json?
+
+  ipAddress   String?
+  userAgent   String?
+
+  createdAt   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([entity, entityId])
+}
