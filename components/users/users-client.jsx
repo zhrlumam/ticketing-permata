@@ -203,7 +203,7 @@ export function UsersClient({
       <PageHeader
         eyebrow="Sistem & Otorisasi"
         title="Manajemen Pengguna"
-        description="Kelola akun pengguna internal Permata Fiber, penetapan role akses, aktivasi akun, dan reset password secara aman."
+        description="Kelola akun pengguna internal PermataOps, penetapan role akses, aktivasi akun, dan reset password secara aman."
         actions={
           canManageUsers ? (
             <Button type="button" onClick={() => setCreateOpen(true)}>

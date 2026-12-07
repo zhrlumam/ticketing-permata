@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
+import { BrandWordmark } from "@/components/shared/brand-wordmark";
 import { buttonVariants } from "@/components/ui/button";
 import { LANDING_NAV_LINKS } from "@/lib/landing-navigation";
 import { cn } from "@/lib/utils";
@@ -101,7 +102,10 @@ export default function LandingPage() {
         >
           <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-7">
-              <h1 className="font-heading mt-3.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[2.25rem] lg:leading-[1.2]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-purple">
+                PermataOps · Operational Management System
+              </p>
+              <h1 className="font-heading mt-1.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[2.25rem] lg:leading-[1.2]">
                 Kelola tiket, teknisi, dan stok lapangan dalam satu ruang kerja.
               </h1>
 
@@ -276,7 +280,7 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-border bg-background py-6">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6">
-          <div className="h-7" aria-hidden="true" />
+          <BrandWordmark size="sm" showTagline={false} />
 
           <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-muted-foreground">
             {LANDING_NAV_LINKS.map((item) => (

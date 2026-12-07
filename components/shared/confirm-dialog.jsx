@@ -23,6 +23,7 @@ export function ConfirmDialog({
   cancelLabel = "Batal",
   variant = "destructive",
   loading = false,
+  confirmDisabled = false,
   errorMessage,
   onConfirm,
   children,
@@ -74,7 +75,7 @@ export function ConfirmDialog({
             type="button"
             variant={variant}
             onClick={onConfirm}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
           >
             {loading ? (
               <>

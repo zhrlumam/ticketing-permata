@@ -9,11 +9,12 @@ import {
   LayoutDashboard,
   LogOut,
   Shield,
+  Ticket,
   User,
   Users,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/components/shared/brand-logo";
+import { BrandIdentity } from "@/components/shared/brand-identity";
 import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
 const ICONS = {
   LayoutDashboard,
   Shield,
+  Ticket,
   User,
   Users,
 };
@@ -145,13 +147,17 @@ export function SidebarContent({
         <Link
           href="/dashboard"
           onClick={onNavigate}
-          aria-label="Dashboard"
+          aria-label={collapsed ? "PermataOps" : "PermataOps — Dashboard"}
           className={cn(
             "inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             collapsed ? "justify-center" : "min-w-0"
           )}
         >
-          <BrandLogo size={36} className="size-8 sm:size-9" />
+          <BrandIdentity
+            size="md"
+            collapsed={collapsed}
+            showTagline={false}
+          />
         </Link>
 
         {onNavigate ? (

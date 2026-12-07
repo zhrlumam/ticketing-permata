@@ -1,0 +1,72 @@
+import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
+import { DetailSkeleton } from "@/components/shared/skeletons";
+import { TicketDetailView } from "@/components/tickets/ticket-detail-view";
+import { hasPermission, requirePermission } from "@/lib/permissions";
+import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
+import { ServiceError } from "@/lib/service-error";
+import { getTicketDetail, getTicketMaterialOptions } from "@/lib/ticket-service";
+import { uuidParamSchema } from "@/lib/validations/user";
+
+export const metadata = {
+  title: "Detail Tiket",
+};
+
+async function TicketDetailContent({ params }) {
+  const user = await requirePermission([
+    PERMISSIONS.TICKETS_VIEW,
+    PERMISSIONS.TICKETS_VIEW_ASSIGNED,
+  ]);
+
+  const { id } = await params;
+  const parsedId = uuidParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    notFound();
+  }
+
+  let ticket;
+  try {
+    ticket = await getTicketDetail({ user, ticketId: parsedId.data });
+  } catch (err) {
+    if (err instanceof ServiceError && err.statusCode === 403) {
+      redirect("/unauthorized");
+    }
+    if (err instanceof ServiceError && err.statusCode === 404) {
+      notFound();
+    }
+    throw err;
+  }
+
+  const activeAssignment = ticket.assignments.find(
+    (assignment) => assignment.status !== "DIBATALKAN"
+  );
+  const isAssignedToMe = activeAssignment?.technicianId === user.id;
+  const canManageMaterial =
+    ticket.status === "PROSES" &&
+    isAssignedToMe &&
+    hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
+  const materialOptions = canManageMaterial
+    ? await getTicketMaterialOptions()
+    : null;
+
+  return (
+    <TicketDetailView
+      ticket={ticket}
+      currentUserId={user.id}
+      canTake={hasPermission(user, PERMISSIONS.TICKETS_TAKE)}
+      canComplete={hasPermission(user, PERMISSIONS.TICKETS_COMPLETE)}
+      canUpdate={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
+      isTechnician={user.roleName === ROLES.TEKNISI}
+      canManageMaterial={canManageMaterial}
+      materialOptions={materialOptions}
+    />
+  );
+}
+
+export default function TicketDetailPage({ params }) {
+  return (
+    <Suspense fallback={<DetailSkeleton />}>
+      <TicketDetailContent params={params} />
+    </Suspense>
+  );
+}

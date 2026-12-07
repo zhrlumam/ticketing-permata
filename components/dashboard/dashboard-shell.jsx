@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Menu,
-  Shield,
+  Ticket,
   User,
   Users,
 } from "lucide-react";
@@ -15,12 +15,12 @@ import { Topbar } from "@/components/dashboard/topbar";
 import { ToastProvider } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-const MOBILE_ICONS = {
-  "/dashboard": LayoutDashboard,
-  "/dashboard/users": Users,
-  "/dashboard/roles": Shield,
-  "/dashboard/profile": User,
-};
+const MOBILE_PRIMARY_ITEMS = [
+  { href: "/dashboard", title: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard/tickets", title: "Tiket", icon: Ticket },
+  { href: "/dashboard/users", title: "Pengguna", icon: Users },
+  { href: "/dashboard/profile", title: "Profil", icon: User },
+];
 
 function isMobileNavActive(pathname, href) {
   if (href === "/dashboard") return pathname === "/dashboard";
@@ -40,32 +40,21 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
 
   const mobileItems = useMemo(() => {
-    const items = [];
+    const permittedHrefs = new Set();
     for (const group of navGroups) {
       for (const item of group.items) {
-        if (Array.isArray(item.children) && item.children.length > 0) {
-          for (const child of item.children) {
-            items.push({
-              title:
-                child.href === "/dashboard/users"
-                  ? "Pengguna"
-                  : child.href === "/dashboard/roles"
-                  ? "Role"
-                  : child.title,
-              href: child.href,
-              icon: MOBILE_ICONS[child.href] || LayoutDashboard,
-            });
-          }
-        } else {
-          items.push({
-            title: item.href === "/dashboard/profile" ? "Profil" : item.title,
-            href: item.href,
-            icon: MOBILE_ICONS[item.href] || LayoutDashboard,
-          });
+        if (item.href) {
+          permittedHrefs.add(item.href);
+        }
+        for (const child of item.children || []) {
+          permittedHrefs.add(child.href);
         }
       }
     }
-    return items.slice(0, 4);
+
+    return MOBILE_PRIMARY_ITEMS.filter((item) =>
+      permittedHrefs.has(item.href)
+    );
   }, [navGroups]);
 
   useEffect(() => {

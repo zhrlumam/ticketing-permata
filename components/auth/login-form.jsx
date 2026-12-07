@@ -27,11 +27,11 @@ export function LoginForm({ callbackUrl = "/dashboard" }) {
   return (
     <div className="surface-card w-full max-w-md overflow-hidden p-5 sm:p-7">
       <div className="mb-5 text-center">
-        <div className="mb-3 flex justify-center">
+        <div className="mb-2 flex justify-center">
           <BrandLogo size={48} className="size-11 sm:size-12" />
         </div>
         <p className="text-[11px] font-semibold uppercase tracking-wider text-purple">
-          Portal Internal
+          Operational Management System
         </p>
         <h1 className="font-heading mt-1 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
           Masuk ke Akun

@@ -200,7 +200,7 @@ export function RolesClient({
       <PageHeader
         eyebrow="Kontrol Akses Berbasis Role"
         title="Manajemen Role & Permission"
-        description={`Kelola hak akses untuk ${roles.length} role utama Ticketing Permata. Seluruh perubahan tersimpan di database RolePermission dan divalidasi di server.`}
+        description={`Kelola hak akses untuk ${roles.length} role utama PermataOps. Seluruh perubahan tersimpan di database RolePermission dan divalidasi di server.`}
         badge={
           <Badge variant={canManageRoles ? "default" : "muted"}>
             {canManageRoles ? "Mode Kelola Aktif" : "Mode Lihat Saja"}

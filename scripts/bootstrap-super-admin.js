@@ -128,7 +128,7 @@ async function readInputs() {
 }
 
 async function main() {
-  console.log("=== Bootstrap Akun SUPER ADMIN Pertama — Ticketing Permata ===");
+  console.log("=== Bootstrap Akun SUPER ADMIN Pertama — PermataOps ===");
 
   const superAdminRole = await prisma.role.findUnique({
     where: { name: ROLES.SUPER_ADMIN },

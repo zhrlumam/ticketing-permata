@@ -1,36 +1,106 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# PermataOps
 
-## Getting Started
+**Operational Management System**
 
-First, run the development server:
+Sistem manajemen operasional terintegrasi untuk mengelola tiket pekerjaan, teknisi, pelanggan, mitra, inventaris, material, dan laporan operasional.
+
+## Stack
+
+- Next.js 16 (App Router, JavaScript)
+- React 19
+- Tailwind CSS 4 + Shadcn UI
+- Prisma ORM 6.19.3 + PostgreSQL
+- Auth.js / NextAuth (Credentials)
+- Zod + bcryptjs
+
+## Menjalankan Proyek
 
 ```bash
+cp .env.example .env
+# isi DATABASE_URL, AUTH_SECRET, dan variabel SEED_* sesuai kebutuhan
+
+npm install
+npx prisma generate
+npx prisma migrate deploy
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Perintah
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run dev` | Menjalankan server pengembangan |
+| `npm run build` | Build produksi |
+| `npm run start` | Menjalankan hasil build |
+| `npm run lint` | Menjalankan ESLint |
+| `npm run bootstrap:admin` | Membuat akun SUPER ADMIN pertama |
+| `npm run seed:users` | Membuat akun seed dari environment variable |
 
-## Learn More
+## Seed Data Pengguna (Development)
 
-To learn more about Next.js, take a look at the following resources:
+Seed pengguna membaca kredensial dari environment variable, bukan dari source code. Contoh lengkap tersedia di `.env.example`. Isi variabel berikut di `.env`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```env
+SEED_SUPERADMIN_NAME=Super Admin
+SEED_SUPERADMIN_EMAIL=superadmin@permataops.local
+SEED_SUPERADMIN_PASSWORD=GantiDenganPasswordKuat123
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Opsional, satu akun per role untuk pengujian RBAC:
 
-## Deploy on Vercel
+```env
+SEED_ADMIN_NAME=Admin Operasional
+SEED_ADMIN_EMAIL=admin@permataops.local
+SEED_ADMIN_PASSWORD=...
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+SEED_MANAGER_NAME=Manajer Operasional
+SEED_MANAGER_EMAIL=manager@permataops.local
+SEED_MANAGER_PASSWORD=...
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+SEED_HELPDESK_NAME=Helpdesk
+SEED_HELPDESK_EMAIL=helpdesk@permataops.local
+SEED_HELPDESK_PASSWORD=...
+
+SEED_TEKNISI_NAME=Teknisi Lapangan
+SEED_TEKNISI_EMAIL=teknisi@permataops.local
+SEED_TEKNISI_PASSWORD=...
+```
+
+Jalankan:
+
+```bash
+npx prisma db seed
+npm run seed:users
+```
+
+Catatan:
+
+- Script bersifat idempotent: email yang sudah ada akan dilewati.
+- Password di-hash dengan bcrypt dan tidak pernah ditampilkan oleh script.
+- Script menolak berjalan di `NODE_ENV=production` kecuali `ALLOW_SEED_USERS=true`.
+- Jangan commit file `.env`.
+
+## Modul
+
+Modul yang sudah tersedia:
+
+- Autentikasi, session, dan logout.
+- Role & permission (RBAC) dengan validasi di server.
+- Dashboard ringkasan berbasis role.
+- Manajemen pengguna.
+- Profil dan pengaturan keamanan akun.
+- Notifikasi in-app.
+
+Modul operasional lanjutan (tiket, inventaris, laporan) sedang dikembangkan bertahap sesuai `DESIGN.md`.
+
+## Dokumentasi
+
+Pedoman pengembangan dan aturan bisnis ada di `DESIGN.md`. Baca dokumen tersebut sebelum menambah atau mengubah fitur.
+
+## Keamanan
+
+- Password disimpan sebagai hash bcrypt.
+- Seluruh otorisasi divalidasi di server.
+- Secret dan kredensial menggunakan environment variables (`.env`).

@@ -1,7 +1,7 @@
 
-# DESIGN.md — TICKETING PERMATA
+# DESIGN.md — PERMATAOPS
 
-> Dokumen pedoman utama AI Agent dan developer dalam membangun aplikasi Ticketing Permata.
+> Dokumen pedoman utama AI Agent dan developer dalam membangun aplikasi PermataOps.
 >
 > ATURAN UTAMA: Jangan mengarang kebutuhan, mengubah aturan bisnis, mengubah format tiket, atau merombak struktur proyek tanpa persetujuan pemilik proyek.
 
@@ -9,7 +9,8 @@
 
 # 1. INFORMASI PROYEK
 
-**Nama:** Ticketing Permata  
+**Nama:** PermataOps  
+**Tagline:** Operational Management System  
 **Perusahaan:** PT Permata Data Nusantara / Permata Fiber  
 **Jenis:** Aplikasi Web Internal  
 **Tujuan:** Mengelola tiket pekerjaan operasional, teknisi, pelanggan, mitra, inventory, laporan operasional, dan arsip keuangan.
@@ -307,6 +308,43 @@ Catatan kewenangan pembuatan tiket `TERMINASI`:
 - Sistem otomatis mencatat akun teknisi pembuat pada data pembuat/pelapor (`Ticket.createdById`), terpisah dari teknisi pelaksana (`TicketAssignment`).
 - Pembuatan tiket tidak otomatis mengubah status menjadi `PROSES` atau `DONE` (tiket diterbitkan berstatus `BARU`) dan tetap terlihat oleh Helpdesk.
 
+## Format Nomor Tiket dan Periode
+
+KEPUTUSAN FINAL: format nomor tiket berikut wajib dipakai dan tidak boleh diubah tanpa persetujuan pemilik proyek.
+
+| Jenis Tiket | Prefix | Contoh |
+|---|---|---|
+| Maintenance | `M` | `M1`, `M2` |
+| Laporan Khusus | `L` | `L1`, `L3` |
+| Instalasi | `N` | `N1`, `N7` |
+| Terminasi | `T` | `T1` |
+
+Ketentuan:
+- Nomor urut dihitung per jenis tiket, bukan gabungan semua jenis.
+- Tanpa leading zero: `M2`, `M10` (bukan `M02`).
+- Nomor dibuat otomatis saat tiket diterbitkan dan harus unik dalam satu periode.
+- Nomor tiket tidak boleh berubah ketika tiket diedit.
+- Penomoran aman terhadap pembuatan bersamaan (retry/unique constraint).
+
+Periode operasional:
+- Dimulai tanggal 20 pukul 00:00 Asia/Jakarta.
+- Berakhir tanggal 19 bulan berikutnya pukul 23:59:59.999 Asia/Jakarta.
+- Nama periode memakai bulan akhir. Contoh: 20 Nov 2026–19 Des 2026 = periode Desember 2026.
+- Dasar periode adalah tanggal pembuatan tiket (`createdAt`) dalam zona waktu Asia/Jakarta.
+- `periodKey` disimpan dengan format `YYYY-MM` (bulan akhir periode).
+- Keunikan nomor tiket menggunakan kombinasi `periodKey + ticketNumber`.
+
+Reset dan rollover:
+- Nomor urut direset ke 1 pada setiap periode baru untuk setiap jenis tiket.
+- Tiket yang belum `DONE` saat periode berakhir di-rollover ke periode berikutnya.
+- Tiket rollover menjadi tiket baru pada periode tujuan: mendapat `periodKey` baru dan nomor baru sesuai urutan periode tujuan (contoh mulai dari `M1`, `L1`, `N1`, atau `T1` jika belum ada tiket lain).
+- Rollover tidak mengubah status tiket, teknisi pelaksana, material, atau data tiket.
+- Setiap rollover wajib tercatat di `TicketActivity` (`ROLLOVER_PERIODE`) dan `AuditLog` (`TICKET_ROLLED_OVER`), termasuk nomor lama dan nomor baru.
+
+Catatan schema:
+- `Ticket.periodKey` wajib ada dan tidak boleh diedit manual.
+- Constraint lama `ticketNumber @unique` global diganti menjadi unique gabungan `[periodKey, ticketNumber]`.
+
 ## Aturan form
 
 - Form harus berubah sesuai jenis tiket.
@@ -441,6 +479,16 @@ Status pada enum `AssignmentStatus` di database:
 
 `AssignmentStatus` tidak menggantikan status utama tiket (`TicketStatus`).
 
+## F. Edit tiket dan ikon pensil
+
+- Setiap baris tabel dan kartu tiket pada daftar tiket wajib memiliki ikon pensil (Edit).
+- Ikon membuka halaman edit yang menampilkan data aktual dari database.
+- Hak edit mengikuti permission `tickets.update` dan divalidasi di backend.
+- Teknisi hanya boleh mengedit tiket yang menjadi tanggung jawabnya dan belum `DONE`.
+- Helpdesk dan Admin dapat mengedit tiket sesuai kewenangannya; perubahan pada tiket `DONE` wajib tercatat di audit.
+- Nomor tiket, jenis tiket, status, `periodKey`, dan pembuat tiket tidak boleh diedit.
+- Setiap perubahan wajib tercatat di `TicketActivity` (`TIKET_DIPERBARUI`) dan `AuditLog` (`TICKET_UPDATED`), termasuk data lama dan data baru.
+
 ---
 
 # 9. INVENTORY DAN MATERIAL
@@ -492,6 +540,16 @@ Bukan ketika material baru dicatat.
 8. Jika stok mencukupi, saldo stok dikurangi.
 9. InventoryTransaction dibuat dengan jenis PEMAKAIAN_TIKET.
 10. Status tiket berubah menjadi DONE.
+
+### Kewajiban material sebelum DONE
+
+- Teknisi tidak boleh mengubah status tiket menjadi `DONE` sebelum:
+  - mengisi minimal satu pemakaian material pada `TicketMaterialUsage`, atau
+  - memberikan konfirmasi eksplisit bahwa pekerjaan tidak menggunakan material.
+- Jika menggunakan material, teknisi wajib memilih material, lokasi sumber stok, dan jumlah pemakaian.
+- Jika tidak menggunakan material, konfirmasi tanpa material wajib dicatat di `TicketActivity` (`KONFIRMASI_TANPA_MATERIAL`) dan `AuditLog` (`TICKET_NO_MATERIAL_CONFIRMED`).
+- Backend wajib menolak penyelesaian tiket jika belum ada material maupun konfirmasi tanpa material.
+- Pemeriksaan ketersediaan stok dan pengurangan stok tetap dilakukan dalam transaksi yang sama saat tiket diselesaikan.
 
 ### Aturan keamanan transaksi
 
@@ -791,6 +849,60 @@ Aplikasi harus nyaman digunakan di:
 
 Pada layar kecil, sidebar dapat berubah menjadi drawer.
 
+## Acuan Paten Identitas Visual
+
+Bagian ini adalah acuan tetap yang sudah disetujui pemilik proyek. Jangan mengubah logo, wordmark, tagline, tipografi, warna, ukuran, jarak, tata letak, atau perilaku komponen di bawah ini tanpa persetujuan pemilik proyek.
+
+### A. Navbar Home (Landing)
+
+- Sticky di atas, background Surface `#FFFFFF`, border-bottom `#E2E8F0`, tanpa shadow atau gradient.
+- Tinggi 56px di mobile dan 64px di desktop.
+- Konten maksimal 1152px (`max-w-6xl`), padding horizontal 16px mobile dan 24px desktop.
+- Identitas di kiri: logo resmi 32px (mobile) / 36px (desktop) + wordmark `PermataOps` (Poppins, semibold, Text Primary `#1E293B`) + tagline `Operational Management System` (10px, uppercase, tracking-wide, Text Secondary `#64748B`) di bawah wordmark.
+- Jarak logo ke wordmark 10px. Tagline disembunyikan pada layar sangat kecil agar tidak memicu horizontal overflow.
+- Navigasi kanan: Beranda, Fitur, Tentang; Open Sans 14px medium, Text Secondary; hover Primary Blue `#2563EB`.
+- Tombol Masuk: Primary Blue, teks putih, radius 12px, padding horizontal 20px.
+- Mobile: menu hamburger/drawer; target sentuh minimal 44px; link full-width; CTA full-width.
+- Jangan menambah logo kedua, badge, atau dekorasi lain di navbar.
+
+### B. Halaman Login
+
+- Background `#F7F8FC`; kartu terpusat maksimal 448px (`max-w-md`), Surface `#FFFFFF`, border `#E2E8F0`, radius 14px, padding 20px mobile / 28px desktop, tanpa shadow berlebihan.
+- Di atas: logo resmi 44px mobile / 48px desktop, terpusat.
+- Halaman login tidak menampilkan tulisan `PermataOps`.
+- Di bawah logo: tagline `Operational Management System` (11px, uppercase, tracking-wider, Primary Purple `#6D28D9`, semibold).
+- Judul `Masuk ke Akun` Poppins 18px mobile / 20px desktop, semibold.
+- Deskripsi singkat Open Sans 12px Text Secondary.
+- Input tinggi 44px mobile / 40px desktop, radius 12px, border `#E2E8F0`, focus ring Primary Blue; label 12px semibold.
+- Tombol utama full-width, Primary Blue, radius 12px, tinggi 44px.
+- Tautan kembali ke beranda 12px Text Secondary.
+- Pesan error memakai danger-soft, border merah, teks 12px.
+- Jangan menambah elemen dekoratif, gradient, atau logo tambahan.
+
+### C. Navbar Dashboard (Sidebar)
+
+- Identitas dashboard berada di header sidebar, bukan di topbar.
+- Sidebar Surface `#FFFFFF`, border kanan `#E2E8F0`.
+- Header identitas tinggi 56px mobile / 64px desktop, padding horizontal 16px.
+- Logo resmi 28px saat collapsed / 36px saat expanded + wordmark `PermataOps` (Poppins, semibold, 16px).
+- Navbar dashboard tidak menampilkan tagline.
+- Saat sidebar collapsed: logo + teks `PO` (teks, bukan logo/placeholder baru), terpusat, jarak 6px.
+- Tombol collapse/close 32–36px, ikon muted, hover background muted.
+- Grup menu: label 11px uppercase tracking-wider Text Secondary; item minimal 40px, radius 12px, Open Sans 14px; aktif Primary Blue + teks putih; hover brand-soft.
+- Footer: blok pengguna + tombol Keluar.
+- Mobile: sidebar menjadi drawer lebar 288px (maks 85vw) dengan backdrop gelap transparan + blur; tombol close.
+- Topbar tetap berisi judul halaman, breadcrumb, pencarian, notifikasi, dan profil; topbar tidak menampilkan logo/wordmark.
+- Jangan mengubah urutan identitas: logo selalu di kiri wordmark.
+
+### D. Aturan Umum Acuan Paten
+
+- Logo resmi: `/permatadata.png`. Jangan mengganti, membuat ulang, atau memakai placeholder.
+- Font: Poppins untuk heading/wordmark/angka statistik; Open Sans untuk isi, navigasi, formulir, dan tombol.
+- Warna mengikuti tabel warna resmi pada bagian ini.
+- Radius 12–14px; shadow minimal; hindari gradient dan animasi berlebihan.
+- Mobile-first; tidak boleh ada horizontal overflow pada HP.
+- Perubahan apa pun pada tiga area di atas wajib mendapat persetujuan pemilik proyek.
+
 ---
 
 # 16. STRUKTUR KODE
@@ -1014,7 +1126,7 @@ Jangan menyatakan fitur selesai jika belum diuji.
 
 # 21. PRINSIP AKHIR
 
-Prioritas utama Ticketing Permata:
+Prioritas utama PermataOps:
 
 1. Akurasi data.
 2. Keamanan sistem.
@@ -1078,12 +1190,13 @@ Biru sebagai warna utama dan ungu sebagai aksen. Hindari gradient berlebihan.
 - Utamakan informasi penting.
 
 **6. Logo dan identitas**
-- Hapus logo dari tampilan sementara.
+- Gunakan logo resmi `/permatadata.png` pada navbar home, halaman login, dan navbar dashboard sesuai Acuan Paten pada bagian 15.
+- Logo wajib berada di sebelah kiri wordmark `PermataOps` pada navbar home dan navbar dashboard.
+- Halaman login hanya menampilkan logo, tanpa tulisan `PermataOps`.
+- Jangan mengganti logo dengan logo lain, membuat logo baru, atau menggunakan placeholder.
 - Jangan tampilkan tulisan Permata Fiber pada UI.
-- Jangan membuat logo atau placeholder.
-- Jangan mencari logo pengganti.
-- Tunggu file logo asli dari pemilik proyek.
-- Siapkan struktur komponen agar logo asli mudah dipasang nanti.
+- Struktur komponen logo dipertahankan agar logo dapat diganti jika pemilik proyek memberikan file resmi baru.
+- Ukuran, posisi, dan jarak logo mengikuti Acuan Paten; jangan diubah tanpa persetujuan.
 
 Ketentuan ini berlaku untuk tampilan UI, bukan menghapus informasi perusahaan dari dokumentasi atau data bisnis.
 
@@ -1136,5 +1249,5 @@ AI Agent harus bekerja secara bertahap, memahami kode yang sudah ada, dan menjag
 
 **JANGAN MENGUBAH BUSINESS RULE TANPA PERSETUJUAN.**
 
-Bangun Ticketing Permata sesuai kebutuhan perusahaan, bukan berdasarkan asumsi AI Agent.
+Bangun PermataOps sesuai kebutuhan perusahaan, bukan berdasarkan asumsi AI Agent.
 

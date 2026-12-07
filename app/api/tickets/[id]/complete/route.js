@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { getRequestMeta } from "@/lib/audit";
+import {
+  handleApiError,
+  validationErrorResponse,
+} from "@/lib/api-response";
+import { authorizeApi } from "@/lib/permissions";
+import { PERMISSIONS } from "@/lib/rbac-constants";
+import { completeTicket } from "@/lib/ticket-service";
+import { completeTicketSchema } from "@/lib/validations/ticket";
+import { uuidParamSchema } from "@/lib/validations/user";
+
+export async function POST(request, context) {
+  const { user: actor, error } = await authorizeApi(
+    PERMISSIONS.TICKETS_COMPLETE
+  );
+  if (error) {
+    return error;
+  }
+
+  const { id } = await context.params;
+  const parsedId = uuidParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error);
+  }
+
+  let confirmNoMaterial = false;
+
+  try {
+    const body = await request.json();
+    const parsedBody = completeTicketSchema.safeParse(body);
+    if (!parsedBody.success) {
+      return validationErrorResponse(parsedBody.error);
+    }
+    confirmNoMaterial = parsedBody.data.confirmNoMaterial;
+  } catch {
+    confirmNoMaterial = false;
+  }
+
+  try {
+    const ticket = await completeTicket({
+      actor,
+      ticketId: parsedId.data,
+      confirmNoMaterial,
+      meta: getRequestMeta(request),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Tiket berhasil diselesaikan.",
+      data: ticket,
+    });
+  } catch (err) {
+    return handleApiError(err, "Gagal menyelesaikan tiket.");
+  }
+}

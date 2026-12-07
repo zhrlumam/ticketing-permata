@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
-import { BrandLogo } from "@/components/shared/brand-logo";
+import { BrandIdentity } from "@/components/shared/brand-identity";
 import { buttonVariants } from "@/components/ui/button";
 import { LANDING_NAV_LINKS } from "@/lib/landing-navigation";
 import { cn } from "@/lib/utils";
@@ -16,10 +16,10 @@ export function LandingNavbar() {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6">
         <Link
           href="/"
-          aria-label="Beranda"
+          aria-label="PermataOps — Beranda"
           className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <BrandLogo size={36} className="size-8 sm:size-9" />
+          <BrandIdentity size="md" taglineClassName="hidden sm:block" />
         </Link>
 
         <nav

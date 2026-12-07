@@ -1,6 +1,6 @@
 
 // ======================================================
-// TICKETING PERMATA
+// PERMATAOPS
 // Prisma ORM 6.19.3 + PostgreSQL
 // ======================================================
 
@@ -204,7 +204,8 @@ model CustomerService {
 
 model Ticket {
   id                String       @id @default(uuid()) @db.Uuid
-  ticketNumber      String       @unique
+  ticketNumber      String
+  periodKey         String
   type              TicketType
   status            TicketStatus @default(BARU)
 
@@ -253,6 +254,8 @@ model Ticket {
   updatedAt         DateTime @updatedAt
 
   @@index([type, status])
+  @@index([periodKey])
+  @@unique([periodKey, ticketNumber])
   @@index([ticketDate])
   @@index([customerId])
   @@index([salesPartnerId])

@@ -1,0 +1,639 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  CalendarDays,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Ticket,
+  Wrench,
+} from "lucide-react";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  FilterDropdown,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
+import { PageHeader } from "@/components/shared/page-header";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/components/shared/states";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
+import {
+  TICKET_STATUS_OPTIONS,
+  TICKET_TYPE_OPTIONS,
+} from "@/lib/ticket-constants";
+import { cn } from "@/lib/utils";
+
+const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+const EMPTY_SUMMARY = { total: 0, baru: 0, proses: 0, done: 0 };
+
+function normalizeSummary(summary) {
+  const total = Number(summary?.total);
+  const baru = Number(summary?.baru);
+  const proses = Number(summary?.proses);
+  const done = Number(summary?.done);
+
+  return {
+    total: Number.isFinite(total) ? total : 0,
+    baru: Number.isFinite(baru) ? baru : 0,
+    proses: Number.isFinite(proses) ? proses : 0,
+    done: Number.isFinite(done) ? done : 0,
+  };
+}
+
+function formatDate(value) {
+  if (!value) return "-";
+  return DATE_FORMATTER.format(new Date(value));
+}
+
+function SummaryCell({ label, value, tone }) {
+  const numericValue = Number(value);
+  const displayValue = Number.isFinite(numericValue) ? numericValue : 0;
+
+  return (
+    <div className="p-3.5 sm:p-4">
+      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+      <p
+        className={cn(
+          "font-stat mt-0.5 text-xl font-semibold tracking-tight",
+          tone
+        )}
+      >
+        {displayValue}
+      </p>
+    </div>
+  );
+}
+
+export function TicketsClient({
+  initialData,
+  initialScope,
+  periodOptions = [],
+  canViewAll,
+  canCreate,
+  canTake,
+  canEdit,
+  currentUserId,
+  isTechnician,
+}) {
+  const toast = useToast();
+  const [tickets, setTickets] = useState(initialData.items);
+  const [pagination, setPagination] = useState(initialData.pagination);
+  const [summary, setSummary] = useState(() =>
+    normalizeSummary(initialData.summary ?? EMPTY_SUMMARY)
+  );
+
+  const [scope, setScope] = useState(initialScope);
+  const [type, setType] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [period, setPeriod] = useState("all");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const [takeTarget, setTakeTarget] = useState(null);
+  const [takeLoading, setTakeLoading] = useState(false);
+  const [takeError, setTakeError] = useState("");
+
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchTickets = useCallback(
+    async ({
+      targetPage,
+      targetSearch,
+      targetType,
+      targetStatus,
+      targetScope,
+      targetPeriod,
+      signal,
+    }) => {
+      setLoading(true);
+      setErrorMessage("");
+
+      try {
+        const params = new URLSearchParams({
+          page: String(targetPage),
+          limit: "10",
+          type: targetType,
+          status: targetStatus,
+          scope: targetScope,
+          period: targetPeriod,
+        });
+        if (targetSearch) {
+          params.set("search", targetSearch);
+        }
+
+        const response = await fetch(`/api/tickets?${params.toString()}`, {
+          signal,
+        });
+        const payload = await response.json();
+
+        if (!response.ok || !payload.success) {
+          setErrorMessage(payload.message || "Gagal memuat daftar tiket.");
+          return;
+        }
+
+        setTickets(payload.items);
+        setPagination(payload.pagination);
+        setSummary(normalizeSummary(payload.summary ?? EMPTY_SUMMARY));
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        setErrorMessage("Terjadi kesalahan saat mengambil data tiket.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
+    const controller = new AbortController();
+    fetchTickets({
+      targetPage: page,
+      targetSearch: debouncedSearch,
+      targetType: type,
+      targetStatus: status,
+      targetScope: scope,
+      targetPeriod: period,
+      signal: controller.signal,
+    });
+
+    return () => controller.abort();
+  }, [page, debouncedSearch, type, status, scope, period, fetchTickets]);
+
+  function refreshCurrentList(message) {
+    if (message) {
+      toast.success(message);
+    }
+    fetchTickets({
+      targetPage: page,
+      targetSearch: debouncedSearch,
+      targetType: type,
+      targetStatus: status,
+      targetScope: scope,
+      targetPeriod: period,
+    });
+  }
+
+  function handleResetFilters() {
+    setSearch("");
+    setDebouncedSearch("");
+    setType("all");
+    setStatus("all");
+    setPeriod("all");
+    setPage(1);
+  }
+
+  async function handleTake() {
+    if (!takeTarget) return;
+
+    setTakeLoading(true);
+    setTakeError("");
+
+    try {
+      const response = await fetch(
+        `/api/tickets/${takeTarget.id}/take`,
+        { method: "POST" }
+      );
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setTakeError(payload.message || "Gagal mengambil tiket.");
+        return;
+      }
+
+      toast.success("Tiket berhasil diambil.");
+      setTakeTarget(null);
+      refreshCurrentList();
+    } catch {
+      setTakeError("Terjadi kesalahan saat mengambil tiket.");
+    } finally {
+      setTakeLoading(false);
+    }
+  }
+
+  const typeOptions = [
+    { value: "all", label: "Semua Jenis" },
+    ...TICKET_TYPE_OPTIONS,
+  ];
+  const statusOptions = [
+    { value: "all", label: "Semua Status" },
+    ...TICKET_STATUS_OPTIONS,
+  ];
+  const scopeOptions = canViewAll
+    ? [{ value: "all", label: "Semua Tiket" }]
+    : [
+        { value: "available", label: "Tersedia" },
+        { value: "mine", label: "Tiket Saya" },
+      ];
+  const periodSelectOptions = [
+    { value: "all", label: "Semua Periode" },
+    ...periodOptions,
+  ];
+
+  function canEditRow(ticket) {
+    if (!canEdit) return false;
+    if (canViewAll) return true;
+
+    return (
+      !isTechnician ||
+      (ticket.technicianIds?.includes(currentUserId) &&
+        ticket.status !== "DONE")
+    );
+  }
+
+  const hasActiveFilters =
+    Boolean(debouncedSearch) ||
+    type !== "all" ||
+    status !== "all" ||
+    period !== "all" ||
+    scope !== initialScope;
+
+  const paginationNode = (
+    <Pagination
+      page={pagination.page}
+      totalPages={pagination.totalPages}
+      totalItems={pagination.total}
+      currentCount={tickets.length}
+      itemLabel="tiket"
+      loading={loading}
+      onPageChange={setPage}
+    />
+  );
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Operasional"
+        title="Manajemen Tiket"
+        description={
+          canViewAll
+            ? "Pantau seluruh tiket operasional, teknisi pelaksana, dan progres pekerjaan."
+            : "Ambil tiket BARU yang tersedia atau lanjutkan tiket yang sedang Anda kerjakan."
+        }
+        actions={
+          canCreate ? (
+            <Link
+              href="/dashboard/tickets/new"
+              className={buttonVariants({ variant: "default", size: "default" })}
+            >
+              <Plus className="size-4" />
+              Tambah Tiket
+            </Link>
+          ) : null
+        }
+      />
+
+      <section
+        aria-label="Ringkasan tiket"
+        className="surface-card grid grid-cols-2 divide-x divide-y divide-border overflow-hidden sm:grid-cols-4 sm:divide-y-0"
+      >
+        <SummaryCell label="Total" value={summary.total} tone="text-foreground" />
+        <SummaryCell label="Baru" value={summary.baru} tone="text-info" />
+        <SummaryCell label="Proses" value={summary.proses} tone="text-warning" />
+        <SummaryCell label="Selesai" value={summary.done} tone="text-success" />
+      </section>
+
+      <div className="surface-card p-3 sm:p-4">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <SearchInput
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            onClear={() => {
+              setSearch("");
+              setPage(1);
+            }}
+            placeholder="Cari nomor tiket, nama, atau telepon..."
+            className="sm:col-span-2 lg:col-span-1"
+          />
+
+          {!canViewAll ? (
+            <FilterDropdown
+              value={scope}
+              onChange={(event) => {
+                setScope(event.target.value);
+                setPage(1);
+              }}
+              options={scopeOptions}
+              ariaLabel="Filter cakupan tiket"
+            />
+          ) : null}
+
+          <FilterDropdown
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value);
+              setPage(1);
+            }}
+            options={typeOptions}
+            ariaLabel="Filter jenis tiket"
+          />
+
+          <FilterDropdown
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setPage(1);
+            }}
+            options={statusOptions}
+            ariaLabel="Filter status tiket"
+          />
+
+          <FilterDropdown
+            value={period}
+            onChange={(event) => {
+              setPeriod(event.target.value);
+              setPage(1);
+            }}
+            options={periodSelectOptions}
+            ariaLabel="Filter periode tiket"
+          />
+        </div>
+
+        {hasActiveFilters ? (
+          <div className="mt-2.5 flex justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleResetFilters}
+            >
+              <RefreshCw className="size-3.5" />
+              Reset Filter
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      {errorMessage ? (
+        <Card>
+          <ErrorState
+            message={errorMessage}
+            onRetry={() =>
+              fetchTickets({
+                targetPage: page,
+                targetSearch: debouncedSearch,
+                targetType: type,
+                targetStatus: status,
+                targetScope: scope,
+                targetPeriod: period,
+              })
+            }
+          />
+        </Card>
+      ) : loading && tickets.length === 0 ? (
+        <Card>
+          <LoadingState message="Memuat tiket..." />
+        </Card>
+      ) : tickets.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={Ticket}
+            title="Belum ada tiket"
+            description={
+              canViewAll
+                ? "Tiket yang diterbitkan akan tampil di sini."
+                : "Belum ada tiket tersedia untuk diambil saat ini."
+            }
+            action={
+              canCreate ? (
+                <Link
+                  href="/dashboard/tickets/new"
+                  className={buttonVariants({ variant: "default", size: "sm" })}
+                >
+                  <Plus className="size-3.5" />
+                  Tambah Tiket
+                </Link>
+              ) : null
+            }
+          />
+        </Card>
+      ) : (
+        <div
+          className={cn("space-y-3 transition-opacity", loading && "opacity-60")}
+          aria-busy={loading}
+        >
+          <div className="space-y-2.5 md:hidden">
+            {tickets.map((ticket) => (
+              <Card key={ticket.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-stat text-xs font-semibold text-primary">
+                      {ticket.ticketNumber}
+                    </p>
+                    <p className="text-[10px] font-medium text-muted-foreground">
+                      {ticket.periodLabel}
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
+                      {ticket.customerName}
+                    </p>
+                  </div>
+                  <StatusBadge status={ticket.status} />
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                  <Badge variant="secondary">{ticket.typeLabel}</Badge>
+                  <span className="inline-flex items-center gap-1">
+                    <CalendarDays className="size-3" />
+                    {formatDate(ticket.ticketDate)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Wrench className="size-3" />
+                    {ticket.primaryTechnician || "Belum diambil"}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex items-center gap-2">
+                  <Link
+                    href={`/dashboard/tickets/${ticket.id}`}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "flex-1 justify-center"
+                    )}
+                  >
+                    Detail
+                  </Link>
+                  {ticket.status === "BARU" && canTake ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => {
+                        setTakeError("");
+                        setTakeTarget(ticket);
+                      }}
+                    >
+                      Ambil Tiket
+                    </Button>
+                  ) : null}
+                  {canEditRow(ticket) ? (
+                    <Link
+                      href={`/dashboard/tickets/${ticket.id}/edit`}
+                      aria-label={`Edit tiket ${ticket.ticketNumber}`}
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "icon-sm",
+                      })}
+                    >
+                      <Pencil className="size-3.5" />
+                    </Link>
+                  ) : null}
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          <Card className="hidden overflow-hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tiket</TableHead>
+                  <TableHead>Jenis</TableHead>
+                  <TableHead>Pelanggan</TableHead>
+                  <TableHead>Teknisi</TableHead>
+                  <TableHead>Tanggal</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {tickets.map((ticket) => (
+                  <TableRow key={ticket.id}>
+                    <TableCell className="text-primary">
+                      <p className="font-stat text-xs font-semibold">
+                        {ticket.ticketNumber}
+                      </p>
+                      <p className="text-[10px] font-normal text-muted-foreground">
+                        {ticket.periodLabel}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{ticket.typeLabel}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <p className="font-medium text-foreground">
+                        {ticket.customerName}
+                      </p>
+                      {ticket.customerPhone ? (
+                        <p className="text-[11px] text-muted-foreground">
+                          {ticket.customerPhone}
+                        </p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {ticket.primaryTechnician || "Belum diambil"}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {formatDate(ticket.ticketDate)}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={ticket.status} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Link
+                          href={`/dashboard/tickets/${ticket.id}`}
+                          className={buttonVariants({
+                            variant: "outline",
+                            size: "sm",
+                          })}
+                        >
+                          Detail
+                        </Link>
+                        {ticket.status === "BARU" && canTake ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              setTakeError("");
+                              setTakeTarget(ticket);
+                            }}
+                          >
+                            Ambil
+                          </Button>
+                        ) : null}
+                        {canEditRow(ticket) ? (
+                          <Link
+                            href={`/dashboard/tickets/${ticket.id}/edit`}
+                            aria-label={`Edit tiket ${ticket.ticketNumber}`}
+                            className={buttonVariants({
+                              variant: "outline",
+                              size: "icon-sm",
+                            })}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Link>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {paginationNode}
+          </Card>
+
+          <div className="md:hidden">{paginationNode}</div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(takeTarget)}
+        onOpenChange={(open) => {
+          if (!open) setTakeTarget(null);
+        }}
+        title="Ambil Tiket Ini?"
+        description={
+          takeTarget
+            ? `${takeTarget.ticketNumber} · ${takeTarget.customerName}. Tiket akan berstatus PROSES dan tercatat atas nama Anda.`
+            : ""
+        }
+        confirmLabel="Ambil Tiket"
+        variant="default"
+        loading={takeLoading}
+        errorMessage={takeError}
+        onConfirm={handleTake}
+      />
+    </div>
+  );
+}

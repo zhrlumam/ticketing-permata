@@ -17,11 +17,11 @@ const openSans = Open_Sans({
 
 export const metadata = {
   title: {
-    default: "Sistem Operasional Tiket",
-    template: "%s | Sistem Operasional",
+    default: "PermataOps",
+    template: "%s | PermataOps",
   },
   description:
-    "Sistem internal pengelolaan tiket operasional, teknisi, pelanggan, mitra, dan inventaris.",
+    "Sistem manajemen operasional terintegrasi untuk mengelola tiket pekerjaan, teknisi, pelanggan, mitra, inventaris, material, dan laporan operasional.",
 };
 
 export default function RootLayout({ children }) {
