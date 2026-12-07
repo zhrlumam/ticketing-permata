@@ -48,7 +48,13 @@ async function EditTicketContent({ params }) {
     redirect("/unauthorized");
   }
 
-  const { partners } = await getTicketFormOptions();
+  const { partners, initialCustomers } = await getTicketFormOptions();
+
+  const mergedCustomers =
+    ticket.customer &&
+    !initialCustomers.some((c) => c.id === ticket.customer.id)
+      ? [ticket.customer, ...initialCustomers]
+      : initialCustomers;
 
   return (
     <div className="space-y-5">
@@ -69,6 +75,7 @@ async function EditTicketContent({ params }) {
       <TicketCreateForm
         allowedTypes={[ticket.type]}
         partners={partners}
+        initialCustomers={mergedCustomers}
         mode="edit"
         ticket={ticket}
       />

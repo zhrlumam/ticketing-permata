@@ -1,0 +1,629 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Layers,
+  Loader2,
+  MapPin,
+  Package,
+  Pencil,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+} from "lucide-react";
+import {
+  InventoryItemDialog,
+  InventoryMutationDialog,
+  SafetyStockDialog,
+} from "@/components/inventory/inventory-dialogs";
+import { InventorySubNav } from "@/components/inventory/inventory-nav";
+import {
+  FilterDropdown,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
+import { PageHeader } from "@/components/shared/page-header";
+import { SearchableCombobox } from "@/components/shared/searchable-combobox";
+import { StatCard } from "@/components/shared/stat-card";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/components/shared/states";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
+
+export function InventoryItemsClient({
+  initialData,
+  formOptions: initialFormOptions,
+  canManageInventory,
+  canMutateInventory,
+}) {
+  const toast = useToast();
+
+  const [items, setItems] = useState(initialData.items);
+  const [pagination, setPagination] = useState(initialData.pagination);
+  const [summary, setSummary] = useState(initialData.summary);
+  const [formOptions, setFormOptions] = useState(initialFormOptions);
+
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [categoryId, setCategoryId] = useState("all");
+  const [locationId, setLocationId] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState(null);
+  const [safetyTarget, setSafetyTarget] = useState(null);
+  const [mutationTargetItemId, setMutationTargetItemId] = useState(null);
+
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchItems = useCallback(
+    async ({
+      targetPage,
+      targetSearch,
+      targetCategoryId,
+      targetLocationId,
+      targetStatus,
+      signal,
+    }) => {
+      setLoading(true);
+      setErrorMessage("");
+
+      try {
+        const params = new URLSearchParams({
+          page: String(targetPage),
+          limit: "10",
+          categoryId: targetCategoryId || "all",
+          locationId: targetLocationId || "all",
+          status: targetStatus || "all",
+        });
+        if (targetSearch) {
+          params.set("search", targetSearch);
+        }
+
+        const response = await fetch(
+          `/api/inventory/items?${params.toString()}`,
+          { signal }
+        );
+        const payload = await response.json();
+
+        if (!response.ok || !payload.success) {
+          setErrorMessage(payload.message || "Gagal memuat data material.");
+          return;
+        }
+
+        setItems(payload.data);
+        setPagination(payload.pagination);
+        setSummary(payload.summary);
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        setErrorMessage("Terjadi kesalahan saat mengambil data material.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  const refreshMaterialOptions = useCallback(async () => {
+    try {
+      const response = await fetch("/api/tickets/material-options");
+      const payload = await response.json();
+      if (response.ok && payload.success && payload.data) {
+        setFormOptions((prev) => ({
+          ...prev,
+          items: payload.data.items,
+          locations: payload.data.locations,
+          balances: payload.data.balances,
+        }));
+      }
+    } catch {
+      // Abaikan kegagalan background refresh opsi
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
+    const controller = new AbortController();
+    fetchItems({
+      targetPage: page,
+      targetSearch: debouncedSearch,
+      targetCategoryId: categoryId,
+      targetLocationId: locationId,
+      targetStatus: status,
+      signal: controller.signal,
+    });
+
+    return () => controller.abort();
+  }, [page, debouncedSearch, categoryId, locationId, status, fetchItems]);
+
+  function refreshAll(msg) {
+    if (msg) toast.success(msg);
+    fetchItems({
+      targetPage: page,
+      targetSearch: debouncedSearch,
+      targetCategoryId: categoryId,
+      targetLocationId: locationId,
+      targetStatus: status,
+    });
+    refreshMaterialOptions();
+  }
+
+  const categoryFilterOptions = useMemo(
+    () => [
+      { value: "all", label: "Semua Kategori", searchText: "semua kategori" },
+      ...formOptions.categories.map((c) => ({
+        value: c.id,
+        label: c.name,
+        searchText: c.name,
+      })),
+    ],
+    [formOptions.categories]
+  );
+
+  const locationFilterOptions = useMemo(
+    () => [
+      { value: "all", label: "Semua Lokasi Stok", searchText: "semua lokasi" },
+      ...formOptions.locations.map((l) => ({
+        value: l.id,
+        label: l.name,
+        sublabel: l.code || undefined,
+        searchText: `${l.name} ${l.code || ""}`,
+      })),
+    ],
+    [formOptions.locations]
+  );
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Inventory"
+        title="Data Material & Stok"
+        description="Sumber utama material yang digunakan teknisi di lapangan. Stok tersimpan per lokasi dan berkurang otomatis saat tiket DONE."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {canMutateInventory ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMutationTargetItemId("")}
+              >
+                <ArrowLeftRight className="size-4" />
+                Mutasi Stok
+              </Button>
+            ) : null}
+            {canManageInventory ? (
+              <Button type="button" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" />
+                Tambah Material
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+
+      <InventorySubNav />
+
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Total Material"
+          value={summary.totalItems}
+          subtitle="Terdaftar di inventaris"
+          icon={Package}
+          tone="primary"
+        />
+        <StatCard
+          title="Material Aktif"
+          value={summary.activeItems}
+          subtitle="Tersedia untuk tiket"
+          icon={Layers}
+          tone="success"
+        />
+        <StatCard
+          title="Lokasi Stok Aktif"
+          value={summary.locationsCount}
+          subtitle="Gudang & titik penyimpanan"
+          icon={MapPin}
+          tone="purple"
+        />
+        <StatCard
+          title="Stok Menipis"
+          value={summary.lowStockCount}
+          subtitle="Menyentuh batas safety stock"
+          icon={AlertTriangle}
+          tone={summary.lowStockCount > 0 ? "warning" : "muted"}
+        />
+      </section>
+
+      <Card className="overflow-hidden">
+        <div className="grid gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
+          <SearchInput
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            onClear={() => {
+              setSearch("");
+              setPage(1);
+            }}
+            placeholder="Cari kode, nama material, satuan..."
+            ariaLabel="Cari material"
+          />
+
+          <SearchableCombobox
+            value={categoryId}
+            onChange={(val) => {
+              setCategoryId(val || "all");
+              setPage(1);
+            }}
+            options={categoryFilterOptions}
+            placeholder="Filter kategori..."
+            clearable={false}
+            ariaLabel="Filter kategori material"
+          />
+
+          <SearchableCombobox
+            value={locationId}
+            onChange={(val) => {
+              setLocationId(val || "all");
+              setPage(1);
+            }}
+            options={locationFilterOptions}
+            placeholder="Filter lokasi..."
+            clearable={false}
+            ariaLabel="Filter lokasi stok"
+          />
+
+          <FilterDropdown
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            options={[
+              { value: "all", label: "Semua Status" },
+              { value: "active", label: "Aktif" },
+              { value: "inactive", label: "Nonaktif" },
+            ]}
+            ariaLabel="Filter status material"
+          />
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => refreshAll()}
+            disabled={loading}
+            className="w-full"
+          >
+            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+            Muat Ulang
+          </Button>
+        </div>
+
+        {errorMessage ? (
+          <ErrorState
+            title="Gagal memuat data material"
+            message={errorMessage}
+            onRetry={() => refreshAll()}
+          />
+        ) : loading && items.length === 0 ? (
+          <LoadingState message="Memuat daftar material..." />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={Package}
+            title="Belum ada data material"
+            description={
+              debouncedSearch || categoryId !== "all" || locationId !== "all"
+                ? "Tidak ada material yang sesuai dengan filter."
+                : "Tambahkan kategori, lokasi stok, dan data material agar teknisi dapat memilih material pada tiket."
+            }
+            action={
+              canManageInventory ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setCreateOpen(true)}
+                >
+                  <Plus className="size-3.5" />
+                  Tambah Material
+                </Button>
+              ) : null
+            }
+          />
+        ) : (
+          <div className="relative">
+            {loading ? (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]">
+                <span className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-medium text-muted-foreground shadow-sm">
+                  <Loader2 className="size-3.5 animate-spin text-primary" />
+                  Memperbarui...
+                </span>
+              </div>
+            ) : null}
+
+            {/* Mobile Card List */}
+            <div className="divide-y divide-border md:hidden">
+              {items.map((item) => (
+                <div key={item.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-stat text-xs font-semibold text-primary">
+                        {item.code || "Tanpa Kode"}
+                      </p>
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {item.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.category?.name || "-"} · Satuan: {item.unit}
+                      </p>
+                    </div>
+                    <StatusBadge isActive={item.isActive} />
+                  </div>
+
+                  <div className="rounded-xl bg-background/70 p-2.5 text-xs">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>Total Stok</span>
+                      <span className="font-stat text-foreground">
+                        {item.totalStock} {item.unit}
+                      </span>
+                    </div>
+                    {item.balances.length > 0 ? (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {item.balances.map((b) => (
+                          <Badge key={b.id} variant="outline" className="text-[10px]">
+                            {b.location?.name}: {b.quantity} {item.unit}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Belum ada stok di lokasi mana pun.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {canMutateInventory ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setMutationTargetItemId(item.id)}
+                      >
+                        <ArrowLeftRight className="size-3.5" />
+                        Mutasi
+                      </Button>
+                    ) : null}
+                    {canManageInventory ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSafetyTarget(item)}
+                        >
+                          <ShieldAlert className="size-3.5" />
+                          Safety
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditTarget(item)}
+                        >
+                          <Pencil className="size-3.5" />
+                          Edit
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Kode</TableHead>
+                    <TableHead>Nama Material</TableHead>
+                    <TableHead>Kategori</TableHead>
+                    <TableHead>Stok per Lokasi</TableHead>
+                    <TableHead>Total</TableHead>
+                    <TableHead>Status</TableHead>
+                    {canManageInventory || canMutateInventory ? (
+                      <TableHead className="text-right">Aksi</TableHead>
+                    ) : null}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-stat text-xs font-semibold text-primary">
+                        {item.code || "-"}
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-semibold text-foreground">
+                          {item.name}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Satuan: {item.unit}
+                        </p>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {item.category?.name || "-"}
+                      </TableCell>
+                      <TableCell>
+                        {item.balances.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">
+                            Belum ada stok
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {item.balances.map((b) => {
+                              const low =
+                                Number(b.safetyStock) > 0 &&
+                                Number(b.quantity) <= Number(b.safetyStock);
+                              return (
+                                <Badge
+                                  key={b.id}
+                                  variant={low ? "warning" : "outline"}
+                                  className="text-[11px]"
+                                >
+                                  {b.location?.name}: {b.quantity} {item.unit}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-stat text-xs font-semibold text-foreground">
+                        {item.totalStock} {item.unit}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge isActive={item.isActive} />
+                      </TableCell>
+                      {canManageInventory || canMutateInventory ? (
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {canMutateInventory ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => setMutationTargetItemId(item.id)}
+                              >
+                                <ArrowLeftRight className="size-3.5" />
+                                Mutasi
+                              </Button>
+                            ) : null}
+                            {canManageInventory ? (
+                              <>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => setSafetyTarget(item)}
+                                  title="Atur Safety Stock"
+                                >
+                                  <ShieldAlert className="size-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => setEditTarget(item)}
+                                >
+                                  <Pencil className="size-3.5" />
+                                  Edit
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        )}
+
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          currentCount={items.length}
+          itemLabel="material"
+          loading={loading}
+          onPageChange={setPage}
+        />
+      </Card>
+
+      {canManageInventory ? (
+        <>
+          <InventoryItemDialog
+            open={createOpen}
+            onOpenChange={setCreateOpen}
+            mode="create"
+            categories={formOptions.categories}
+            onSuccess={(_created, msg) => {
+              setPage(1);
+              refreshAll(msg);
+            }}
+          />
+
+          <InventoryItemDialog
+            open={Boolean(editTarget)}
+            onOpenChange={(open) => {
+              if (!open) setEditTarget(null);
+            }}
+            mode="edit"
+            item={editTarget}
+            categories={formOptions.categories}
+            onSuccess={(_updated, msg) => refreshAll(msg)}
+          />
+
+          <SafetyStockDialog
+            open={Boolean(safetyTarget)}
+            onOpenChange={(open) => {
+              if (!open) setSafetyTarget(null);
+            }}
+            item={safetyTarget}
+            locations={formOptions.locations}
+            onSuccess={(_updated, msg) => refreshAll(msg)}
+          />
+        </>
+      ) : null}
+
+      {canMutateInventory ? (
+        <InventoryMutationDialog
+          open={mutationTargetItemId !== null}
+          onOpenChange={(open) => {
+            if (!open) setMutationTargetItemId(null);
+          }}
+          items={formOptions.items}
+          locations={formOptions.locations}
+          balances={formOptions.balances}
+          doneTickets={formOptions.doneTickets}
+          initialItemId={mutationTargetItemId || ""}
+          onSuccess={(_trx, msg) => refreshAll(msg)}
+        />
+      ) : null}
+    </div>
+  );
+}

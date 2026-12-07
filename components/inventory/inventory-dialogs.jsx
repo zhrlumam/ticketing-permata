@@ -1,0 +1,1164 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  AlertCircle,
+  ArrowLeftRight,
+  FolderTree,
+  Loader2,
+  MapPin,
+  Package,
+  ShieldAlert,
+} from "lucide-react";
+import { FormField } from "@/components/shared/data-controls";
+import { SearchableCombobox } from "@/components/shared/searchable-combobox";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  MANUAL_TRANSACTION_TYPES,
+  TRANSACTION_TYPE_LABELS,
+} from "@/lib/validations/inventory";
+
+function extractFieldErrors(payload) {
+  const map = {};
+  if (Array.isArray(payload?.errors)) {
+    for (const issue of payload.errors) {
+      if (issue.field && !map[issue.field]) {
+        map[issue.field] = issue.message;
+      }
+    }
+  }
+  return map;
+}
+
+function CategoryDialogInner({ mode, category, onOpenChange, onSuccess }) {
+  const isEdit = mode === "edit" && Boolean(category);
+  const [form, setForm] = useState(() => ({
+    name: category?.name || "",
+    description: category?.description || "",
+  }));
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage("");
+    setFieldErrors({});
+
+    try {
+      const endpoint = isEdit
+        ? `/api/inventory/categories/${category.id}`
+        : "/api/inventory/categories";
+      const method = isEdit ? "PATCH" : "POST";
+
+      const response = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setErrorMessage(
+          payload.message || "Gagal menyimpan kategori material."
+        );
+        setFieldErrors(extractFieldErrors(payload));
+        return;
+      }
+
+      onOpenChange(false);
+      onSuccess(payload.data, payload.message);
+    } catch {
+      setErrorMessage("Terjadi kesalahan jaringan saat menyimpan kategori.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <DialogContent maxWidth="max-w-md">
+      <DialogHeader>
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+            <FolderTree className="size-5" />
+          </div>
+          <div>
+            <DialogTitle>
+              {isEdit ? "Edit Kategori Material" : "Tambah Kategori Material"}
+            </DialogTitle>
+            <DialogDescription>
+              Kelompokkan material operasional seperti Kabel, Modem, ODP, atau Aksesoris.
+            </DialogDescription>
+          </div>
+        </div>
+      </DialogHeader>
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        ) : null}
+
+        <FormField
+          htmlFor="cat-name"
+          label="Nama Kategori"
+          required
+          error={fieldErrors.name}
+        >
+          <Input
+            id="cat-name"
+            value={form.name}
+            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+            disabled={submitting}
+            placeholder="Contoh: Kabel Fiber Optik"
+            required
+          />
+        </FormField>
+
+        <FormField
+          htmlFor="cat-desc"
+          label="Deskripsi"
+          error={fieldErrors.description}
+        >
+          <textarea
+            id="cat-desc"
+            rows={2}
+            value={form.description}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, description: e.target.value }))
+            }
+            disabled={submitting}
+            placeholder="Keterangan singkat kategori"
+            className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+        </FormField>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            Batal
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Menyimpan...
+              </>
+            ) : isEdit ? (
+              "Simpan Perubahan"
+            ) : (
+              "Simpan Kategori"
+            )}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}
+
+export function InventoryCategoryDialog({
+  open,
+  onOpenChange,
+  mode = "create",
+  category = null,
+  onSuccess,
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <CategoryDialogInner
+          key={category?.id || mode}
+          mode={mode}
+          category={category}
+          onOpenChange={onOpenChange}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
+  const isEdit = mode === "edit" && Boolean(location);
+  const [form, setForm] = useState(() => ({
+    code: location?.code || "",
+    name: location?.name || "",
+    description: location?.description || "",
+    isActive: location?.isActive ?? true,
+  }));
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage("");
+    setFieldErrors({});
+
+    try {
+      const endpoint = isEdit
+        ? `/api/inventory/locations/${location.id}`
+        : "/api/inventory/locations";
+      const method = isEdit ? "PATCH" : "POST";
+
+      const response = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setErrorMessage(payload.message || "Gagal menyimpan lokasi stok.");
+        setFieldErrors(extractFieldErrors(payload));
+        return;
+      }
+
+      onOpenChange(false);
+      onSuccess(payload.data, payload.message);
+    } catch {
+      setErrorMessage("Terjadi kesalahan jaringan saat menyimpan lokasi.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <DialogContent maxWidth="max-w-md">
+      <DialogHeader>
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-purple-soft text-purple">
+            <MapPin className="size-5" />
+          </div>
+          <div>
+            <DialogTitle>
+              {isEdit ? "Edit Lokasi Stok" : "Tambah Lokasi Stok"}
+            </DialogTitle>
+            <DialogDescription>
+              Tentukan lokasi penyimpanan stok seperti Kantor, MGR, Server, Gudang Mitra, atau Teknisi.
+            </DialogDescription>
+          </div>
+        </div>
+      </DialogHeader>
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        ) : null}
+
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <FormField
+            htmlFor="loc-code"
+            label="Kode Lokasi"
+            error={fieldErrors.code}
+          >
+            <Input
+              id="loc-code"
+              value={form.code}
+              onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
+              disabled={submitting}
+              placeholder="Contoh: KTR"
+            />
+          </FormField>
+
+          <FormField
+            htmlFor="loc-name"
+            label="Nama Lokasi"
+            required
+            error={fieldErrors.name}
+          >
+            <Input
+              id="loc-name"
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              disabled={submitting}
+              placeholder="Contoh: Kantor"
+              required
+            />
+          </FormField>
+        </div>
+
+        <FormField
+          htmlFor="loc-desc"
+          label="Deskripsi"
+          error={fieldErrors.description}
+        >
+          <textarea
+            id="loc-desc"
+            rows={2}
+            value={form.description}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, description: e.target.value }))
+            }
+            disabled={submitting}
+            placeholder="Keterangan lokasi penyimpanan"
+            className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+        </FormField>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-xs font-medium text-foreground">
+          <input
+            type="checkbox"
+            checked={Boolean(form.isActive)}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, isActive: e.target.checked }))
+            }
+            disabled={submitting}
+            className="size-4 accent-[var(--brand)]"
+          />
+          <span>Lokasi aktif untuk mutasi dan pemakaian tiket</span>
+        </label>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            Batal
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Menyimpan...
+              </>
+            ) : isEdit ? (
+              "Simpan Perubahan"
+            ) : (
+              "Simpan Lokasi"
+            )}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}
+
+export function StockLocationDialog({
+  open,
+  onOpenChange,
+  mode = "create",
+  location = null,
+  onSuccess,
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <LocationDialogInner
+          key={location?.id || mode}
+          mode={mode}
+          location={location}
+          onOpenChange={onOpenChange}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function ItemDialogInner({ mode, item, categories, onOpenChange, onSuccess }) {
+  const isEdit = mode === "edit" && Boolean(item);
+  const [form, setForm] = useState(() => ({
+    code: item?.code || "",
+    name: item?.name || "",
+    unit: item?.unit || "",
+    categoryId: item?.categoryId || categories[0]?.id || "",
+    description: item?.description || "",
+    isActive: item?.isActive ?? true,
+  }));
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const categoryOptions = useMemo(
+    () =>
+      categories.map((c) => ({
+        value: c.id,
+        label: c.name,
+        searchText: c.name,
+      })),
+    [categories]
+  );
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage("");
+    setFieldErrors({});
+
+    try {
+      const endpoint = isEdit
+        ? `/api/inventory/items/${item.id}`
+        : "/api/inventory/items";
+      const method = isEdit ? "PATCH" : "POST";
+
+      const response = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setErrorMessage(payload.message || "Gagal menyimpan data material.");
+        setFieldErrors(extractFieldErrors(payload));
+        return;
+      }
+
+      onOpenChange(false);
+      onSuccess(payload.data, payload.message);
+    } catch {
+      setErrorMessage("Terjadi kesalahan jaringan saat menyimpan material.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <DialogContent maxWidth="max-w-lg">
+      <DialogHeader>
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+            <Package className="size-5" />
+          </div>
+          <div>
+            <DialogTitle>
+              {isEdit ? "Edit Data Material" : "Tambah Material Baru"}
+            </DialogTitle>
+            <DialogDescription>
+              Stok awal bernilai 0 dan dicatat melalui menu Mutasi Stok agar setiap perubahan memiliki riwayat transaksi.
+            </DialogDescription>
+          </div>
+        </div>
+      </DialogHeader>
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        ) : null}
+
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <FormField
+            htmlFor="item-code"
+            label="Kode Material"
+            error={fieldErrors.code}
+          >
+            <Input
+              id="item-code"
+              value={form.code}
+              onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
+              disabled={submitting}
+              placeholder="Contoh: MAT-DC-1C"
+            />
+          </FormField>
+
+          <FormField
+            htmlFor="item-unit"
+            label="Satuan"
+            required
+            error={fieldErrors.unit}
+          >
+            <Input
+              id="item-unit"
+              value={form.unit}
+              onChange={(e) => setForm((p) => ({ ...p, unit: e.target.value }))}
+              disabled={submitting}
+              placeholder="pcs / meter / roll / unit"
+              required
+            />
+          </FormField>
+
+          <FormField
+            htmlFor="item-name"
+            label="Nama Material"
+            required
+            error={fieldErrors.name}
+            className="sm:col-span-2"
+          >
+            <Input
+              id="item-name"
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              disabled={submitting}
+              placeholder="Contoh: Kabel Dropcore 1 Core"
+              required
+            />
+          </FormField>
+
+          <FormField
+            htmlFor="item-category"
+            label="Kategori Material"
+            required
+            error={fieldErrors.categoryId}
+            className="sm:col-span-2"
+          >
+            <SearchableCombobox
+              id="item-category"
+              value={form.categoryId}
+              onChange={(val) => setForm((p) => ({ ...p, categoryId: val }))}
+              options={categoryOptions}
+              placeholder="Pilih kategori material..."
+              searchPlaceholder="Cari nama kategori..."
+              emptyText="Kategori material belum tersedia."
+              disabled={submitting}
+            />
+          </FormField>
+        </div>
+
+        <FormField
+          htmlFor="item-desc"
+          label="Deskripsi"
+          error={fieldErrors.description}
+        >
+          <textarea
+            id="item-desc"
+            rows={2}
+            value={form.description}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, description: e.target.value }))
+            }
+            disabled={submitting}
+            placeholder="Spesifikasi atau keterangan material"
+            className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+        </FormField>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-xs font-medium text-foreground">
+          <input
+            type="checkbox"
+            checked={Boolean(form.isActive)}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, isActive: e.target.checked }))
+            }
+            disabled={submitting}
+            className="size-4 accent-[var(--brand)]"
+          />
+          <span>Material aktif dan tampil pada pencarian material tiket</span>
+        </label>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            Batal
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Menyimpan...
+              </>
+            ) : isEdit ? (
+              "Simpan Perubahan"
+            ) : (
+              "Simpan Material"
+            )}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}
+
+export function InventoryItemDialog({
+  open,
+  onOpenChange,
+  mode = "create",
+  item = null,
+  categories = [],
+  onSuccess,
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <ItemDialogInner
+          key={item?.id || mode}
+          mode={mode}
+          item={item}
+          categories={categories}
+          onOpenChange={onOpenChange}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function SafetyStockDialogInner({
+  item,
+  locations,
+  onOpenChange,
+  onSuccess,
+}) {
+  const [locationId, setLocationId] = useState(() => locations[0]?.id || "");
+  const initialBalance = item?.balances?.find(
+    (b) => b.locationId === (locations[0]?.id || "")
+  );
+  const [safetyStock, setSafetyStock] = useState(
+    () => initialBalance?.safetyStock || "0"
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  function handleLocationChange(nextLocId) {
+    setLocationId(nextLocId);
+    const matched = item?.balances?.find((b) => b.locationId === nextLocId);
+    setSafetyStock(matched?.safetyStock || "0");
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage("");
+
+    try {
+      const response = await fetch("/api/inventory/safety-stock", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemId: item.id,
+          locationId,
+          safetyStock,
+        }),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setErrorMessage(payload.message || "Gagal menyimpan safety stock.");
+        return;
+      }
+
+      onOpenChange(false);
+      onSuccess(payload.data, payload.message);
+    } catch {
+      setErrorMessage("Terjadi kesalahan jaringan saat menyimpan batas stok.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <DialogContent maxWidth="max-w-md">
+      <DialogHeader>
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning">
+            <ShieldAlert className="size-5" />
+          </div>
+          <div>
+            <DialogTitle>Atur Safety Stock</DialogTitle>
+            <DialogDescription>
+              {item.code ? `${item.code} · ` : ""}
+              {item.name} ({item.unit})
+            </DialogDescription>
+          </div>
+        </div>
+      </DialogHeader>
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        ) : null}
+
+        <FormField htmlFor="safety-location" label="Lokasi Stok" required>
+          <SearchableCombobox
+            id="safety-location"
+            value={locationId}
+            onChange={handleLocationChange}
+            options={locations.map((loc) => ({
+              value: loc.id,
+              label: loc.name,
+              sublabel: loc.code || undefined,
+              searchText: `${loc.name} ${loc.code || ""}`,
+            }))}
+            placeholder="Pilih lokasi stok..."
+            clearable={false}
+            disabled={submitting}
+          />
+        </FormField>
+
+        <FormField
+          htmlFor="safety-qty"
+          label={`Batas Minimum (${item.unit})`}
+          required
+        >
+          <Input
+            id="safety-qty"
+            type="number"
+            min="0"
+            step="0.001"
+            value={safetyStock}
+            onChange={(e) => setSafetyStock(e.target.value)}
+            disabled={submitting}
+            required
+          />
+        </FormField>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            Batal
+          </Button>
+          <Button type="submit" disabled={submitting || !locationId}>
+            {submitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Menyimpan...
+              </>
+            ) : (
+              "Simpan Batas Stok"
+            )}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}
+
+export function SafetyStockDialog({
+  open,
+  onOpenChange,
+  item = null,
+  locations = [],
+  onSuccess,
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open && item ? (
+        <SafetyStockDialogInner
+          key={item.id}
+          item={item}
+          locations={locations}
+          onOpenChange={onOpenChange}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function MutationDialogInner({
+  items,
+  locations,
+  balances,
+  doneTickets,
+  initialItemId,
+  initialType,
+  initialTicketId,
+  onOpenChange,
+  onSuccess,
+}) {
+  const [form, setForm] = useState(() => ({
+    type: initialType || "STOK_MASUK",
+    itemId: initialItemId || "",
+    fromLocationId: "",
+    toLocationId: "",
+    quantity: "",
+    ticketId: initialTicketId || "",
+    referenceNumber: "",
+    notes: "",
+  }));
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const needsFromLocation =
+    form.type === "STOK_KELUAR" ||
+    form.type === "TRANSFER" ||
+    form.type === "PENYESUAIAN_KELUAR";
+  const needsToLocation =
+    form.type === "STOK_MASUK" ||
+    form.type === "TRANSFER" ||
+    form.type === "PENYESUAIAN_MASUK";
+  const allowsTicketRef =
+    form.type === "PENYESUAIAN_MASUK" || form.type === "PENYESUAIAN_KELUAR";
+
+  const selectedItem = items.find((i) => i.id === form.itemId) || null;
+
+  const balanceMap = useMemo(() => {
+    const map = new Map();
+    for (const b of balances) {
+      map.set(`${b.itemId}:${b.locationId}`, b.quantity);
+    }
+    return map;
+  }, [balances]);
+
+  const itemOptions = useMemo(
+    () =>
+      items.map((item) => ({
+        value: item.id,
+        label: item.code ? `${item.code} — ${item.name}` : item.name,
+        sublabel: `${item.categoryName || "Material"} · Satuan: ${item.unit}`,
+        searchText: `${item.code || ""} ${item.name} ${item.categoryName || ""}`,
+      })),
+    [items]
+  );
+
+  const locationOptions = useMemo(
+    () =>
+      locations.map((loc) => {
+        const stock =
+          form.itemId && balanceMap.has(`${form.itemId}:${loc.id}`)
+            ? balanceMap.get(`${form.itemId}:${loc.id}`)
+            : "0";
+        return {
+          value: loc.id,
+          label: loc.name,
+          sublabel: form.itemId
+            ? `Stok tersedia: ${stock} ${selectedItem?.unit || ""}`
+            : loc.code || undefined,
+          searchText: `${loc.name} ${loc.code || ""}`,
+        };
+      }),
+    [locations, form.itemId, balanceMap, selectedItem]
+  );
+
+  const ticketOptions = useMemo(
+    () =>
+      doneTickets.map((t) => ({
+        value: t.id,
+        label: t.ticketNumber,
+        sublabel: t.customerName,
+        searchText: `${t.ticketNumber} ${t.customerName}`,
+      })),
+    [doneTickets]
+  );
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage("");
+    setFieldErrors({});
+
+    try {
+      const response = await fetch("/api/inventory/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemId: form.itemId,
+          type: form.type,
+          quantity: form.quantity,
+          fromLocationId: needsFromLocation ? form.fromLocationId || null : null,
+          toLocationId: needsToLocation ? form.toLocationId || null : null,
+          ticketId: allowsTicketRef ? form.ticketId || null : null,
+          referenceNumber: form.referenceNumber,
+          notes: form.notes,
+        }),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setErrorMessage(payload.message || "Gagal mencatat mutasi stok.");
+        setFieldErrors(extractFieldErrors(payload));
+        return;
+      }
+
+      onOpenChange(false);
+      onSuccess(payload.data, payload.message);
+    } catch {
+      setErrorMessage("Terjadi kesalahan jaringan saat menyimpan mutasi stok.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <DialogContent maxWidth="max-w-lg">
+      <DialogHeader>
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+            <ArrowLeftRight className="size-5" />
+          </div>
+          <div>
+            <DialogTitle>Catat Mutasi Stok</DialogTitle>
+            <DialogDescription>
+              Semua penambahan, pengurangan, transfer antar lokasi, dan penyesuaian/pembalikan tiket DONE tercatat sebagai transaksi.
+            </DialogDescription>
+          </div>
+        </div>
+      </DialogHeader>
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        ) : null}
+
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <FormField
+            htmlFor="mut-type"
+            label="Jenis Mutasi"
+            required
+            error={fieldErrors.type}
+            className="sm:col-span-2"
+          >
+            <select
+              id="mut-type"
+              value={form.type}
+              onChange={(e) =>
+                setForm((p) => ({
+                  ...p,
+                  type: e.target.value,
+                }))
+              }
+              disabled={submitting}
+              className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 sm:h-10"
+            >
+              {MANUAL_TRANSACTION_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {TRANSACTION_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField
+            htmlFor="mut-item"
+            label="Material"
+            required
+            error={fieldErrors.itemId}
+            className="sm:col-span-2"
+          >
+            <SearchableCombobox
+              id="mut-item"
+              value={form.itemId}
+              onChange={(val) => setForm((p) => ({ ...p, itemId: val }))}
+              options={itemOptions}
+              placeholder="Cari nama atau kode material..."
+              searchPlaceholder="Ketik nama atau kode material..."
+              emptyText="Material tidak ditemukan."
+              disabled={submitting}
+            />
+          </FormField>
+
+          {needsFromLocation ? (
+            <FormField
+              htmlFor="mut-from"
+              label="Lokasi Sumber"
+              required
+              error={fieldErrors.fromLocationId}
+              className={!needsToLocation ? "sm:col-span-2" : undefined}
+            >
+              <SearchableCombobox
+                id="mut-from"
+                value={form.fromLocationId}
+                onChange={(val) =>
+                  setForm((p) => ({ ...p, fromLocationId: val }))
+                }
+                options={locationOptions}
+                placeholder="Pilih lokasi sumber..."
+                searchPlaceholder="Cari lokasi..."
+                disabled={submitting}
+              />
+            </FormField>
+          ) : null}
+
+          {needsToLocation ? (
+            <FormField
+              htmlFor="mut-to"
+              label="Lokasi Tujuan"
+              required
+              error={fieldErrors.toLocationId}
+              className={!needsFromLocation ? "sm:col-span-2" : undefined}
+            >
+              <SearchableCombobox
+                id="mut-to"
+                value={form.toLocationId}
+                onChange={(val) =>
+                  setForm((p) => ({ ...p, toLocationId: val }))
+                }
+                options={locationOptions}
+                placeholder="Pilih lokasi tujuan..."
+                searchPlaceholder="Cari lokasi..."
+                disabled={submitting}
+              />
+            </FormField>
+          ) : null}
+
+          <FormField
+            htmlFor="mut-qty"
+            label={
+              selectedItem ? `Jumlah (${selectedItem.unit})` : "Jumlah"
+            }
+            required
+            error={fieldErrors.quantity}
+          >
+            <Input
+              id="mut-qty"
+              type="number"
+              min="0.001"
+              step="0.001"
+              value={form.quantity}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, quantity: e.target.value }))
+              }
+              disabled={submitting}
+              placeholder="0"
+              required
+            />
+          </FormField>
+
+          <FormField
+            htmlFor="mut-ref"
+            label="Nomor Referensi"
+            error={fieldErrors.referenceNumber}
+          >
+            <Input
+              id="mut-ref"
+              value={form.referenceNumber}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, referenceNumber: e.target.value }))
+              }
+              disabled={submitting}
+              placeholder="Contoh: PO-2026-001"
+            />
+          </FormField>
+
+          {allowsTicketRef ? (
+            <FormField
+              htmlFor="mut-ticket"
+              label="Referensi Tiket DONE (Opsional / Koreksi)"
+              hint="Isi jika penyesuaian ini merupakan pembalikan atau koreksi material tiket DONE."
+              error={fieldErrors.ticketId}
+              className="sm:col-span-2"
+            >
+              <SearchableCombobox
+                id="mut-ticket"
+                value={form.ticketId}
+                onChange={(val) => setForm((p) => ({ ...p, ticketId: val }))}
+                options={ticketOptions}
+                placeholder="Pilih tiket DONE (opsional)..."
+                searchPlaceholder="Cari nomor tiket atau pelanggan..."
+                emptyText="Belum ada tiket DONE."
+                disabled={submitting}
+              />
+            </FormField>
+          ) : null}
+
+          <FormField
+            htmlFor="mut-notes"
+            label="Catatan"
+            error={fieldErrors.notes}
+            className="sm:col-span-2"
+          >
+            <textarea
+              id="mut-notes"
+              rows={2}
+              value={form.notes}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, notes: e.target.value }))
+              }
+              disabled={submitting}
+              placeholder="Alasan mutasi atau keterangan penyesuaian stok"
+              className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </FormField>
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            Batal
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Memproses...
+              </>
+            ) : (
+              "Simpan Mutasi"
+            )}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}
+
+export function InventoryMutationDialog({
+  open,
+  onOpenChange,
+  items = [],
+  locations = [],
+  balances = [],
+  doneTickets = [],
+  initialItemId = "",
+  initialType = "STOK_MASUK",
+  initialTicketId = "",
+  onSuccess,
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <MutationDialogInner
+          key={`${initialItemId || "new"}-${initialType || "STOK_MASUK"}-${initialTicketId || ""}`}
+          items={items}
+          locations={locations}
+          balances={balances}
+          doneTickets={doneTickets}
+          initialItemId={initialItemId}
+          initialType={initialType}
+          initialTicketId={initialTicketId}
+          onOpenChange={onOpenChange}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Dialog>
+  );
+}

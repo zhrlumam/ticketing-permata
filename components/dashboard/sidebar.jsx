@@ -8,10 +8,13 @@ import {
   ChevronRight,
   LayoutDashboard,
   LogOut,
+  Package,
   Shield,
   Ticket,
   User,
+  UserCheck,
   Users,
+  Wifi,
   X,
 } from "lucide-react";
 import { BrandIdentity } from "@/components/shared/brand-identity";
@@ -21,15 +24,18 @@ import { cn } from "@/lib/utils";
 
 const ICONS = {
   LayoutDashboard,
+  Package,
   Shield,
   Ticket,
   User,
+  UserCheck,
   Users,
+  Wifi,
 };
 
-function isRouteActive(pathname, href) {
-  if (href === "/dashboard") {
-    return pathname === "/dashboard";
+function isRouteActive(pathname, href, exact = false) {
+  if (href === "/dashboard" || exact) {
+    return pathname === href;
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -38,9 +44,11 @@ function SidebarGroupItem({ item, pathname, collapsed, onNavigate }) {
   const Icon = ICONS[item.icon] || LayoutDashboard;
   const hasChildren = Array.isArray(item.children) && item.children.length > 0;
   const childActive = hasChildren
-    ? item.children.some((child) => isRouteActive(pathname, child.href))
+    ? item.children.some((child) =>
+        isRouteActive(pathname, child.href, Boolean(child.exact))
+      )
     : false;
-  const selfActive = isRouteActive(pathname, item.href);
+  const selfActive = isRouteActive(pathname, item.href, Boolean(item.exact));
   const [expanded, setExpanded] = useState(childActive);
 
   if (hasChildren && !collapsed) {
@@ -73,7 +81,11 @@ function SidebarGroupItem({ item, pathname, collapsed, onNavigate }) {
         {isOpen ? (
           <ul className="mt-1 space-y-1 pl-4">
             {item.children.map((child) => {
-              const active = isRouteActive(pathname, child.href);
+              const active = isRouteActive(
+                pathname,
+                child.href,
+                Boolean(child.exact)
+              );
               return (
                 <li key={child.href}>
                   <Link

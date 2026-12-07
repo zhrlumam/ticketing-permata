@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { DetailSkeleton } from "@/components/shared/skeletons";
 import { TicketDetailView } from "@/components/tickets/ticket-detail-view";
+import { getInventoryFormOptions } from "@/lib/inventory-service";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
 import { ServiceError } from "@/lib/service-error";
@@ -45,9 +46,14 @@ async function TicketDetailContent({ params }) {
     ticket.status === "PROSES" &&
     isAssignedToMe &&
     hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
-  const materialOptions = canManageMaterial
-    ? await getTicketMaterialOptions()
-    : null;
+  const canMutateInventory =
+    ticket.status === "DONE" &&
+    hasPermission(user, PERMISSIONS.INVENTORY_MUTATE);
+
+  const [materialOptions, correctionOptions] = await Promise.all([
+    canManageMaterial ? getTicketMaterialOptions() : Promise.resolve(null),
+    canMutateInventory ? getInventoryFormOptions() : Promise.resolve(null),
+  ]);
 
   return (
     <TicketDetailView
@@ -59,6 +65,8 @@ async function TicketDetailContent({ params }) {
       isTechnician={user.roleName === ROLES.TEKNISI}
       canManageMaterial={canManageMaterial}
       materialOptions={materialOptions}
+      canMutateInventory={canMutateInventory}
+      correctionOptions={correctionOptions}
     />
   );
 }

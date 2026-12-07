@@ -20,7 +20,7 @@ async function NewTicketContent() {
   const allowedTypes =
     user.roleName === ROLES.TEKNISI ? ["TERMINASI"] : TICKET_TYPES;
 
-  const { partners } = await getTicketFormOptions();
+  const { partners, initialCustomers } = await getTicketFormOptions();
 
   return (
     <div className="space-y-5">
@@ -38,7 +38,11 @@ async function NewTicketContent() {
         description="Pilih jenis tiket lalu isi formulir sesuai format operasional perusahaan."
       />
 
-      <TicketCreateForm allowedTypes={allowedTypes} partners={partners} />
+      <TicketCreateForm
+        allowedTypes={allowedTypes}
+        partners={partners}
+        initialCustomers={initialCustomers}
+      />
     </div>
   );
 }

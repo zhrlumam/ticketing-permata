@@ -68,6 +68,33 @@ async function main() {
   console.log(
     `Seeding selesai: ${roleRecords.size} role dan ${permissionRecords.size} permission tersedia.`
   );
+
+  // Kategori material standar (Retail & Serpo)
+  for (const cat of [
+    { name: "Retail", description: "Kategori material retail" },
+    { name: "Serpo", description: "Kategori material serpo" },
+  ]) {
+    await prisma.inventoryCategory.upsert({
+      where: { name: cat.name },
+      update: { description: cat.description },
+      create: cat,
+    });
+  }
+
+  // Lokasi stok awal standar (Kantor, MGR, Server)
+  for (const loc of [
+    { code: "KANTOR", name: "Kantor", description: "Lokasi stok Kantor" },
+    { code: "MGR", name: "MGR", description: "Lokasi stok MGR" },
+    { code: "SERVER", name: "Server", description: "Lokasi stok Server" },
+  ]) {
+    await prisma.stockLocation.upsert({
+      where: { code: loc.code },
+      update: { name: loc.name, description: loc.description },
+      create: loc,
+    });
+  }
+
+  console.log("Kategori material (Retail, Serpo) dan lokasi stok (Kantor, MGR, Server) siap.");
 }
 
 main()
