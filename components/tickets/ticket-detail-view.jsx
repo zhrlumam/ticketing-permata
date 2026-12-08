@@ -738,7 +738,7 @@ export function TicketDetailView({
         <div className="space-y-5 lg:col-span-8">
           <Card>
             <CardHeader>
-              <CardTitle>Informasi Pelanggan &amp; Layanan</CardTitle>
+              <CardTitle>Informasi Pelanggan</CardTitle>
             </CardHeader>
             <CardContent>
               <dl className="grid gap-4 sm:grid-cols-2">
@@ -749,14 +749,12 @@ export function TicketDetailView({
                   value={ticket.customerAddress}
                   className="sm:col-span-2"
                 />
-                <DetailRow
-                  label="LAYANAN"
-                  value={
-                    ticket.customerService
-                      ? `${ticket.customerService.serviceCode || "Layanan"} (${ticket.customerService.status})`
-                      : ticket.specialReport?.layanan || "-"
-                  }
-                />
+                {ticket.type === "LAPORAN_KHUSUS" ? (
+                  <DetailRow
+                    label="LAYANAN"
+                    value={ticket.specialReport?.layanan || "-"}
+                  />
+                ) : null}
                 <DetailRow
                   label="PAKET INTERNET"
                   value={

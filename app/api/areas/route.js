@@ -5,30 +5,22 @@ import {
   parseJsonBody,
   validationErrorResponse,
 } from "@/lib/api-response";
+import { createAreaWithAudit, listAreas } from "@/lib/area-service";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import {
-  createCustomerServiceWithAudit,
-  listCustomerServices,
-} from "@/lib/service-catalog";
-import {
-  createCustomerServiceSchema,
-  serviceListQuerySchema,
-} from "@/lib/validations/service";
+  areaListQuerySchema,
+  createAreaSchema,
+} from "@/lib/validations/area";
 
 export async function GET(request) {
-  const { error } = await authorizeApi(PERMISSIONS.SERVICES_VIEW);
+  const { error } = await authorizeApi(PERMISSIONS.AREAS_VIEW);
   if (error) {
     return error;
   }
 
-  const sp = request.nextUrl.searchParams;
-  const parsedQuery = serviceListQuerySchema.safeParse({
-    search: sp.get("search") ?? undefined,
-    customerId: sp.get("customerId") ?? undefined,
-    status: sp.get("status") ?? undefined,
-    page: sp.get("page") ?? undefined,
-    limit: sp.get("limit") ?? undefined,
+  const parsedQuery = areaListQuerySchema.safeParse({
+    search: request.nextUrl.searchParams.get("search") ?? undefined,
   });
 
   if (!parsedQuery.success) {
@@ -36,20 +28,18 @@ export async function GET(request) {
   }
 
   try {
-    const result = await listCustomerServices(parsedQuery.data);
+    const areas = await listAreas(parsedQuery.data);
     return NextResponse.json({
       success: true,
-      data: result.items,
-      pagination: result.pagination,
-      summary: result.summary,
+      data: areas,
     });
   } catch (err) {
-    return handleApiError(err, "Gagal memuat layanan pelanggan.");
+    return handleApiError(err, "Gagal memuat data area.");
   }
 }
 
 export async function POST(request) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.SERVICES_MANAGE);
+  const { user: actor, error } = await authorizeApi(PERMISSIONS.AREAS_MANAGE);
   if (error) {
     return error;
   }
@@ -62,13 +52,13 @@ export async function POST(request) {
     );
   }
 
-  const parsed = createCustomerServiceSchema.safeParse(body);
+  const parsed = createAreaSchema.safeParse(body);
   if (!parsed.success) {
     return validationErrorResponse(parsed.error);
   }
 
   try {
-    const created = await createCustomerServiceWithAudit({
+    const created = await createAreaWithAudit({
       actor,
       data: parsed.data,
       meta: getRequestMeta(request),
@@ -77,12 +67,12 @@ export async function POST(request) {
     return NextResponse.json(
       {
         success: true,
-        message: "Layanan pelanggan berhasil ditambahkan.",
+        message: "Area berhasil ditambahkan.",
         data: created,
       },
       { status: 201 }
     );
   } catch (err) {
-    return handleApiError(err, "Gagal menambahkan layanan pelanggan.");
+    return handleApiError(err, "Gagal menambahkan area.");
   }
 }

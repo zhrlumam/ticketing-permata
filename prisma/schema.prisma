@@ -133,6 +133,54 @@ model Partner {
 }
 
 // ======================================================
+// 3b. AREA / WILAYAH
+// ======================================================
+
+model Area {
+  id        String         @id @default(uuid()) @db.Uuid
+  code      String         @unique
+  name      String
+
+  resellerAreas ResellerArea[]
+  customers     Customer[]
+
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([name])
+}
+
+// ======================================================
+// 3c. RESELLER
+// ======================================================
+
+model Reseller {
+  id        String         @id @default(uuid()) @db.Uuid
+  name      String
+
+  areas     ResellerArea[]
+  customers Customer[]
+
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([name])
+}
+
+model ResellerArea {
+  resellerId String   @db.Uuid
+  areaId     String   @db.Uuid
+
+  reseller   Reseller @relation(fields: [resellerId], references: [id], onDelete: Cascade)
+  area       Area     @relation(fields: [areaId], references: [id], onDelete: Restrict)
+
+  createdAt  DateTime @default(now())
+
+  @@id([resellerId, areaId])
+  @@index([areaId])
+}
+
+// ======================================================
 // 4. CUSTOMER / PELANGGAN
 // ======================================================
 
@@ -148,8 +196,12 @@ model Customer {
   latitude     Decimal?         @db.Decimal(10, 7)
   packageId    String?          @db.Uuid
   packageName  String?
+  areaId       String?          @db.Uuid
+  resellerId   String?          @db.Uuid
 
   servicePackage ServicePackage? @relation(fields: [packageId], references: [id])
+  area           Area?           @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  reseller       Reseller?       @relation(fields: [resellerId], references: [id], onDelete: Restrict)
   services       CustomerService[]
   tickets        Ticket[]
 
@@ -159,6 +211,8 @@ model Customer {
   @@index([name])
   @@index([phone])
   @@index([packageId])
+  @@index([areaId])
+  @@index([resellerId])
 }
 
 // ======================================================
@@ -204,6 +258,24 @@ model CustomerService {
   @@index([customerId])
   @@index([packageId])
   @@index([status])
+}
+
+// ======================================================
+// 6b. SERVICE ITEM / MASTER LAYANAN TIKET
+// Satu item layanan dimiliki oleh satu jenis tiket.
+// ======================================================
+
+model ServiceItem {
+  id        String     @id @default(uuid()) @db.Uuid
+  type      TicketType
+  name      String
+  isActive  Boolean    @default(true)
+
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([type, name])
+  @@index([type, isActive])
 }
 
 // ======================================================

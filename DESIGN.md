@@ -181,8 +181,11 @@ Aplikasi memiliki lima role utama:
   - Helpdesk tidak memiliki hak maupun fitur untuk menunjuk teknisi secara manual pada tiket.
   - Semua teknisi aktif yang memiliki izin (`tickets.take`) berhak mengambil tiket berstatus `BARU` tanpa validasi shift atau pembatasan jam kerja.
   - Teknisi hanya memiliki izin yang diperlukan untuk melihat tiket `BARU` yang tersedia, melihat dan mengerjakan tiket yang diambilnya, mencatat pemakaian material, menyelesaikan pekerjaan, serta membuat tiket khusus jenis `TERMINASI`.
-  - Hak membuat tiket `TERMINASI` bagi teknisi **tidak boleh** membuka akses untuk membuat tiket `LAPORAN KHUSUS`, `INSTALASI`, atau `MAINTENANCE`, dan **tidak boleh** membuka akses ke fitur Helpdesk lainnya (seperti manajemen data pelanggan, manajemen layanan, atau kendali penuh tiket operasional).
+  - Hak membuat tiket `TERMINASI` bagi teknisi **tidak boleh** membuka akses untuk membuat tiket `LAPORAN KHUSUS`, `INSTALASI`, atau `MAINTENANCE`, dan **tidak boleh** membuka akses ke fitur Helpdesk lainnya (seperti manajemen data pelanggan, manajemen paket internet, atau kendali penuh tiket operasional).
   - Backend/API wajib memvalidasi jenis tiket saat teknisi membuat tiket sehingga permintaan selain `TERMINASI` ditolak dengan status otorisasi gagal (HTTP 403).
+  - Permission `tickets.assign` tetap didefinisikan sebagai fitur mekanisme teknisi tambahan, tetapi **tidak diberikan kepada role mana pun** sampai mekanisme tersebut dibangun.
+  - `SUPER ADMIN` diberikan `customers.manage`, `areas.manage`, `resellers.manage`, `partners.manage`, `services.manage`, `inventory.manage`, `inventory.mutate`, `tickets.create`, dan `tickets.update`; tetap tanpa akses arsip keuangan.
+  - `AREAS_VIEW`/`AREAS_MANAGE` dan `RESELLERS_VIEW`/`RESELLERS_MANAGE` memisahkan hak lihat dan kelola master Area serta Reseller.
 - Arsip keuangan hanya dapat dikelola `ADMIN`.
 - `SUPER ADMIN` tidak otomatis mendapatkan akses arsip keuangan.
 
@@ -232,7 +235,7 @@ Urutan form:
 2. TLP
 3. ALAMAT
 4. MAP
-5. LAYANAN
+5. LAYANAN (dropdown dari master Layanan bertipe `LAPORAN_KHUSUS`)
 6. PAKET
 7. STATUS
 8. TGL
@@ -264,8 +267,8 @@ Urutan form:
 
 1. NAMA
 2. TLP
-3. ALAMAT
-4. KENDALA
+3. ALAMAT (ditampilkan berdampingan dengan TLP)
+4. KENDALA (dropdown dari master Layanan bertipe `MAINTENANCE`)
 5. STATUS
 6. TGL
 7. TEKNISI
@@ -357,6 +360,21 @@ Catatan schema:
 - Jangan menghapus data historis ketika data master berubah.
 - Saat membuat atau menerbitkan tiket, Helpdesk maupun pembuat tiket tidak memilih atau mengisi teknisi pelaksana secara manual; nama teknisi pelaksana pada tampilan tiket terisi otomatis berdasarkan akun teknisi yang berhasil mengambil tiket.
 
+## Pelanggan dan Paket pada Tiket
+
+- `INSTALASI`:
+  - NAMA, TLP, ALAMAT, NIK, dan MAP diisi manual karena pelanggan baru.
+  - Sistem otomatis membuat `Customer` baru dari data tersebut.
+  - Deduplikasi berdasarkan nomor telepon: jika nomor sudah ada, tiket hanya di-link ke customer existing; data master tidak diubah.
+  - PAKET wajib dipilih dari master `ServicePackage`.
+- `LAPORAN_KHUSUS`, `MAINTENANCE`, `TERMINASI`:
+  - Pelanggan wajib dipilih dari master `Customer`.
+  - NAMA, TLP, dan ALAMAT mengikuti data master pelanggan.
+  - PAKET otomatis mengikuti paket pelanggan.
+  - Jika pelanggan belum memiliki paket, form menyediakan pilihan paket fallback dari master.
+- Layanan pelanggan (`CustomerService`) **tidak digunakan** pada UI/API; tabel tetap ada (dormant) untuk kompatibilitas.
+- Nomor tiket, periode, status, dan aturan tiket lainnya tetap mengikuti ketentuan pada bagian ini.
+
 ---
 
 # 7. DATA PELANGGAN DAN MITRA
@@ -371,6 +389,27 @@ Digunakan untuk menyimpan:
 - MAP.
 - Longitude.
 - Latitude.
+- Paket internet (`packageId`, `packageName`).
+- Area pelanggan (`areaId`, opsional).
+- Reseller penanggung jawab (`resellerId`, opsional).
+
+Area dan Reseller dipilih melalui dropdown pada form pelanggan. Satu reseller dapat melayani beberapa area. Jika reseller hanya memiliki satu area, area pelanggan otomatis mengikuti area tersebut; jika reseller memiliki beberapa area, pelanggan wajib memilih salah satu area yang dilayani reseller. Jika area diubah dan reseller yang dipilih tidak melayani area tersebut, pilihan reseller dikosongkan.
+
+## Area
+
+Digunakan untuk menyimpan kode wilayah:
+- `code` — kode area unik, disimpan dalam huruf kapital.
+- `name` — nama area.
+
+Halaman manajemen area berada di `/dashboard/areas` (menu **Area**). Area yang masih digunakan oleh reseller atau pelanggan tidak dapat dihapus.
+
+## Reseller
+
+Digunakan untuk menyimpan reseller ISP:
+- `name` — nama reseller, unik.
+- Relasi ke satu atau beberapa area melalui tabel `ResellerArea`.
+
+Satu reseller dapat melayani beberapa area. Halaman manajemen reseller berada di `/dashboard/resellers` (menu **Reseller**). Reseller yang masih memiliki pelanggan tidak dapat dihapus. Area yang masih dilayani reseller atau digunakan pelanggan juga tidak dapat dihapus.
 
 ## CustomerService
 
@@ -383,9 +422,40 @@ Digunakan untuk menyimpan:
 - Tanggal berakhir.
 - Catatan.
 
+Catatan: `CustomerService` **tidak digunakan** pada UI/API saat ini; tabel tetap ada (dormant) untuk kompatibilitas.
+
 ## ServicePackage
 
 Digunakan untuk menyimpan paket internet dan kecepatan layanan.
+
+Paket master yang wajib tersedia:
+- `FREE` — 8 Mbps, khusus pegawai kantor.
+- `FREELITE` — 20 Mbps, khusus pegawai kantor.
+- `FREEMIUM` — 50 Mbps, khusus pegawai kantor.
+- `10 MBPS`.
+- `15 MBPS`.
+- `25 MBPS`.
+- `40 MBPS`.
+- `50 MBPS`.
+- `60 MBPS`.
+- `100 MBPS`.
+- `150 MBPS`.
+- `200 MBPS`.
+
+Halaman manajemen paket berada di `/dashboard/packages` (menu **Paket Internet**).
+
+## ServiceItem / Layanan
+
+Digunakan untuk menyimpan daftar layanan atau kendala pelanggan per jenis tiket:
+- `type` — `MAINTENANCE`, `LAPORAN_KHUSUS`, `INSTALASI`, atau `TERMINASI`.
+- `name` — nama layanan/kendala.
+- `isActive` — hanya layanan aktif yang muncul pada dropdown formulir tiket.
+
+Contoh layanan Maintenance: `LOS`, `No Internet`, `Lemot`, `Ganti Adaptor`.
+Contoh layanan Laporan Khusus: `Upgrade`, `Downgrade`, `Berlangganan Kembali`, `Berhenti`, `Update Data`.
+Contoh layanan Instalasi: `Instalasi Baru`, `Migrasi`, `Free`.
+
+Halaman manajemen berada di `/dashboard/services` (menu **Layanan**). Pada formulir Maintenance, field `KENDALA` memakai dropdown dari layanan bertipe `MAINTENANCE`. Pada formulir Laporan Khusus, field `LAYANAN` memakai dropdown dari layanan bertipe `LAPORAN_KHUSUS`.
 
 ## Partner
 
@@ -757,6 +827,10 @@ DASHBOARD
 OPERASIONAL
 - Manajemen Tiket.
 - Data Pelanggan.
+- Reseller.
+- Area.
+- Paket Internet.
+- Layanan.
 - Data Mitra.
 - Data Teknisi.
 

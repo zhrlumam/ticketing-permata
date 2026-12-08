@@ -7,8 +7,11 @@ import {
 } from "@/lib/api-response";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
-import { updateCustomerServiceWithAudit } from "@/lib/service-catalog";
-import { updateCustomerServiceSchema } from "@/lib/validations/service";
+import {
+  deleteServiceItemWithAudit,
+  updateServiceItemWithAudit,
+} from "@/lib/service-item-service";
+import { updateServiceItemSchema } from "@/lib/validations/service-item";
 import { uuidParamSchema } from "@/lib/validations/user";
 
 export async function PATCH(request, context) {
@@ -31,25 +34,54 @@ export async function PATCH(request, context) {
     );
   }
 
-  const parsed = updateCustomerServiceSchema.safeParse(body);
+  const parsed = updateServiceItemSchema.safeParse(body);
   if (!parsed.success) {
     return validationErrorResponse(parsed.error);
   }
 
   try {
-    const updated = await updateCustomerServiceWithAudit({
+    const updated = await updateServiceItemWithAudit({
       actor,
-      serviceId: parsedId.data,
+      serviceItemId: parsedId.data,
       data: parsed.data,
       meta: getRequestMeta(request),
     });
 
     return NextResponse.json({
       success: true,
-      message: "Layanan pelanggan berhasil diperbarui.",
+      message: "Layanan berhasil diperbarui.",
       data: updated,
     });
   } catch (err) {
-    return handleApiError(err, "Gagal memperbarui layanan pelanggan.");
+    return handleApiError(err, "Gagal memperbarui layanan.");
+  }
+}
+
+export async function DELETE(request, context) {
+  const { user: actor, error } = await authorizeApi(PERMISSIONS.SERVICES_MANAGE);
+  if (error) {
+    return error;
+  }
+
+  const { id } = await context.params;
+  const parsedId = uuidParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error);
+  }
+
+  try {
+    const deleted = await deleteServiceItemWithAudit({
+      actor,
+      serviceItemId: parsedId.data,
+      meta: getRequestMeta(request),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Layanan berhasil dihapus.",
+      data: deleted,
+    });
+  } catch (err) {
+    return handleApiError(err, "Gagal menghapus layanan.");
   }
 }

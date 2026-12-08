@@ -10,6 +10,7 @@ import {
   Phone,
   Plus,
   RefreshCw,
+  Store,
   UserCheck,
   Users,
   Wifi,
@@ -40,11 +41,15 @@ import { cn } from "@/lib/utils";
 export function CustomersClient({
   initialData,
   initialPackages = [],
+  initialAreas = [],
+  initialResellers = [],
   canManageCustomers,
 }) {
   const toast = useToast();
   const [customers, setCustomers] = useState(initialData.items);
   const [packages] = useState(initialPackages);
+  const [areas] = useState(initialAreas);
+  const [resellers] = useState(initialResellers);
   const [pagination, setPagination] = useState(initialData.pagination);
   const [summary, setSummary] = useState(initialData.summary);
 
@@ -155,16 +160,16 @@ export function CustomersClient({
           tone="primary"
         />
         <StatCard
-          title="Memiliki Layanan Aktif"
-          value={summary.withActiveService}
-          subtitle="Tersambung paket internet"
+          title="Memiliki Paket"
+          value={summary.withPackage}
+          subtitle="Terhubung paket internet"
           icon={Wifi}
           tone="success"
         />
         <StatCard
-          title="Belum Ada Layanan Aktif"
-          value={summary.withoutService}
-          subtitle="Perlu aktivasi atau pemasangan"
+          title="Belum Ada Paket"
+          value={summary.withoutPackage}
+          subtitle="Perlu dipilihkan paket"
           icon={UserCheck}
           tone="muted"
         />
@@ -183,7 +188,7 @@ export function CustomersClient({
                 setSearch("");
                 setPage(1);
               }}
-              placeholder="Cari nama, kode pelanggan, atau nomor WhatsApp..."
+              placeholder="Cari nama, nomor WhatsApp, reseller, atau area..."
               ariaLabel="Cari pelanggan"
             />
           </div>
@@ -258,12 +263,21 @@ export function CustomersClient({
                       >
                         {customer.name}
                       </Link>
-                      <p className="mt-0.5 text-[11px] font-medium text-primary">
-                        {customer.customerCode || "Tanpa Kode"}
-                      </p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                         <Phone className="size-3 text-primary" />
                         {customer.phone || "Belum ada WhatsApp"}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                        <Store className="size-3 text-primary" />
+                        {customer.reseller?.name
+                          ? `${customer.reseller.name}${
+                              customer.reseller.areas?.length
+                                ? ` · ${customer.reseller.areas
+                                    .map((area) => area.code)
+                                    .join(", ")}`
+                                : ""
+                            }`
+                          : "Belum ada reseller"}
                       </p>
                     </div>
                     <Badge
@@ -319,7 +333,7 @@ export function CustomersClient({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Nama Pelanggan</TableHead>
-                    <TableHead>Kode Pelanggan</TableHead>
+                    <TableHead>Reseller</TableHead>
                     <TableHead>Paket</TableHead>
                     <TableHead>Nomor WhatsApp</TableHead>
                     <TableHead>Alamat</TableHead>
@@ -337,8 +351,23 @@ export function CustomersClient({
                           {customer.name}
                         </Link>
                       </TableCell>
-                      <TableCell className="font-stat text-xs text-primary">
-                        {customer.customerCode || "-"}
+                      <TableCell className="text-xs text-foreground">
+                        {customer.reseller ? (
+                          <span>
+                            {customer.reseller.name}
+                            {customer.reseller.areas?.length ? (
+                              <span className="ml-1 text-muted-foreground">
+                                (
+                                {customer.reseller.areas
+                                  .map((area) => area.code)
+                                  .join(", ")}
+                                )
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         {customer.packageName || customer.servicePackage ? (
@@ -406,6 +435,8 @@ export function CustomersClient({
             onOpenChange={setCreateOpen}
             mode="create"
             packages={packages}
+            areas={areas}
+            resellers={resellers}
             onSuccess={(_created, msg) => {
               setPage(1);
               refreshCurrentList(msg);
@@ -420,6 +451,8 @@ export function CustomersClient({
             mode="edit"
             customer={editTarget}
             packages={packages}
+            areas={areas}
+            resellers={resellers}
             onSuccess={(_updated, msg) => refreshCurrentList(msg)}
           />
         </>

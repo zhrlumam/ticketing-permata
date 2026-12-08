@@ -48,7 +48,8 @@ async function EditTicketContent({ params }) {
     redirect("/unauthorized");
   }
 
-  const { partners, initialCustomers } = await getTicketFormOptions();
+  const { partners, initialCustomers, packages, serviceItems } =
+    await getTicketFormOptions();
 
   const mergedCustomers =
     ticket.customer &&
@@ -76,6 +77,8 @@ async function EditTicketContent({ params }) {
         allowedTypes={[ticket.type]}
         partners={partners}
         initialCustomers={mergedCustomers}
+        packages={packages}
+        serviceItems={serviceItems}
         mode="edit"
         ticket={ticket}
       />

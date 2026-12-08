@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   MapPin,
   Phone,
+  Store,
   Ticket,
   Wifi,
 } from "lucide-react";
@@ -68,12 +69,9 @@ async function CustomerDetailContent({ params }) {
         eyebrow="Detail Pelanggan"
         title={customer.name}
         description={
-          [
-            customer.customerCode ? `Kode: ${customer.customerCode}` : null,
-            customer.phone ? `WhatsApp: ${customer.phone}` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "Belum ada kode & nomor WhatsApp"
+          customer.phone
+            ? `WhatsApp: ${customer.phone}`
+            : "Belum ada nomor WhatsApp"
         }
         badge={
           <Badge
@@ -99,14 +97,6 @@ async function CustomerDetailContent({ params }) {
             <dl className="space-y-3.5 text-sm">
               <div>
                 <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Kode Pelanggan
-                </dt>
-                <dd className="font-stat mt-0.5 font-semibold text-primary">
-                  {customer.customerCode || "-"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Paket Internet
                 </dt>
                 <dd className="mt-0.5 font-semibold text-foreground">
@@ -118,6 +108,33 @@ async function CustomerDetailContent({ params }) {
                             : ""
                         }`
                       : "-")}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Area / Kode Area
+                </dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {customer.area
+                    ? `${customer.area.code} — ${customer.area.name}`
+                    : "-"}
+                </dd>
+              </div>
+              <div>
+                <dt className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <Store className="size-3 text-primary" />
+                  Reseller
+                </dt>
+                <dd className="mt-0.5 font-semibold text-foreground">
+                  {customer.reseller
+                    ? `${customer.reseller.name}${
+                        customer.reseller.areas?.length
+                          ? ` (${customer.reseller.areas
+                              .map((area) => area.code)
+                              .join(", ")})`
+                          : ""
+                      }`
+                    : "-"}
                 </dd>
               </div>
               <div>
@@ -196,49 +213,32 @@ async function CustomerDetailContent({ params }) {
         <div className="space-y-5 lg:col-span-7">
           <Card>
             <CardHeader>
-              <CardTitle>Layanan Pelanggan ({customer.services.length})</CardTitle>
+              <CardTitle>Paket Internet</CardTitle>
             </CardHeader>
-            <CardContent className="p-0 sm:p-0">
-              {customer.services.length === 0 ? (
+            <CardContent>
+              {customer.packageName || customer.servicePackage ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      {customer.packageName ||
+                        customer.servicePackage?.name ||
+                        "Paket pelanggan"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {customer.servicePackage?.speedMbps
+                        ? `${customer.servicePackage.speedMbps} Mbps`
+                        : "Paket khusus pegawai kantor"}
+                    </p>
+                  </div>
+                  <Badge variant="secondary">Aktif</Badge>
+                </div>
+              ) : (
                 <EmptyState
                   icon={Wifi}
-                  title="Layanan belum tersedia"
-                  description="Tambahkan layanan pelanggan pada menu Paket & Layanan untuk menghubungkan paket internet."
+                  title="Belum ada paket"
+                  description="Pilih paket pelanggan melalui tombol Edit Pelanggan."
                   className="py-8"
                 />
-              ) : (
-                <ul className="divide-y divide-border">
-                  {customer.services.map((service) => (
-                    <li
-                      key={service.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-stat text-xs font-semibold text-primary">
-                          {service.serviceCode || "Tanpa Kode Layanan"}
-                        </p>
-                        <p className="mt-0.5 text-sm font-semibold text-foreground">
-                          {service.servicePackage?.name || "Belum ada paket"}
-                          {service.servicePackage?.speedMbps
-                            ? ` (${service.servicePackage.speedMbps} Mbps)`
-                            : ""}
-                        </p>
-                        {service.notes ? (
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {service.notes}
-                          </p>
-                        ) : null}
-                      </div>
-                      <Badge
-                        variant={
-                          service.status === "AKTIF" ? "success" : "muted"
-                        }
-                      >
-                        {service.status}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
               )}
             </CardContent>
           </Card>

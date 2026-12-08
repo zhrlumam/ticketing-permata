@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   AlertCircle,
-  Info,
   Loader2,
   MapPin,
   Phone,
@@ -122,7 +121,6 @@ export function buildInitialValues(ticket) {
     return {
       ticketDate: getTodayInputValue(),
       customerId: "",
-      customerServiceId: "",
       packageId: "",
       customerName: "",
       customerPhone: "",
@@ -162,21 +160,13 @@ export function buildInitialValues(ticket) {
   return {
     ticketDate: toDateInputValue(ticket.ticketDate),
     customerId: ticket.customerId || ticket.customer?.id || "",
-    customerServiceId:
-      ticket.customerServiceId || ticket.customerService?.id || "",
     packageId:
-      ticket.packageId ||
-      ticket.servicePackage?.id ||
-      ticket.customerService?.packageId ||
-      "",
+      ticket.packageId || ticket.servicePackage?.id || "",
     customerName: ticket.customerName || ticket.customer?.name || "",
     customerPhone: ticket.customerPhone || ticket.customer?.phone || "",
     customerAddress: ticket.customerAddress || ticket.customer?.address || "",
     packageName:
-      ticket.packageName ||
-      ticket.servicePackage?.name ||
-      ticket.customerService?.servicePackage?.name ||
-      "",
+      ticket.packageName || ticket.servicePackage?.name || "",
     generalNotes: ticket.generalNotes || "",
     salesPartnerId: ticket.salesPartnerId || ticket.salesPartner?.id || "",
     executorPartnerId:
@@ -202,17 +192,12 @@ export function buildInitialValues(ticket) {
   };
 }
 
-function formatServiceLabel(service) {
-  const code = service.serviceCode || "Layanan";
-  const pkg = service.packageName || "Tanpa Paket";
-  const speed = service.speedMbps ? ` (${service.speedMbps} Mbps)` : "";
-  return `${code} — ${pkg}${speed}`;
-}
-
 export function TicketCreateForm({
   allowedTypes,
   partners = [],
   initialCustomers = [],
+  packages = [],
+  serviceItems = [],
   mode = "create",
   ticket = null,
 }) {
@@ -225,7 +210,6 @@ export function TicketCreateForm({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Customer search state
   const [customers, setCustomers] = useState(() => {
     const base = [...initialCustomers];
     if (ticket?.customer && !base.some((c) => c.id === ticket.customer.id)) {
@@ -254,7 +238,7 @@ export function TicketCreateForm({
           params.set("search", customerSearch.trim());
         }
         const response = await fetch(
-          `/api/tickets/customer-options?${params.toString()}`,
+          "/api/tickets/customer-options?" + params.toString(),
           { signal: controller.signal }
         );
         const payload = await response.json();
@@ -293,66 +277,38 @@ export function TicketCreateForm({
     );
   }, [customers, values.customerId, ticket]);
 
+  const serviceOptionsByType = useMemo(() => {
+    const map = {};
+    for (const item of serviceItems) {
+      if (!map[item.type]) map[item.type] = [];
+      map[item.type].push(item);
+    }
+    return map;
+  }, [serviceItems]);
+
   const customerComboboxOptions = useMemo(
     () =>
       customers.map((customer) => ({
         value: customer.id,
         label: customer.name,
-        sublabel: [
-          customer.customerCode ? `Kode: ${customer.customerCode}` : null,
-          customer.phone ? `WA: ${customer.phone}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ") || "Tanpa kode & WhatsApp",
+        sublabel:
+          [
+            customer.customerCode ? "Kode: " + customer.customerCode : null,
+            customer.phone ? "WA: " + customer.phone : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "Tanpa kode & WhatsApp",
         meta: customer.packageName || "Belum ada paket",
-        searchText: `${customer.name} ${customer.customerCode || ""} ${customer.phone || ""} ${customer.address || ""}`,
+        searchText:
+          customer.name +
+          " " +
+          (customer.customerCode || "") +
+          " " +
+          (customer.phone || "") +
+          " " +
+          (customer.address || ""),
       })),
     [customers]
-  );
-
-  const customerServices = useMemo(() => {
-    const list = selectedCustomer?.services || [];
-    if (
-      ticket?.customerService &&
-      selectedCustomer?.id === ticket.customerId &&
-      !list.some((s) => s.id === ticket.customerService.id)
-    ) {
-      return [
-        {
-          id: ticket.customerService.id,
-          serviceCode: ticket.customerService.serviceCode,
-          status: ticket.customerService.status,
-          packageId: ticket.customerService.packageId,
-          packageName:
-            ticket.customerService.servicePackage?.name ||
-            ticket.packageName ||
-            null,
-          speedMbps: ticket.customerService.servicePackage?.speedMbps ?? null,
-        },
-        ...list,
-      ];
-    }
-    return list;
-  }, [selectedCustomer, ticket]);
-
-  const serviceComboboxOptions = useMemo(
-    () =>
-      customerServices.map((service) => ({
-        value: service.id,
-        label: service.serviceCode || "Layanan Pelanggan",
-        sublabel: service.packageName
-          ? `${service.packageName}${service.speedMbps ? ` · ${service.speedMbps} Mbps` : ""}`
-          : "Tanpa paket internet",
-        meta: service.status,
-        searchText: `${service.serviceCode || ""} ${service.packageName || ""} ${service.status || ""}`,
-      })),
-    [customerServices]
-  );
-
-  const selectedService = useMemo(
-    () =>
-      customerServices.find((s) => s.id === values.customerServiceId) || null,
-    [customerServices, values.customerServiceId]
   );
 
   function setValue(name, value) {
@@ -367,10 +323,8 @@ export function TicketCreateForm({
         customerName: "",
         customerPhone: "",
         customerAddress: "",
-        customerServiceId: "",
         packageId: "",
         packageName: "",
-        layanan: "",
         mapUrl: "",
         nik: "",
       }));
@@ -390,90 +344,61 @@ export function TicketCreateForm({
       nik: found.nik || prev.nik || "",
       longitude: found.longitude ?? prev.longitude ?? "",
       latitude: found.latitude ?? prev.latitude ?? "",
-      customerServiceId: "",
       packageId: found.packageId || "",
       packageName: found.packageName || "",
-      layanan: found.packageName || prev.layanan || "",
     }));
   }
 
-  function handleServiceSelect(nextServiceId) {
-    if (!nextServiceId) {
-      setValues((prev) => ({
-        ...prev,
-        customerServiceId: "",
-        packageId: "",
-        packageName: "",
-        layanan: "",
-      }));
-      return;
-    }
-
-    const found = customerServices.find((s) => s.id === nextServiceId);
-    if (!found) return;
-
+  function handlePackageSelect(packageId) {
+    const selected = packages.find((pkg) => pkg.id === packageId);
     setValues((prev) => ({
       ...prev,
-      customerServiceId: found.id,
-      packageId: found.packageId || "",
-      packageName: found.packageName || "",
-      layanan: formatServiceLabel(found),
+      packageId,
+      packageName: selected?.name || "",
     }));
   }
 
-  function renderServiceSelector(label = "LAYANAN PELANGGAN", htmlFor = "customerServiceId") {
-    if (!values.customerId) {
-      return (
-        <FormField label={label} htmlFor={htmlFor}>
-          <div className="flex min-h-10 items-center rounded-xl border border-dashed border-border bg-muted/30 px-3.5 text-xs text-muted-foreground">
-            Pilih pelanggan terlebih dahulu untuk melihat daftar layanan.
-          </div>
-        </FormField>
-      );
-    }
-
-    if (customerServices.length === 0) {
-      return (
-        <FormField label={label} htmlFor={htmlFor}>
-          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-warning-soft px-3.5 py-2.5 text-xs text-warning">
-            <Info className="mt-0.5 size-4 shrink-0" />
-            <span>
-              Paket belum diatur untuk pelanggan ini. Atur melalui{" "}
-              <Link
-                href="/dashboard/customers"
-                className="font-semibold underline"
-              >
-                Data Pelanggan
-              </Link>
-              .
-            </span>
-          </div>
-        </FormField>
-      );
-    }
-
+  function renderPackageSelect({ required = false, hint } = {}) {
     return (
       <FormField
-        label={label}
-        htmlFor={htmlFor}
-        hint="Pilih layanan aktif milik pelanggan; paket internet akan terisi otomatis."
+        label="PAKET"
+        htmlFor="packageId"
+        required={required}
+        hint={
+          hint ||
+          (packages.length === 0
+            ? "Belum ada paket. Tambahkan di menu Paket Internet."
+            : undefined)
+        }
       >
-        <SearchableCombobox
-          id={htmlFor}
-          value={values.customerServiceId}
-          onChange={handleServiceSelect}
-          options={serviceComboboxOptions}
-          placeholder="Cari kode layanan atau paket..."
-          searchPlaceholder="Ketik kode layanan atau nama paket..."
-          emptyText="Layanan tidak ditemukan."
-        />
+        <select
+          id="packageId"
+          value={values.packageId || ""}
+          onChange={(event) => handlePackageSelect(event.target.value)}
+          required={required}
+          disabled={submitting || packages.length === 0}
+          className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+        >
+          <option value="">
+            {packages.length === 0 ? "Belum ada paket" : "Pilih paket"}
+          </option>
+          {packages.map((pkg) => (
+            <option key={pkg.id} value={pkg.id}>
+              {pkg.name}
+              {pkg.speedMbps ? " (" + pkg.speedMbps + " Mbps)" : ""}
+            </option>
+          ))}
+        </select>
       </FormField>
     );
   }
 
   function renderPackageReadOnlyBox() {
-    const displayPackage = selectedService?.packageName || values.packageName;
-    const speed = selectedService?.speedMbps;
+    const selectedPackage = packages.find(
+      (pkg) => pkg.id === values.packageId
+    );
+    const displayPackage = values.packageName || selectedPackage?.name || "";
+    const speed = selectedPackage?.speedMbps;
 
     return (
       <div className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-input bg-muted/40 px-3.5 py-2 sm:min-h-10">
@@ -482,16 +407,65 @@ export function TicketCreateForm({
             <span className="text-sm font-semibold text-foreground">
               {displayPackage}
             </span>
-            {speed ? (
-              <Badge variant="secondary">{speed} Mbps</Badge>
-            ) : null}
+            {speed ? <Badge variant="secondary">{speed} Mbps</Badge> : null}
           </>
         ) : (
           <span className="text-xs text-muted-foreground">
-            Otomatis mengikuti layanan pelanggan
+            Otomatis mengikuti paket pelanggan
           </span>
         )}
       </div>
+    );
+  }
+
+  function renderServiceSelect({
+    fieldName,
+    label,
+    typeKey,
+    hint,
+    required = false,
+    fullWidth = false,
+  }) {
+    const options = serviceOptionsByType[typeKey] || [];
+    const currentValue = values[fieldName] || "";
+    const hasLegacyValue =
+      currentValue && !options.some((item) => item.name === currentValue);
+
+    return (
+      <FormField
+        key={fieldName}
+        label={label}
+        htmlFor={fieldName}
+        required={required && options.length > 0}
+        hint={
+          options.length === 0
+            ? `Belum ada layanan ${TICKET_TYPE_LABELS[typeKey]}. Tambahkan di menu Layanan.`
+            : hint
+        }
+        className={fullWidth ? "sm:col-span-2" : undefined}
+      >
+        <select
+          id={fieldName}
+          name={fieldName}
+          value={currentValue}
+          onChange={(event) => setValue(fieldName, event.target.value)}
+          disabled={submitting || options.length === 0}
+          required={required && options.length > 0}
+          className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+        >
+          <option value="">
+            {options.length === 0 ? "Belum ada layanan" : "Pilih layanan"}
+          </option>
+          {hasLegacyValue ? (
+            <option value={currentValue}>{currentValue} (data lama)</option>
+          ) : null}
+          {options.map((item) => (
+            <option key={item.id} value={item.name}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+      </FormField>
     );
   }
 
@@ -500,6 +474,27 @@ export function TicketCreateForm({
     const label = TICKET_FIELD_LABELS[name] || name;
 
     if (name === "customerName") {
+      if (type === "INSTALASI") {
+        return (
+          <FormField
+            key={name}
+            label={label}
+            htmlFor="customerName"
+            required
+            hint="Pelanggan baru; data akan disimpan ke master pelanggan."
+          >
+            <Input
+              id="customerName"
+              name="customerName"
+              value={value}
+              onChange={(event) => setValue("customerName", event.target.value)}
+              required
+              placeholder="Nama pelanggan baru"
+            />
+          </FormField>
+        );
+      }
+
       return (
         <div key={name} className="space-y-2.5 sm:col-span-2">
           <FormField
@@ -544,12 +539,10 @@ export function TicketCreateForm({
               <div className="min-w-0">
                 <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                   <Wifi className="size-3 text-purple" />
-                  Layanan Terdaftar
+                  Paket
                 </p>
                 <p className="truncate font-medium text-foreground">
-                  {customerServices.length > 0
-                    ? `${customerServices.length} layanan tersedia`
-                    : "Layanan belum tersedia"}
+                  {selectedCustomer.packageName || "Belum ada paket"}
                 </p>
               </div>
               {selectedCustomer.address ? (
@@ -566,15 +559,14 @@ export function TicketCreateForm({
             </div>
           ) : null}
 
-          {type === "MAINTENANCE" || type === "TERMINASI" ? (
-            <div className="grid gap-3 pt-1 sm:grid-cols-2">
-              {renderServiceSelector("LAYANAN PELANGGAN", "service-selector")}
-              <FormField
-                label="PAKET TERHUBUNG"
-                hint="Otomatis mengikuti layanan yang dipilih."
-              >
-                {renderPackageReadOnlyBox()}
-              </FormField>
+          {selectedCustomer &&
+          !selectedCustomer.packageId &&
+          !selectedCustomer.packageName &&
+          (type === "MAINTENANCE" || type === "TERMINASI") ? (
+            <div className="pt-1">
+              {renderPackageSelect({
+                hint: "Pelanggan belum punya paket. Pilih paket fallback untuk tiket ini.",
+              })}
             </div>
           ) : null}
         </div>
@@ -582,6 +574,26 @@ export function TicketCreateForm({
     }
 
     if (name === "customerPhone") {
+      if (type === "INSTALASI") {
+        return (
+          <FormField
+            key={name}
+            label={label}
+            htmlFor={name}
+            hint="Nomor pelanggan baru."
+          >
+            <Input
+              id={name}
+              name={name}
+              type="tel"
+              value={value}
+              onChange={(event) => setValue(name, event.target.value)}
+              placeholder="08xxxxxxxxxx"
+            />
+          </FormField>
+        );
+      }
+
       return (
         <FormField
           key={name}
@@ -602,27 +614,77 @@ export function TicketCreateForm({
       );
     }
 
-    if (name === "layanan") {
+    if (name === "customerAddress") {
+      if (type === "INSTALASI") {
+        return (
+          <FormField
+            key={name}
+            label={label}
+            htmlFor={name}
+            className="sm:col-span-2"
+          >
+            <textarea
+              id={name}
+              name={name}
+              value={value}
+              onChange={(event) => setValue(name, event.target.value)}
+              rows={3}
+              placeholder="Alamat pelanggan baru"
+              className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+            />
+          </FormField>
+        );
+      }
+
       return (
-        <div key={name}>
-          {renderServiceSelector(label, "customerServiceId")}
-        </div>
+        <FormField
+          key={name}
+          label={label}
+          htmlFor={name}
+          className={type === "MAINTENANCE" ? undefined : "sm:col-span-2"}
+        >
+          <div className="min-h-10 rounded-xl border border-input bg-muted/40 px-3.5 py-2 text-sm text-foreground">
+            {value || "Otomatis dari data pelanggan"}
+          </div>
+        </FormField>
       );
+    }
+
+    if (name === "layanan") {
+      return renderServiceSelect({
+        fieldName: "layanan",
+        label,
+        typeKey: type,
+        hint: "Pilih layanan dari master Layanan.",
+      });
+    }
+
+    if (name === "kendala") {
+      return renderServiceSelect({
+        fieldName: "kendala",
+        label,
+        typeKey: "MAINTENANCE",
+        hint: "Pilih kendala/layanan dari master Layanan.",
+        required: true,
+        fullWidth: true,
+      });
     }
 
     if (name === "packageName") {
       if (type === "INSTALASI") {
         return (
-          <div key={name} className="space-y-3 sm:col-span-2">
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              {renderServiceSelector("LAYANAN PELANGGAN", "customerServiceId")}
-              <FormField
-                label={label}
-                hint="Otomatis mengikuti relasi layanan & paket internet."
-              >
-                {renderPackageReadOnlyBox()}
-              </FormField>
-            </div>
+          <div key={name} className="sm:col-span-2">
+            {renderPackageSelect({ required: true })}
+          </div>
+        );
+      }
+
+      if (!values.packageId && !values.packageName) {
+        return (
+          <div key={name}>
+            {renderPackageSelect({
+              hint: "Pelanggan belum punya paket. Pilih paket fallback untuk tiket ini.",
+            })}
           </div>
         );
       }
@@ -631,7 +693,7 @@ export function TicketCreateForm({
         <FormField
           key={name}
           label={label}
-          hint="Otomatis mengikuti layanan yang dipilih."
+          hint="Otomatis mengikuti paket pelanggan."
         >
           {renderPackageReadOnlyBox()}
         </FormField>

@@ -30,7 +30,10 @@ function buildInitialCustomerForm(customer) {
   return {
     customerCode: customer?.customerCode || "",
     name: customer?.name || "",
+    packageId: customer?.packageId || customer?.servicePackage?.id || "",
     packageName: customer?.packageName || customer?.servicePackage?.name || "",
+    areaId: customer?.areaId || customer?.area?.id || "",
+    resellerId: customer?.resellerId || customer?.reseller?.id || "",
     phone: customer?.phone || "",
     nik: customer?.nik || "",
     address: customer?.address || "",
@@ -40,9 +43,18 @@ function buildInitialCustomerForm(customer) {
   };
 }
 
+function getResellerAreaIds(reseller) {
+  if (!reseller) return [];
+  if (Array.isArray(reseller.areaIds)) return reseller.areaIds;
+  return (reseller.areas || []).map((area) => area.id).filter(Boolean);
+}
+
 function CustomerFormDialogInner({
   mode,
   customer,
+  packages = [],
+  areas = [],
+  resellers = [],
   onOpenChange,
   onSuccess,
 }) {
@@ -52,8 +64,66 @@ function CustomerFormDialogInner({
   const [errorMessage, setErrorMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
 
+  const selectedReseller =
+    resellers.find((reseller) => reseller.id === form.resellerId) || null;
+
+  const availableResellers = form.areaId
+    ? resellers.filter((reseller) =>
+        getResellerAreaIds(reseller).includes(form.areaId)
+      )
+    : resellers;
+
+  const availableAreas = selectedReseller
+    ? areas.filter((area) =>
+        getResellerAreaIds(selectedReseller).includes(area.id)
+      )
+    : areas;
+
   function setValue(name, value) {
     setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function handleAreaChange(areaId) {
+    setForm((prev) => {
+      const resellerStillValid =
+        prev.resellerId &&
+        resellers.some(
+          (reseller) =>
+            reseller.id === prev.resellerId &&
+            (!areaId || getResellerAreaIds(reseller).includes(areaId))
+        );
+
+      return {
+        ...prev,
+        areaId,
+        resellerId: resellerStillValid ? prev.resellerId : "",
+      };
+    });
+  }
+
+  function handleResellerChange(resellerId) {
+    setForm((prev) => {
+      const selected = resellers.find(
+        (reseller) => reseller.id === resellerId
+      );
+
+      if (!selected) {
+        return { ...prev, resellerId: "" };
+      }
+
+      const areaIds = getResellerAreaIds(selected);
+      const areaStillValid = prev.areaId && areaIds.includes(prev.areaId);
+
+      return {
+        ...prev,
+        resellerId,
+        areaId: areaStillValid
+          ? prev.areaId
+          : areaIds.length === 1
+            ? areaIds[0]
+            : "",
+      };
+    });
   }
 
   async function handleSubmit(event) {
@@ -147,34 +217,6 @@ function CustomerFormDialogInner({
           </FormField>
 
           <FormField
-            htmlFor="customer-code"
-            label="Kode Pelanggan"
-            error={fieldErrors.customerCode}
-          >
-            <Input
-              id="customer-code"
-              value={form.customerCode}
-              onChange={(e) => setValue("customerCode", e.target.value)}
-              disabled={submitting}
-              placeholder="Contoh: CUST-001"
-            />
-          </FormField>
-
-          <FormField
-            htmlFor="customer-package"
-            label="Paket"
-            error={fieldErrors.packageName}
-          >
-            <Input
-              id="customer-package"
-              value={form.packageName}
-              onChange={(e) => setValue("packageName", e.target.value)}
-              disabled={submitting}
-              placeholder="Contoh: 20 Mbps / Home 50M"
-            />
-          </FormField>
-
-          <FormField
             htmlFor="customer-phone"
             label="Nomor WhatsApp"
             error={fieldErrors.phone}
@@ -201,6 +243,110 @@ function CustomerFormDialogInner({
               disabled={submitting}
               placeholder="Nomor Induk Kependudukan"
             />
+          </FormField>
+
+          <FormField
+            htmlFor="customer-package"
+            label="Paket"
+            error={fieldErrors.packageName}
+            hint={
+              packages.length === 0
+                ? "Belum ada paket. Tambahkan paket di menu Paket Internet."
+                : "Pilih paket internet pelanggan."
+            }
+          >
+            <select
+              id="customer-package"
+              value={form.packageId}
+              onChange={(event) => {
+                const packageId = event.target.value;
+                const selected = packages.find(
+                  (pkg) => pkg.id === packageId
+                );
+                setForm((prev) => ({
+                  ...prev,
+                  packageId,
+                  packageName: selected?.name || "",
+                }));
+              }}
+              disabled={submitting || packages.length === 0}
+              className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+            >
+              <option value="">Tanpa paket</option>
+              {packages.map((pkg) => (
+                <option key={pkg.id} value={pkg.id}>
+                  {pkg.name}
+                  {pkg.speedMbps ? ` (${pkg.speedMbps} Mbps)` : ""}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField
+            htmlFor="customer-reseller"
+            label="Reseller"
+            error={fieldErrors.resellerId}
+            hint={
+              resellers.length === 0
+                ? "Belum ada reseller. Tambahkan reseller di menu Reseller."
+                : form.areaId && availableResellers.length === 0
+                  ? "Belum ada reseller pada area ini."
+                  : "Pilih reseller ISP penanggung jawab pelanggan."
+            }
+          >
+            <select
+              id="customer-reseller"
+              value={form.resellerId}
+              onChange={(event) => handleResellerChange(event.target.value)}
+              disabled={submitting || availableResellers.length === 0}
+              required={resellers.length > 0}
+              className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+            >
+              <option value="">Pilih reseller</option>
+              {availableResellers.map((reseller) => {
+                const areaCodes = (reseller.areas || [])
+                  .map((area) => area.code)
+                  .filter(Boolean);
+
+                return (
+                  <option key={reseller.id} value={reseller.id}>
+                    {reseller.name}
+                    {areaCodes.length > 0
+                      ? ` (${areaCodes.join(", ")})`
+                      : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </FormField>
+
+          <FormField
+            htmlFor="customer-area"
+            label="Area / Kode Area"
+            error={fieldErrors.areaId}
+            hint={
+              areas.length === 0
+                ? "Belum ada area. Tambahkan area di menu Area."
+                : selectedReseller
+                  ? "Pilih salah satu area yang dilayani reseller."
+                  : "Pilih kode area pelanggan."
+            }
+          >
+            <select
+              id="customer-area"
+              value={form.areaId}
+              onChange={(event) => handleAreaChange(event.target.value)}
+              disabled={submitting || availableAreas.length === 0}
+              required={availableAreas.length > 0}
+              className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+            >
+              <option value="">Pilih area</option>
+              {availableAreas.map((area) => (
+                <option key={area.id} value={area.id}>
+                  {area.code} — {area.name}
+                </option>
+              ))}
+            </select>
           </FormField>
 
           <FormField
@@ -306,6 +452,8 @@ export function CustomerFormDialog({
   mode = "create",
   customer = null,
   packages = [],
+  areas = [],
+  resellers = [],
   onSuccess,
 }) {
   return (
@@ -316,6 +464,8 @@ export function CustomerFormDialog({
           mode={mode}
           customer={customer}
           packages={packages}
+          areas={areas}
+          resellers={resellers}
           onOpenChange={onOpenChange}
           onSuccess={onSuccess}
         />
