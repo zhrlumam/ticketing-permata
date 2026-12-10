@@ -17,6 +17,11 @@ import {
   TicketPeriodChart,
   TicketTypeDistributionCard,
 } from "@/components/dashboard/dashboard-charts";
+import { HelpdeskDashboard } from "@/components/dashboard/helpdesk/helpdesk-dashboard";
+import { FinanceDirectorDashboard } from "@/components/dashboard/finance-director/finance-director-dashboard";
+import { NocDashboard } from "@/components/dashboard/noc/noc-dashboard";
+import { OperationalDirectorDashboard } from "@/components/dashboard/operational-director/operational-director-dashboard";
+import { TechnicianDashboard } from "@/components/dashboard/technician/technician-dashboard";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/states";
 import { RoleBadge, StatusBadge } from "@/components/shared/status-badge";
@@ -29,8 +34,13 @@ import {
 } from "@/components/ui/card";
 import { getDashboardSummary } from "@/lib/dashboard-data";
 import { getPermittedModulesOverview } from "@/lib/dashboard-navigation";
+import { getHelpdeskDashboardData } from "@/lib/helpdesk-dashboard-data";
+import { getFinanceDirectorDashboardData } from "@/lib/finance-director-dashboard-data";
+import { getNocDashboardData } from "@/lib/noc-dashboard-data";
+import { getOperationalDirectorDashboardData } from "@/lib/operational-director-dashboard-data";
 import { requirePermission } from "@/lib/permissions";
-import { PERMISSIONS } from "@/lib/rbac-constants";
+import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
+import { getTechnicianDashboardData } from "@/lib/technician-dashboard-data";
 import { cn } from "@/lib/utils";
 
 export const metadata = {
@@ -84,6 +94,32 @@ function KpiCell({ title, value, subtitle, icon: Icon, toneClass, action }) {
 
 async function DashboardContent() {
   const user = await requirePermission(PERMISSIONS.DASHBOARD_VIEW);
+
+  if (user.roleName === ROLES.TEKNISI) {
+    const data = await getTechnicianDashboardData(user);
+    return <TechnicianDashboard user={user} data={data} />;
+  }
+
+  if (user.roleName === ROLES.HELPDESK) {
+    const data = await getHelpdeskDashboardData();
+    return <HelpdeskDashboard user={user} data={data} />;
+  }
+
+  if (user.roleName === ROLES.NOC) {
+    const data = await getNocDashboardData(user);
+    return <NocDashboard user={user} data={data} />;
+  }
+
+  if (user.roleName === ROLES.DIREKTUR_KEUANGAN) {
+    const data = await getFinanceDirectorDashboardData();
+    return <FinanceDirectorDashboard user={user} data={data} />;
+  }
+
+  if (user.roleName === ROLES.DIREKTUR_OPERASIONAL) {
+    const data = await getOperationalDirectorDashboardData();
+    return <OperationalDirectorDashboard user={user} data={data} />;
+  }
+
   const [summary, permittedModules] = await Promise.all([
     getDashboardSummary(user),
     Promise.resolve(getPermittedModulesOverview(user)),
@@ -128,7 +164,7 @@ async function DashboardContent() {
           key: "inv",
           title: "Material Aktif",
           value: inventoryStats.itemsCount,
-          subtitle: `${inventoryStats.locationsCount} lokasi stok`,
+          subtitle: `${inventoryStats.locationsCount} gudang stock`,
           icon: Package,
           toneClass: "bg-purple-soft text-purple",
         }

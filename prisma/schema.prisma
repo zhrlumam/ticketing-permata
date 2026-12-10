@@ -47,6 +47,12 @@ enum InventoryTransactionType {
   PENYESUAIAN_KELUAR
 }
 
+enum ServiceCategory {
+  RENDAH
+  SEDANG
+  TINGGI
+}
+
 // ======================================================
 // 1. ROLE & PERMISSION
 // ======================================================
@@ -141,8 +147,9 @@ model Area {
   code      String         @unique
   name      String
 
-  resellerAreas ResellerArea[]
-  customers     Customer[]
+  resellerAreas      ResellerArea[]
+  customers          Customer[]
+  installationTickets TicketInstallation[]
 
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
@@ -158,8 +165,9 @@ model Reseller {
   id        String         @id @default(uuid()) @db.Uuid
   name      String
 
-  areas     ResellerArea[]
-  customers Customer[]
+  areas               ResellerArea[]
+  customers           Customer[]
+  installationTickets TicketInstallation[]
 
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
@@ -266,16 +274,31 @@ model CustomerService {
 // ======================================================
 
 model ServiceItem {
-  id        String     @id @default(uuid()) @db.Uuid
+  id        String           @id @default(uuid()) @db.Uuid
   type      TicketType
   name      String
-  isActive  Boolean    @default(true)
+  category  ServiceCategory?
+  isActive  Boolean          @default(true)
 
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
 
   @@unique([type, name])
   @@index([type, isActive])
+}
+
+// ======================================================
+// 6c. ODP TYPE / MASTER TIPE ODP
+// Digunakan khusus untuk keterangan ODP pada tiket Terminasi.
+// ======================================================
+
+model OdpType {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // ======================================================
@@ -299,6 +322,7 @@ model Ticket {
   customerServiceId String?      @db.Uuid
   packageId         String?      @db.Uuid
   packageName       String?
+  salesName         String?
 
   // Relasi mitra
   salesPartnerId    String?      @db.Uuid
@@ -374,13 +398,21 @@ model TicketInstallation {
   id         String   @id @default(uuid()) @db.Uuid
   ticketId   String   @unique @db.Uuid
 
+  layanan    String?
   nik        String?
+  areaId     String?  @db.Uuid
+  resellerId String?  @db.Uuid
   mapUrl     String?
   pasang     String?
   snModem    String?
   keterangan String?
 
   ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  area       Area?    @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  reseller   Reseller? @relation(fields: [resellerId], references: [id], onDelete: Restrict)
+
+  @@index([areaId])
+  @@index([resellerId])
 }
 
 // ======================================================
@@ -425,6 +457,8 @@ model TicketTermination {
   id         String   @id @default(uuid()) @db.Uuid
   ticketId   String   @unique @db.Uuid
 
+  aktivitas  String?
+  odpType    String?
   mapUrl     String?
   lokasiOdp  String?
   namaOdp    String?
@@ -500,6 +534,20 @@ model InventoryCategory {
 
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
+}
+
+// ======================================================
+// 14b. MATERIAL UNIT / SATUAN MATERIAL
+// ======================================================
+
+model MaterialUnit {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 // ======================================================

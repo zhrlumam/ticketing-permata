@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, FolderTree, MapPin, Package } from "lucide-react";
+import {
+  ArrowLeftRight,
+  FolderTree,
+  MapPin,
+  Package,
+  Ruler,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -18,8 +24,13 @@ const TABS = [
     icon: FolderTree,
   },
   {
+    href: "/dashboard/inventory/units",
+    label: "Satuan Material",
+    icon: Ruler,
+  },
+  {
     href: "/dashboard/inventory/locations",
-    label: "Lokasi Stok",
+    label: "Gudang Stock",
     icon: MapPin,
   },
   {

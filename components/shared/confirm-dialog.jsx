@@ -28,6 +28,8 @@ export function ConfirmDialog({
   onConfirm,
   children,
 }) {
+  const buttonVariant = variant === "destructive" ? "destructive" : "default";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent maxWidth="max-w-md">
@@ -73,7 +75,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             type="button"
-            variant={variant}
+            variant={buttonVariant}
             onClick={onConfirm}
             disabled={loading || confirmDisabled}
           >

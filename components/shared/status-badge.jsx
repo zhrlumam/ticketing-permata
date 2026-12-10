@@ -22,9 +22,10 @@ const TICKET_STATUS_CONFIG = {
 
 const ROLE_VARIANT_MAP = {
   [ROLES.SUPER_ADMIN]: "default",
-  [ROLES.ADMIN]: "secondary",
-  [ROLES.MANAJER_OPERASIONAL]: "warm",
+  [ROLES.DIREKTUR_KEUANGAN]: "secondary",
+  [ROLES.DIREKTUR_OPERASIONAL]: "warm",
   [ROLES.HELPDESK]: "info",
+  [ROLES.NOC]: "outline",
   [ROLES.TEKNISI]: "success",
 };
 

@@ -5,17 +5,20 @@ import Link from "next/link";
 import {
   Eye,
   Loader2,
+  Map,
   MapPin,
   Pencil,
   Phone,
   Plus,
   RefreshCw,
   Store,
+  Upload,
   UserCheck,
   Users,
   Wifi,
 } from "lucide-react";
 import { CustomerFormDialog } from "@/components/customers/customer-dialogs";
+import { CustomerImportDialog } from "@/components/customers/customer-import-dialog";
 import { Pagination, SearchInput } from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
@@ -44,6 +47,7 @@ export function CustomersClient({
   initialAreas = [],
   initialResellers = [],
   canManageCustomers,
+  canImportCustomers = false,
 }) {
   const toast = useToast();
   const [customers, setCustomers] = useState(initialData.items);
@@ -61,6 +65,7 @@ export function CustomersClient({
   const [errorMessage, setErrorMessage] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
 
   const isFirstRender = useRef(true);
@@ -106,7 +111,7 @@ export function CustomersClient({
         setLoading(false);
       }
     },
-    []
+    [],
   );
 
   useEffect(() => {
@@ -143,10 +148,22 @@ export function CustomersClient({
         description="Kelola data identitas pelanggan, nomor WhatsApp, alamat, dan keterhubungan layanan internet."
         actions={
           canManageCustomers ? (
-            <Button type="button" onClick={() => setCreateOpen(true)}>
-              <Plus className="size-4" />
-              Tambah Pelanggan
-            </Button>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              {canImportCustomers ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setImportOpen(true)}
+                >
+                  <Upload className="size-4" />
+                  Import Pelanggan
+                </Button>
+              ) : null}
+              <Button type="button" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-4" />
+                Tambah Pelanggan
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -269,15 +286,13 @@ export function CustomersClient({
                       </p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                         <Store className="size-3 text-primary" />
-                        {customer.reseller?.name
-                          ? `${customer.reseller.name}${
-                              customer.reseller.areas?.length
-                                ? ` · ${customer.reseller.areas
-                                    .map((area) => area.code)
-                                    .join(", ")}`
-                                : ""
-                            }`
-                          : "Belum ada reseller"}
+                        {customer.reseller?.name || "Belum ada reseller"}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                        <Map className="size-3 text-primary" />
+                        {customer.area
+                          ? `${customer.area.code} — ${customer.area.name}`
+                          : "Belum ada area"}
                       </p>
                     </div>
                     <Badge
@@ -305,7 +320,7 @@ export function CustomersClient({
                       href={`/dashboard/customers/${customer.id}`}
                       className={cn(
                         buttonVariants({ variant: "outline", size: "sm" }),
-                        "flex-1 justify-center"
+                        "flex-1 justify-center",
                       )}
                     >
                       <Eye className="size-3.5" />
@@ -334,6 +349,7 @@ export function CustomersClient({
                   <TableRow>
                     <TableHead>Nama Pelanggan</TableHead>
                     <TableHead>Reseller</TableHead>
+                    <TableHead>Area</TableHead>
                     <TableHead>Paket</TableHead>
                     <TableHead>Nomor WhatsApp</TableHead>
                     <TableHead>Alamat</TableHead>
@@ -353,17 +369,20 @@ export function CustomersClient({
                       </TableCell>
                       <TableCell className="text-xs text-foreground">
                         {customer.reseller ? (
+                          customer.reseller.name
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs text-foreground">
+                        {customer.area ? (
                           <span>
-                            {customer.reseller.name}
-                            {customer.reseller.areas?.length ? (
-                              <span className="ml-1 text-muted-foreground">
-                                (
-                                {customer.reseller.areas
-                                  .map((area) => area.code)
-                                  .join(", ")}
-                                )
-                              </span>
-                            ) : null}
+                            <span className="font-stat font-semibold text-primary">
+                              {customer.area.code}
+                            </span>
+                            <span className="ml-1 text-muted-foreground">
+                              ({customer.area.name})
+                            </span>
                           </span>
                         ) : (
                           <span className="text-muted-foreground">-</span>
@@ -372,10 +391,13 @@ export function CustomersClient({
                       <TableCell>
                         {customer.packageName || customer.servicePackage ? (
                           <Badge variant="secondary">
-                            {customer.packageName || customer.servicePackage.name}
+                            {customer.packageName ||
+                              customer.servicePackage.name}
                           </Badge>
                         ) : (
-                          <span className="text-xs text-muted-foreground">-</span>
+                          <span className="text-xs text-muted-foreground">
+                            -
+                          </span>
                         )}
                       </TableCell>
                       <TableCell className="text-xs text-foreground">
@@ -456,6 +478,18 @@ export function CustomersClient({
             onSuccess={(_updated, msg) => refreshCurrentList(msg)}
           />
         </>
+      ) : null}
+
+      {canImportCustomers ? (
+        <CustomerImportDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          onSuccess={(msg) => {
+            toast.success(msg);
+            setPage(1);
+            fetchCustomers({ targetPage: 1, targetSearch: debouncedSearch });
+          }}
+        />
       ) : null}
     </div>
   );

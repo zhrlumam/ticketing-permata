@@ -20,7 +20,6 @@ import {
   ErrorState,
   LoadingState,
 } from "@/components/shared/states";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -34,6 +33,10 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import {
+  SERVICE_CATEGORY_BADGE_VARIANTS,
+  SERVICE_CATEGORY_LABELS,
+} from "@/lib/service-item-constants";
+import {
   TICKET_TYPE_LABELS,
   TICKET_TYPE_OPTIONS,
 } from "@/lib/ticket-constants";
@@ -46,11 +49,71 @@ const TYPE_BADGE_VARIANT = {
   TERMINASI: "muted",
 };
 
+const CATEGORY_BADGE_VARIANT = SERVICE_CATEGORY_BADGE_VARIANTS;
+
 function TypeBadge({ type }) {
   return (
     <Badge variant={TYPE_BADGE_VARIANT[type] || "outline"}>
       {TICKET_TYPE_LABELS[type] || type}
     </Badge>
+  );
+}
+
+function CategoryBadge({ type, category }) {
+  if (type !== "MAINTENANCE") {
+    return <span className="text-xs text-muted-foreground">-</span>;
+  }
+
+  if (!category) {
+    return <Badge variant="muted">Belum diatur</Badge>;
+  }
+
+  return (
+    <Badge variant={CATEGORY_BADGE_VARIANT[category] || "outline"}>
+      {SERVICE_CATEGORY_LABELS[category] || category}
+    </Badge>
+  );
+}
+
+function StatusToggle({
+  checked,
+  disabled = false,
+  loading = false,
+  onToggle,
+  label,
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onToggle}
+        disabled={disabled || loading}
+        className={cn(
+          "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors",
+          checked
+            ? "border-primary bg-primary"
+            : "border-border bg-muted",
+          (disabled || loading) && "cursor-not-allowed opacity-60"
+        )}
+      >
+        <span
+          className={cn(
+            "pointer-events-none block size-4 rounded-full bg-white shadow-sm transition-transform",
+            checked ? "translate-x-5" : "translate-x-0.5"
+          )}
+        />
+      </button>
+      {loading ? (
+        <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+      ) : (
+        <span className="text-xs font-medium text-muted-foreground">
+          {checked ? "Aktif" : "Nonaktif"}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -65,6 +128,7 @@ export function ServiceItemsClient({
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [deletingId, setDeletingId] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createType, setCreateType] = useState("MAINTENANCE");
@@ -116,6 +180,55 @@ export function ServiceItemsClient({
   function openCreate() {
     setCreateType(emptyType);
     setCreateOpen(true);
+  }
+
+  async function handleToggleStatus(item) {
+    if (!canManageServiceItems || togglingId) return;
+
+    const nextActive = !item.isActive;
+    setTogglingId(item.id);
+    setItems((prev) =>
+      prev.map((current) =>
+        current.id === item.id
+          ? { ...current, isActive: nextActive }
+          : current
+      )
+    );
+
+    try {
+      const response = await fetch(`/api/service-items/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: item.type,
+          name: item.name,
+          category: item.category ?? null,
+          isActive: nextActive,
+        }),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.message || "Gagal mengubah status layanan.");
+      }
+
+      toast.success(
+        nextActive
+          ? "Layanan berhasil diaktifkan."
+          : "Layanan berhasil dinonaktifkan."
+      );
+    } catch (err) {
+      setItems((prev) =>
+        prev.map((current) =>
+          current.id === item.id
+            ? { ...current, isActive: item.isActive }
+            : current
+        )
+      );
+      toast.error(err.message || "Gagal mengubah status layanan.");
+    } finally {
+      setTogglingId(null);
+    }
   }
 
   async function handleDelete(item) {
@@ -285,11 +398,23 @@ export function ServiceItemsClient({
                       <p className="text-sm font-semibold text-foreground">
                         {item.name}
                       </p>
-                      <div className="mt-1">
+                      <div className="mt-1 flex flex-wrap gap-1">
                         <TypeBadge type={item.type} />
+                        {item.type === "MAINTENANCE" ? (
+                          <CategoryBadge
+                            type={item.type}
+                            category={item.category}
+                          />
+                        ) : null}
                       </div>
                     </div>
-                    <StatusBadge isActive={item.isActive} />
+                    <StatusToggle
+                      checked={item.isActive}
+                      disabled={!canManageServiceItems}
+                      loading={togglingId === item.id}
+                      onToggle={() => handleToggleStatus(item)}
+                      label={`Ubah status ${item.name}`}
+                    />
                   </div>
                   {canManageServiceItems ? (
                     <div className="flex justify-end gap-2">
@@ -315,6 +440,7 @@ export function ServiceItemsClient({
                   <TableRow>
                     <TableHead>Jenis Layanan</TableHead>
                     <TableHead>Nama Layanan / Kendala</TableHead>
+                    <TableHead>Kategori Gangguan</TableHead>
                     <TableHead>Status</TableHead>
                     {canManageServiceItems ? (
                       <TableHead className="text-right">Aksi</TableHead>
@@ -331,7 +457,19 @@ export function ServiceItemsClient({
                         {item.name}
                       </TableCell>
                       <TableCell>
-                        <StatusBadge isActive={item.isActive} />
+                        <CategoryBadge
+                          type={item.type}
+                          category={item.category}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <StatusToggle
+                          checked={item.isActive}
+                          disabled={!canManageServiceItems}
+                          loading={togglingId === item.id}
+                          onToggle={() => handleToggleStatus(item)}
+                          label={`Ubah status ${item.name}`}
+                        />
                       </TableCell>
                       {canManageServiceItems ? (
                         <TableCell className="text-right">

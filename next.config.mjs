@@ -12,6 +12,15 @@ const nextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/dashboard/tickets/new",
+        destination: "/dashboard/tickets",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -194,7 +194,7 @@ export function InventoryItemsClient({
 
   const locationFilterOptions = useMemo(
     () => [
-      { value: "all", label: "Semua Lokasi Stok", searchText: "semua lokasi" },
+      { value: "all", label: "Semua Gudang Stock", searchText: "semua gudang" },
       ...formOptions.locations.map((l) => ({
         value: l.id,
         label: l.name,
@@ -210,7 +210,7 @@ export function InventoryItemsClient({
       <PageHeader
         eyebrow="Inventory"
         title="Data Material & Stok"
-        description="Sumber utama material yang digunakan teknisi di lapangan. Stok tersimpan per lokasi dan berkurang otomatis saat tiket DONE."
+        description="Sumber utama material yang digunakan teknisi di lapangan. Stok tersimpan per gudang dan berkurang otomatis saat tiket DONE."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canMutateInventory ? (
@@ -251,7 +251,7 @@ export function InventoryItemsClient({
           tone="success"
         />
         <StatCard
-          title="Lokasi Stok Aktif"
+          title="Gudang Stock Aktif"
           value={summary.locationsCount}
           subtitle="Gudang & titik penyimpanan"
           icon={MapPin}
@@ -301,9 +301,9 @@ export function InventoryItemsClient({
               setPage(1);
             }}
             options={locationFilterOptions}
-            placeholder="Filter lokasi..."
+            placeholder="Filter gudang..."
             clearable={false}
-            ariaLabel="Filter lokasi stok"
+            ariaLabel="Filter gudang stock"
           />
 
           <FilterDropdown
@@ -347,7 +347,7 @@ export function InventoryItemsClient({
             description={
               debouncedSearch || categoryId !== "all" || locationId !== "all"
                 ? "Tidak ada material yang sesuai dengan filter."
-                : "Tambahkan kategori, lokasi stok, dan data material agar teknisi dapat memilih material pada tiket."
+                : "Tambahkan kategori, gudang stock, dan data material agar teknisi dapat memilih material pada tiket."
             }
             action={
               canManageInventory ? (
@@ -409,7 +409,7 @@ export function InventoryItemsClient({
                       </div>
                     ) : (
                       <p className="mt-1 text-[11px] text-muted-foreground">
-                        Belum ada stok di lokasi mana pun.
+                        Belum ada stok di gudang mana pun.
                       </p>
                     )}
                   </div>
@@ -461,7 +461,7 @@ export function InventoryItemsClient({
                     <TableHead>Kode</TableHead>
                     <TableHead>Nama Material</TableHead>
                     <TableHead>Kategori</TableHead>
-                    <TableHead>Stok per Lokasi</TableHead>
+                    <TableHead>Stok per Gudang</TableHead>
                     <TableHead>Total</TableHead>
                     <TableHead>Status</TableHead>
                     {canManageInventory || canMutateInventory ? (
@@ -581,6 +581,7 @@ export function InventoryItemsClient({
             onOpenChange={setCreateOpen}
             mode="create"
             categories={formOptions.categories}
+            units={formOptions.units}
             onSuccess={(_created, msg) => {
               setPage(1);
               refreshAll(msg);
@@ -595,6 +596,7 @@ export function InventoryItemsClient({
             mode="edit"
             item={editTarget}
             categories={formOptions.categories}
+            units={formOptions.units}
             onSuccess={(_updated, msg) => refreshAll(msg)}
           />
 

@@ -112,7 +112,10 @@ export function AreasClient({ initialAreas, canManageAreas }) {
   function renderDeleteButton(area, size = "xs") {
     if (!canManageAreas) return null;
 
-    const isUsed = area.resellersCount > 0 || area.customersCount > 0;
+    const isUsed =
+      area.resellersCount > 0 ||
+      area.customersCount > 0 ||
+      area.installationTicketsCount > 0;
 
     return (
       <Button
@@ -123,7 +126,7 @@ export function AreasClient({ initialAreas, canManageAreas }) {
         disabled={isUsed || deletingId === area.id}
         title={
           isUsed
-            ? "Area masih digunakan oleh reseller atau pelanggan."
+            ? "Area masih digunakan oleh reseller, pelanggan, atau tiket Instalasi."
             : "Hapus area"
         }
         className={cn(isUsed && "opacity-60")}

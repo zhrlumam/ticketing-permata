@@ -43,12 +43,12 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
       const response = await fetch("/api/inventory/locations");
       const payload = await response.json();
       if (!response.ok || !payload.success) {
-        setErrorMessage(payload.message || "Gagal memuat lokasi stok.");
+        setErrorMessage(payload.message || "Gagal memuat gudang stock.");
         return;
       }
       setLocations(payload.data);
     } catch {
-      setErrorMessage("Terjadi kesalahan saat mengambil lokasi stok.");
+      setErrorMessage("Terjadi kesalahan saat mengambil gudang stock.");
     } finally {
       setLoading(false);
     }
@@ -74,13 +74,13 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Inventory"
-        title="Lokasi Stok"
+        title="Gudang Stock"
         description="Kelola titik penyimpanan stok material seperti Kantor, MGR, Server, Gudang Mitra, dan Teknisi."
         actions={
           canManageInventory ? (
             <Button type="button" onClick={() => setCreateOpen(true)}>
               <Plus className="size-4" />
-              Tambah Lokasi
+              Tambah Gudang
             </Button>
           ) : null
         }
@@ -95,8 +95,8 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onClear={() => setSearch("")}
-              placeholder="Cari kode atau nama lokasi stok..."
-              ariaLabel="Cari lokasi stok"
+              placeholder="Cari kode atau nama gudang stock..."
+              ariaLabel="Cari gudang stock"
             />
           </div>
 
@@ -114,17 +114,17 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
 
         {errorMessage ? (
           <ErrorState
-            title="Gagal memuat lokasi"
+            title="Gagal memuat gudang"
             message={errorMessage}
             onRetry={() => refresh()}
           />
         ) : loading && locations.length === 0 ? (
-          <LoadingState message="Memuat lokasi stok..." />
+          <LoadingState message="Memuat gudang stock..." />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={MapPin}
-            title="Belum ada lokasi stok"
-            description="Tambahkan lokasi stok agar material dapat dicatat berdasarkan lokasi penyimpanannya."
+            title="Belum ada gudang stock"
+            description="Tambahkan gudang stock agar material dapat dicatat berdasarkan gudang penyimpanannya."
             action={
               canManageInventory ? (
                 <Button
@@ -133,7 +133,7 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
                   onClick={() => setCreateOpen(true)}
                 >
                   <Plus className="size-3.5" />
-                  Tambah Lokasi
+                  Tambah Gudang
                 </Button>
               ) : null
             }
@@ -184,7 +184,7 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Kode</TableHead>
-                    <TableHead>Nama Lokasi</TableHead>
+                    <TableHead>Nama Gudang</TableHead>
                     <TableHead>Deskripsi</TableHead>
                     <TableHead>Material Tercatat</TableHead>
                     <TableHead>Status</TableHead>

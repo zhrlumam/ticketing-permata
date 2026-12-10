@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { TICKET_TYPE_OPTIONS } from "@/lib/ticket-constants";
+import { cn } from "@/lib/utils";
+
+export function MaterialUsageFilters({
+  periodOptions,
+  periodKey,
+  type,
+  search,
+}) {
+  return (
+    <form
+      method="get"
+      action="/dashboard/reports/material-usage"
+      className="flex flex-col gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-end sm:px-5"
+    >
+      <div className="w-full space-y-1 sm:w-auto sm:min-w-44">
+        <label
+          htmlFor="report-period"
+          className="block text-[11px] font-semibold text-foreground"
+        >
+          Periode Operasional
+        </label>
+        <select
+          id="report-period"
+          name="period"
+          defaultValue={periodKey}
+          className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+        >
+          {periodOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="w-full space-y-1 sm:w-auto sm:min-w-44">
+        <label
+          htmlFor="report-type"
+          className="block text-[11px] font-semibold text-foreground"
+        >
+          Jenis Tiket
+        </label>
+        <select
+          id="report-type"
+          name="type"
+          defaultValue={type}
+          className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+        >
+          <option value="all">Semua Jenis</option>
+          {TICKET_TYPE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="w-full flex-1 space-y-1 sm:min-w-56">
+        <label
+          htmlFor="report-search"
+          className="block text-[11px] font-semibold text-foreground"
+        >
+          Pencarian
+        </label>
+        <input
+          id="report-search"
+          name="search"
+          defaultValue={search}
+          placeholder="Nomor tiket, pelanggan, atau material..."
+          className="h-10 w-full rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+        />
+      </div>
+
+      <div className="flex w-full items-center gap-2 sm:w-auto">
+        <button
+          type="submit"
+          className={cn(buttonVariants({ variant: "default", size: "default" }))}
+        >
+          Terapkan
+        </button>
+        <Link
+          href="/dashboard/reports/material-usage"
+          className={cn(buttonVariants({ variant: "outline", size: "default" }))}
+        >
+          Reset
+        </Link>
+      </div>
+    </form>
+  );
+}

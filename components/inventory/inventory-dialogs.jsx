@@ -8,6 +8,7 @@ import {
   Loader2,
   MapPin,
   Package,
+  Ruler,
   ShieldAlert,
 } from "lucide-react";
 import { FormField } from "@/components/shared/data-controls";
@@ -229,7 +230,7 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
       const payload = await response.json();
 
       if (!response.ok || !payload.success) {
-        setErrorMessage(payload.message || "Gagal menyimpan lokasi stok.");
+        setErrorMessage(payload.message || "Gagal menyimpan gudang stock.");
         setFieldErrors(extractFieldErrors(payload));
         return;
       }
@@ -237,7 +238,7 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
       onOpenChange(false);
       onSuccess(payload.data, payload.message);
     } catch {
-      setErrorMessage("Terjadi kesalahan jaringan saat menyimpan lokasi.");
+      setErrorMessage("Terjadi kesalahan jaringan saat menyimpan gudang.");
     } finally {
       setSubmitting(false);
     }
@@ -252,10 +253,10 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
           </div>
           <div>
             <DialogTitle>
-              {isEdit ? "Edit Lokasi Stok" : "Tambah Lokasi Stok"}
+              {isEdit ? "Edit Gudang Stock" : "Tambah Gudang Stock"}
             </DialogTitle>
             <DialogDescription>
-              Tentukan lokasi penyimpanan stok seperti Kantor, MGR, Server, Gudang Mitra, atau Teknisi.
+              Tentukan gudang penyimpanan stok seperti Kantor, MGR, Server, Gudang Mitra, atau Teknisi.
             </DialogDescription>
           </div>
         </div>
@@ -275,7 +276,7 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
         <div className="grid gap-3.5 sm:grid-cols-2">
           <FormField
             htmlFor="loc-code"
-            label="Kode Lokasi"
+            label="Kode Gudang"
             error={fieldErrors.code}
           >
             <Input
@@ -289,7 +290,7 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
 
           <FormField
             htmlFor="loc-name"
-            label="Nama Lokasi"
+            label="Nama Gudang"
             required
             error={fieldErrors.name}
           >
@@ -317,7 +318,7 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
               setForm((p) => ({ ...p, description: e.target.value }))
             }
             disabled={submitting}
-            placeholder="Keterangan lokasi penyimpanan"
+            placeholder="Keterangan gudang penyimpanan"
             className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </FormField>
@@ -332,7 +333,7 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
             disabled={submitting}
             className="size-4 accent-[var(--brand)]"
           />
-          <span>Lokasi aktif untuk mutasi dan pemakaian tiket</span>
+          <span>Gudang aktif untuk mutasi dan pemakaian tiket</span>
         </label>
 
         <DialogFooter>
@@ -353,7 +354,7 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
             ) : isEdit ? (
               "Simpan Perubahan"
             ) : (
-              "Simpan Lokasi"
+              "Simpan Gudang"
             )}
           </Button>
         </DialogFooter>
@@ -384,7 +385,14 @@ export function StockLocationDialog({
   );
 }
 
-function ItemDialogInner({ mode, item, categories, onOpenChange, onSuccess }) {
+function ItemDialogInner({
+  mode,
+  item,
+  categories,
+  units = [],
+  onOpenChange,
+  onSuccess,
+}) {
   const isEdit = mode === "edit" && Boolean(item);
   const [form, setForm] = useState(() => ({
     code: item?.code || "",
@@ -491,15 +499,37 @@ function ItemDialogInner({ mode, item, categories, onOpenChange, onSuccess }) {
             label="Satuan"
             required
             error={fieldErrors.unit}
+            hint={
+              units.length === 0
+                ? "Belum ada satuan. Tambahkan di menu Satuan Material."
+                : "Pilih dari master Satuan Material."
+            }
           >
-            <Input
+            <select
               id="item-unit"
               value={form.unit}
-              onChange={(e) => setForm((p) => ({ ...p, unit: e.target.value }))}
-              disabled={submitting}
-              placeholder="pcs / meter / roll / unit"
+              onChange={(e) =>
+                setForm((p) => ({ ...p, unit: e.target.value }))
+              }
+              disabled={submitting || units.length === 0}
               required
-            />
+              className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+            >
+              <option value="">
+                {units.length === 0
+                  ? "Belum ada satuan"
+                  : "Pilih satuan"}
+              </option>
+              {form.unit &&
+              !units.some((unit) => unit.name === form.unit) ? (
+                <option value={form.unit}>{form.unit} (data lama)</option>
+              ) : null}
+              {units.map((unit) => (
+                <option key={unit.id} value={unit.name}>
+                  {unit.name}
+                </option>
+              ))}
+            </select>
           </FormField>
 
           <FormField
@@ -603,6 +633,7 @@ export function InventoryItemDialog({
   mode = "create",
   item = null,
   categories = [],
+  units = [],
   onSuccess,
 }) {
   return (
@@ -613,6 +644,7 @@ export function InventoryItemDialog({
           mode={mode}
           item={item}
           categories={categories}
+          units={units}
           onOpenChange={onOpenChange}
           onSuccess={onSuccess}
         />
@@ -702,7 +734,7 @@ function SafetyStockDialogInner({
           </div>
         ) : null}
 
-        <FormField htmlFor="safety-location" label="Lokasi Stok" required>
+        <FormField htmlFor="safety-location" label="Gudang Stock" required>
           <SearchableCombobox
             id="safety-location"
             value={locationId}
@@ -713,7 +745,7 @@ function SafetyStockDialogInner({
               sublabel: loc.code || undefined,
               searchText: `${loc.name} ${loc.code || ""}`,
             }))}
-            placeholder="Pilih lokasi stok..."
+            placeholder="Pilih gudang stock..."
             clearable={false}
             disabled={submitting}
           />
@@ -813,6 +845,7 @@ function MutationDialogInner({
     form.type === "TRANSFER" ||
     form.type === "PENYESUAIAN_KELUAR";
   const needsToLocation =
+    form.type === "OPENING_STOCK" ||
     form.type === "STOK_MASUK" ||
     form.type === "TRANSFER" ||
     form.type === "PENYESUAIAN_MASUK";
@@ -918,7 +951,7 @@ function MutationDialogInner({
           <div>
             <DialogTitle>Catat Mutasi Stok</DialogTitle>
             <DialogDescription>
-              Semua penambahan, pengurangan, transfer antar lokasi, dan penyesuaian/pembalikan tiket DONE tercatat sebagai transaksi.
+              Semua penambahan, pengurangan, transfer antar gudang, dan penyesuaian/pembalikan tiket DONE tercatat sebagai transaksi.
             </DialogDescription>
           </div>
         </div>
@@ -985,7 +1018,7 @@ function MutationDialogInner({
           {needsFromLocation ? (
             <FormField
               htmlFor="mut-from"
-              label="Lokasi Sumber"
+              label="Gudang Sumber"
               required
               error={fieldErrors.fromLocationId}
               className={!needsToLocation ? "sm:col-span-2" : undefined}
@@ -997,8 +1030,8 @@ function MutationDialogInner({
                   setForm((p) => ({ ...p, fromLocationId: val }))
                 }
                 options={locationOptions}
-                placeholder="Pilih lokasi sumber..."
-                searchPlaceholder="Cari lokasi..."
+                placeholder="Pilih gudang sumber..."
+                searchPlaceholder="Cari gudang..."
                 disabled={submitting}
               />
             </FormField>
@@ -1007,7 +1040,7 @@ function MutationDialogInner({
           {needsToLocation ? (
             <FormField
               htmlFor="mut-to"
-              label="Lokasi Tujuan"
+              label="Gudang Tujuan"
               required
               error={fieldErrors.toLocationId}
               className={!needsFromLocation ? "sm:col-span-2" : undefined}
@@ -1019,8 +1052,8 @@ function MutationDialogInner({
                   setForm((p) => ({ ...p, toLocationId: val }))
                 }
                 options={locationOptions}
-                placeholder="Pilih lokasi tujuan..."
-                searchPlaceholder="Cari lokasi..."
+                placeholder="Pilih gudang tujuan..."
+                searchPlaceholder="Cari gudang..."
                 disabled={submitting}
               />
             </FormField>
@@ -1128,6 +1161,193 @@ function MutationDialogInner({
         </DialogFooter>
       </form>
     </DialogContent>
+  );
+}
+
+function MaterialUnitDialogInner({
+  mode,
+  unit,
+  onOpenChange,
+  onSuccess,
+}) {
+  const isEdit = mode === "edit" && Boolean(unit);
+  const [form, setForm] = useState({
+    name: unit?.name || "",
+    description: unit?.description || "",
+    isActive: unit?.isActive ?? true,
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  function setValue(name, value) {
+    setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage("");
+    setFieldErrors({});
+
+    try {
+      const endpoint = isEdit
+        ? `/api/inventory/units/${unit.id}`
+        : "/api/inventory/units";
+      const method = isEdit ? "PATCH" : "POST";
+
+      const response = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setErrorMessage(
+          payload.message ||
+            (isEdit
+              ? "Gagal memperbarui satuan material."
+              : "Gagal menambahkan satuan material.")
+        );
+        setFieldErrors(extractFieldErrors(payload));
+        return;
+      }
+
+      onOpenChange(false);
+      onSuccess(payload.data, payload.message);
+    } catch {
+      setErrorMessage("Terjadi kesalahan jaringan saat menyimpan satuan.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <DialogContent maxWidth="max-w-md">
+      <DialogHeader>
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+            {isEdit ? (
+              <Ruler className="size-5" />
+            ) : (
+              <Ruler className="size-5" />
+            )}
+          </div>
+          <div>
+            <DialogTitle>
+              {isEdit ? "Edit Satuan Material" : "Tambah Satuan Material"}
+            </DialogTitle>
+            <DialogDescription>
+              Satuan material digunakan pada dropdown Satuan di form material.
+            </DialogDescription>
+          </div>
+        </div>
+      </DialogHeader>
+
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        ) : null}
+
+        <FormField
+          htmlFor="material-unit-name"
+          label="Nama Satuan"
+          required
+          error={fieldErrors.name}
+          hint="Contoh: PCS, METER, ROLL, UNIT."
+        >
+          <Input
+            id="material-unit-name"
+            value={form.name}
+            onChange={(e) => setValue("name", e.target.value)}
+            disabled={submitting}
+            placeholder="Contoh: PCS"
+            required
+          />
+        </FormField>
+
+        <FormField
+          htmlFor="material-unit-desc"
+          label="Keterangan"
+          error={fieldErrors.description}
+        >
+          <textarea
+            id="material-unit-desc"
+            rows={2}
+            value={form.description}
+            onChange={(e) => setValue("description", e.target.value)}
+            disabled={submitting}
+            placeholder="Opsional"
+            className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+          />
+        </FormField>
+
+        {isEdit ? (
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs font-medium text-foreground">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              onChange={(e) => setValue("isActive", e.target.checked)}
+              disabled={submitting}
+              className="size-4 accent-[var(--brand)]"
+            />
+            <span>Satuan aktif (muncul di dropdown material)</span>
+          </label>
+        ) : null}
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            Batal
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Menyimpan...
+              </>
+            ) : isEdit ? (
+              "Simpan Perubahan"
+            ) : (
+              "Simpan Satuan"
+            )}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}
+
+export function MaterialUnitDialog({
+  open,
+  onOpenChange,
+  mode = "create",
+  unit = null,
+  onSuccess,
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <MaterialUnitDialogInner
+          key={unit?.id || mode}
+          mode={mode}
+          unit={unit}
+          onOpenChange={onOpenChange}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Dialog>
   );
 }
 

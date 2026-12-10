@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { io } from "next/cache";
 import { LoginForm } from "@/components/auth/login-form";
 import { getAuthenticatedUser } from "@/lib/permissions";
 import { getSafeCallbackUrl } from "@/lib/validations/auth";
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 async function LoginGate({ searchParams }) {
+  await io();
   const user = await getAuthenticatedUser();
   if (user) {
     redirect("/dashboard");

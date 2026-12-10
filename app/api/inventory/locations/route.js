@@ -28,7 +28,7 @@ export async function GET(request) {
       data: locations,
     });
   } catch (err) {
-    return handleApiError(err, "Gagal memuat lokasi stok.");
+    return handleApiError(err, "Gagal memuat gudang stock.");
   }
 }
 
@@ -61,12 +61,12 @@ export async function POST(request) {
     return NextResponse.json(
       {
         success: true,
-        message: "Lokasi stok berhasil ditambahkan.",
+        message: "Gudang stock berhasil ditambahkan.",
         data: created,
       },
       { status: 201 }
     );
   } catch (err) {
-    return handleApiError(err, "Gagal menambahkan lokasi stok.");
+    return handleApiError(err, "Gagal menambahkan gudang stock.");
   }
 }

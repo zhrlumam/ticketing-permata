@@ -6,7 +6,7 @@ import { hasPermission, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 
 export const metadata = {
-  title: "Lokasi Stok",
+  title: "Gudang Stock",
 };
 
 async function LocationsContent() {

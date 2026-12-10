@@ -6,13 +6,14 @@ import { PageHeader } from "@/components/shared/page-header";
 import { FormSkeleton } from "@/components/shared/skeletons";
 import { TicketCreateForm } from "@/components/tickets/ticket-create-form";
 import { buttonVariants } from "@/components/ui/button";
-import { requirePermission } from "@/lib/permissions";
+import { requirePermission, hasPermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { ServiceError } from "@/lib/service-error";
 import {
   canEditTicket,
   getTicketDetail,
   getTicketFormOptions,
+  getTicketMaterialOptions,
 } from "@/lib/ticket-service";
 import { TICKET_TYPE_LABELS } from "@/lib/ticket-constants";
 import { uuidParamSchema } from "@/lib/validations/user";
@@ -48,8 +49,24 @@ async function EditTicketContent({ params }) {
     redirect("/unauthorized");
   }
 
-  const { partners, initialCustomers, packages, serviceItems } =
-    await getTicketFormOptions();
+  const {
+    partners,
+    initialCustomers,
+    packages,
+    serviceItems,
+    odpTypes,
+    areas,
+    resellers,
+  } = await getTicketFormOptions();
+
+  const canUseMaterial = hasPermission(
+    user,
+    PERMISSIONS.INVENTORY_USE_TICKET
+  );
+  const materialOptions =
+    canUseMaterial && ticket.status !== "DONE"
+      ? await getTicketMaterialOptions()
+      : null;
 
   const mergedCustomers =
     ticket.customer &&
@@ -79,8 +96,14 @@ async function EditTicketContent({ params }) {
         initialCustomers={mergedCustomers}
         packages={packages}
         serviceItems={serviceItems}
+        odpTypes={odpTypes}
+        areas={areas}
+        resellers={resellers}
+        creatorName={user.name}
         mode="edit"
         ticket={ticket}
+        canUseMaterial={canUseMaterial}
+        materialOptions={materialOptions}
       />
     </div>
   );

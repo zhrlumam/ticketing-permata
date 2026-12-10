@@ -11,13 +11,18 @@ const BCRYPT_ROUNDS = 12;
 
 const SEED_USER_DEFINITIONS = [
   { roleName: ROLES.SUPER_ADMIN, prefix: "SEED_SUPERADMIN", required: true },
-  { roleName: ROLES.ADMIN, prefix: "SEED_ADMIN", required: false },
   {
-    roleName: ROLES.MANAJER_OPERASIONAL,
-    prefix: "SEED_MANAGER",
+    roleName: ROLES.DIREKTUR_KEUANGAN,
+    prefix: "SEED_DIREKTUR_KEUANGAN",
+    required: false,
+  },
+  {
+    roleName: ROLES.DIREKTUR_OPERASIONAL,
+    prefix: "SEED_DIREKTUR_OPERASIONAL",
     required: false,
   },
   { roleName: ROLES.HELPDESK, prefix: "SEED_HELPDESK", required: false },
+  { roleName: ROLES.NOC, prefix: "SEED_NOC", required: false },
   { roleName: ROLES.TEKNISI, prefix: "SEED_TEKNISI", required: false },
 ];
 

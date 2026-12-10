@@ -110,7 +110,7 @@ function TypeDetail({ ticket }) {
           value={ticket.packageName || ticket.servicePackage?.name}
         />
         <DetailRow label="NOC" value={detail.noc} />
-        <DetailRow label="CS" value={detail.cs} />
+        <DetailRow label="HELPDESK" value={detail.cs} />
         <DetailRow
           label="KETERANGAN"
           value={detail.keterangan}
@@ -131,10 +131,35 @@ function TypeDetail({ ticket }) {
     const detail = ticket.installation || {};
     return (
       <dl className="grid gap-4 sm:grid-cols-2">
+        <DetailRow
+          label="LAYANAN"
+          value={detail.layanan}
+          className="sm:col-span-2"
+        />
         <DetailRow label="NIK" value={detail.nik} />
         <DetailRow label="PASANG" value={detail.pasang} />
         <DetailRow label="SN MODEM" value={detail.snModem} />
-        <DetailRow label="SALES" value={ticket.salesPartner?.name} />
+        <DetailRow
+          label="SALES"
+          value={ticket.salesName || ticket.salesPartner?.name}
+        />
+        <DetailRow
+          label="RESELLER"
+          value={
+            ticket.customer?.reseller?.name ||
+            detail.reseller?.name
+          }
+        />
+        <DetailRow
+          label="AREA"
+          value={
+            ticket.customer?.area
+              ? `${ticket.customer.area.code} — ${ticket.customer.area.name}`
+              : detail.area
+                ? `${detail.area.code} — ${detail.area.name}`
+                : null
+          }
+        />
         <DetailRow
           label="PAKET"
           value={ticket.packageName || ticket.servicePackage?.name}
@@ -166,10 +191,14 @@ function TypeDetail({ ticket }) {
         />
         <DetailRow label="JENIS GANGGUAN" value={detail.jenisGangguan} />
         <DetailRow label="KATEGORI GANGGUAN" value={detail.kategoriGangguan} />
+        <DetailRow
+          label="RESELLER"
+          value={ticket.customer?.reseller?.name}
+        />
         <DetailRow label="SN MODEM BARU" value={detail.snModemBaru} />
         <DetailRow label="SN MODEM LAMA" value={detail.snModemLama} />
         <DetailRow label="NOC" value={detail.noc} />
-        <DetailRow label="CS" value={detail.cs} />
+        <DetailRow label="HELPDESK" value={detail.cs} />
         <DetailRow
           label="KETERANGAN"
           value={detail.keterangan}
@@ -189,24 +218,42 @@ function TypeDetail({ ticket }) {
   const detail = ticket.termination || {};
   return (
     <dl className="grid gap-4 sm:grid-cols-2">
-      <DetailRow label="LONG" value={detail.longitude} />
-      <DetailRow label="LAT" value={detail.latitude} />
-      <DetailRow label="LOKASI ODP" value={detail.lokasiOdp} />
-      <DetailRow label="NAMA ODP" value={detail.namaOdp} />
       <DetailRow
-        label="MATERIAL"
-        value={detail.material}
+        label="AKTIVITAS"
+        value={detail.aktivitas}
         className="sm:col-span-2"
       />
+      <DetailRow label="LOKASI ODP" value={detail.lokasiOdp} />
+      <DetailRow label="TIPE ODP" value={detail.odpType} />
       <DetailRow
-        label="KETERANGAN"
-        value={detail.keterangan}
-        className="sm:col-span-2"
+        label="LOKASI REALTIME"
+        value={
+          detail.latitude && detail.longitude
+            ? `${detail.latitude}, ${detail.longitude}`
+            : null
+        }
+      />
+      <DetailRow label="TEKNISI" value={ticket.createdBy?.name} />
+      <DetailRow
+        label="TANGGAL"
+        value={formatDateTime(ticket.ticketDate)}
       />
       {detail.mapUrl ? (
         <DetailRow
           label="MAP"
           value={<MapLink href={detail.mapUrl} />}
+          className="sm:col-span-2"
+        />
+      ) : null}
+      <DetailRow
+        label="KETERANGAN"
+        value={detail.keterangan}
+        className="sm:col-span-2"
+      />
+      {detail.material ? (
+        <DetailRow
+          label="CATATAN MATERIAL LAMA"
+          value={detail.material}
           className="sm:col-span-2"
         />
       ) : null}
@@ -252,7 +299,6 @@ export function TicketDetailView({
   const [removingUsageId, setRemovingUsageId] = useState(null);
   const [noMaterialConfirmed, setNoMaterialConfirmed] = useState(false);
   const [correctionOpen, setCorrectionOpen] = useState(false);
-  const isFirstMaterialSync = useRef(true);
   const materialSearchTimerRef = useRef(null);
 
   const activeAssignment = ticket.assignments.find(
@@ -490,7 +536,7 @@ export function TicketDetailView({
 
     if (nonEmptyRows.length === 0) {
       setMaterialError(
-        "Pilih minimal satu material, lokasi stok, dan jumlah pemakaian."
+        "Pilih minimal satu material, gudang stock, dan jumlah pemakaian."
       );
       return;
     }
@@ -507,7 +553,7 @@ export function TicketDetailView({
         return;
       }
       if (!row.locationId) {
-        setMaterialError(`Baris ${rowNum}: Lokasi stok wajib dipilih.`);
+        setMaterialError(`Baris ${rowNum}: Gudang stock wajib dipilih.`);
         return;
       }
 
@@ -522,13 +568,13 @@ export function TicketDetailView({
       const comboKey = `${row.itemId}:${row.locationId}`;
       if (savedUsageKeys.has(comboKey)) {
         setMaterialError(
-          `Baris ${rowNum}: Material dan lokasi stok tersebut sudah tercatat di tiket ini.`
+          `Baris ${rowNum}: Material dan gudang stock tersebut sudah tercatat di tiket ini.`
         );
         return;
       }
       if (seenKeys.has(comboKey)) {
         setMaterialError(
-          `Baris ${rowNum}: Material dan lokasi stok duplikat. Gabungkan pada satu baris.`
+          `Baris ${rowNum}: Material dan gudang stock duplikat. Gabungkan pada satu baris.`
         );
         return;
       }
@@ -736,43 +782,48 @@ export function TicketDetailView({
 
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
-          <Card>
-            <CardHeader>
-              <CardTitle>Informasi Pelanggan</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <DetailRow label="NAMA" value={ticket.customerName} />
-                <DetailRow label="TLP / WHATSAPP" value={ticket.customerPhone} />
-                <DetailRow
-                  label="ALAMAT"
-                  value={ticket.customerAddress}
-                  className="sm:col-span-2"
-                />
-                {ticket.type === "LAPORAN_KHUSUS" ? (
+          {ticket.type !== "TERMINASI" ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Informasi Pelanggan</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className="grid gap-4 sm:grid-cols-2">
+                  <DetailRow label="NAMA" value={ticket.customerName} />
                   <DetailRow
-                    label="LAYANAN"
-                    value={ticket.specialReport?.layanan || "-"}
+                    label="TLP / WHATSAPP"
+                    value={ticket.customerPhone}
                   />
-                ) : null}
-                <DetailRow
-                  label="PAKET INTERNET"
-                  value={
-                    ticket.packageName || ticket.servicePackage?.name
-                      ? `${ticket.packageName || ticket.servicePackage?.name}${ticket.servicePackage?.speedMbps ? ` (${ticket.servicePackage.speedMbps} Mbps)` : ""}`
-                      : "-"
-                  }
-                />
-                {ticket.customer?.mapUrl ? (
                   <DetailRow
-                    label="MAP"
-                    value={<MapLink href={ticket.customer.mapUrl} />}
+                    label="ALAMAT"
+                    value={ticket.customerAddress}
                     className="sm:col-span-2"
                   />
-                ) : null}
-              </dl>
-            </CardContent>
-          </Card>
+                  {ticket.type === "LAPORAN_KHUSUS" ? (
+                    <DetailRow
+                      label="LAYANAN"
+                      value={ticket.specialReport?.layanan || "-"}
+                    />
+                  ) : null}
+                  <DetailRow
+                    label="PAKET INTERNET"
+                    value={
+                      ticket.packageName || ticket.servicePackage?.name
+                        ? `${ticket.packageName || ticket.servicePackage?.name}${ticket.servicePackage?.speedMbps ? ` (${ticket.servicePackage.speedMbps} Mbps)` : ""}`
+                        : "-"
+                    }
+                  />
+                  {ticket.customer?.mapUrl ? (
+                    <DetailRow
+                      label="MAP"
+                      value={<MapLink href={ticket.customer.mapUrl} />}
+                      className="sm:col-span-2"
+                    />
+                  ) : null}
+                </dl>
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card>
             <CardHeader>
@@ -792,7 +843,7 @@ export function TicketDetailView({
             <Card>
               <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
                 <div>
-                  <CardTitle>Pemakaian Material (Teknisi)</CardTitle>
+                  <CardTitle>Transaksi Penggunaan Material</CardTitle>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {ticket.status === "DONE"
                       ? "Stok telah dikurangi dan tercatat pada riwayat transaksi inventaris."
@@ -851,7 +902,7 @@ export function TicketDetailView({
                               {usage.item?.name || "Material"}
                             </p>
                             <p className="text-[11px] text-muted-foreground">
-                              Lokasi: {usage.location?.name || "-"}
+                              Gudang: {usage.location?.name || "-"}
                               {usage.notes ? ` · ${usage.notes}` : ""}
                             </p>
                           </div>
@@ -934,7 +985,7 @@ export function TicketDetailView({
                     {materialItems.length === 0 ||
                     materialLocations.length === 0 ? (
                       <div className="rounded-xl border border-amber-200 bg-warning-soft px-3.5 py-2.5 text-xs text-warning">
-                        Data material atau lokasi stok di Menu Material belum
+                        Data material atau gudang stock di Menu Material belum
                         tersedia. Anda dapat menggunakan konfirmasi{" "}
                         <strong>Tidak Menggunakan Material</strong> saat
                         menyelesaikan tiket.
@@ -1000,7 +1051,7 @@ export function TicketDetailView({
 
                                 <div className="space-y-1">
                                   <label className="block text-xs font-semibold text-foreground">
-                                    Lokasi Sumber Stok
+                                    Gudang Sumber Stok
                                   </label>
                                   <SearchableCombobox
                                     value={row.locationId}
@@ -1011,11 +1062,11 @@ export function TicketDetailView({
                                     disabled={!row.itemId}
                                     placeholder={
                                       row.itemId
-                                        ? "Pilih lokasi stok..."
+                                        ? "Pilih gudang stock..."
                                         : "Pilih material dulu"
                                     }
-                                    searchPlaceholder="Cari nama lokasi stok..."
-                                    emptyText="Lokasi stok tidak ditemukan."
+                                    searchPlaceholder="Cari nama gudang stock..."
+                                    emptyText="Gudang stock tidak ditemukan."
                                   />
                                 </div>
 

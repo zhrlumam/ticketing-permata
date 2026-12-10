@@ -200,7 +200,7 @@ export function MutationsClient({
 
   const locationFilterOptions = useMemo(
     () => [
-      { value: "all", label: "Semua Lokasi", searchText: "semua lokasi" },
+      { value: "all", label: "Semua Gudang", searchText: "semua gudang" },
       ...formOptions.locations.map((l) => ({
         value: l.id,
         label: l.name,
@@ -223,7 +223,7 @@ export function MutationsClient({
       <PageHeader
         eyebrow="Inventory"
         title="Mutasi & Riwayat Stok"
-        description="Catat stok masuk, keluar, transfer antar lokasi, penyesuaian/pembalikan tiket DONE, serta pantau seluruh riwayat transaksi."
+        description="Catat stok masuk, keluar, transfer antar gudang, penyesuaian/pembalikan tiket DONE, serta pantau seluruh riwayat transaksi."
         actions={
           canMutateInventory ? (
             <Button type="button" onClick={() => setMutationOpen(true)}>
@@ -281,9 +281,9 @@ export function MutationsClient({
               setPage(1);
             }}
             options={locationFilterOptions}
-            placeholder="Filter lokasi..."
+            placeholder="Filter gudang..."
             clearable={false}
-            ariaLabel="Filter lokasi"
+            ariaLabel="Filter gudang"
           />
 
           <Button
@@ -391,7 +391,7 @@ export function MutationsClient({
                     <TableHead>Jenis</TableHead>
                     <TableHead>Material</TableHead>
                     <TableHead>Jumlah</TableHead>
-                    <TableHead>Lokasi</TableHead>
+                    <TableHead>Gudang</TableHead>
                     <TableHead>Referensi / Tiket</TableHead>
                     <TableHead>Catatan</TableHead>
                   </TableRow>

@@ -15,6 +15,10 @@ export const metadata = {
 async function CustomersContent() {
   const actor = await requirePermission(PERMISSIONS.CUSTOMERS_VIEW);
   const canManageCustomers = hasPermission(actor, PERMISSIONS.CUSTOMERS_MANAGE);
+  const canImportCustomers =
+    canManageCustomers &&
+    hasPermission(actor, PERMISSIONS.AREAS_MANAGE) &&
+    hasPermission(actor, PERMISSIONS.RESELLERS_MANAGE);
   const [initialData, packages, areas, resellers] = await Promise.all([
     listCustomers({ page: 1, limit: 10 }),
     listServicePackages(),
@@ -29,6 +33,7 @@ async function CustomersContent() {
       initialAreas={areas}
       initialResellers={resellers}
       canManageCustomers={canManageCustomers}
+      canImportCustomers={canImportCustomers}
     />
   );
 }

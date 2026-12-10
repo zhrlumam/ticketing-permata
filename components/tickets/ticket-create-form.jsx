@@ -6,107 +6,135 @@ import Link from "next/link";
 import {
   AlertCircle,
   Loader2,
+  LocateFixed,
   MapPin,
   Phone,
+  Store,
   Ticket,
   Wifi,
 } from "lucide-react";
 import { FormField } from "@/components/shared/data-controls";
 import { SearchableCombobox } from "@/components/shared/searchable-combobox";
 import { StatusBadge } from "@/components/shared/status-badge";
+import {
+  TicketMaterialUsageSection,
+  createEmptyMaterialRow,
+} from "@/components/tickets/ticket-material-usage-section";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import {
+  SERVICE_CATEGORY_BADGE_VARIANTS,
+  SERVICE_CATEGORY_LABELS,
+} from "@/lib/service-item-constants";
 import { TICKET_TYPE_LABELS } from "@/lib/ticket-constants";
 import { TICKET_FIELD_LABELS } from "@/lib/ticket-fields";
 import { getJakartaDateInputValue } from "@/lib/ticket-period";
+import { normalizeWhatsappNumber } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 const TYPE_DESCRIPTIONS = {
   LAPORAN_KHUSUS: "Laporan pekerjaan khusus pelanggan.",
   INSTALASI: "Pemasangan layanan baru.",
   MAINTENANCE: "Perbaikan atau pengecekan gangguan.",
-  TERMINASI: "Penghentian layanan pelanggan.",
+  TERMINASI: "Pembukaan jalur / pekerjaan ODP.",
 };
 
 const TYPE_FIELDS = {
   LAPORAN_KHUSUS: [
+    "layanan",
     "customerName",
     "customerPhone",
     "customerAddress",
     "mapUrl",
-    "layanan",
     "packageName",
     "status",
-    "ticketDate",
     "technician",
     "noc",
     "cs",
+    "ticketDate",
     "keterangan",
   ],
   INSTALASI: [
+    "layanan",
     "customerName",
-    "customerAddress",
-    "mapUrl",
-    "nik",
-    "customerPhone",
     "packageName",
-    "salesPartnerId",
-    "technician",
-    "pasang",
-    "status",
+    "customerPhone",
+    "nik",
+    "customerAddress",
+    "salesName",
+    "resellerId",
+    "areaId",
     "ticketDate",
+    "pasang",
     "keterangan",
   ],
   MAINTENANCE: [
+    "kendala",
     "customerName",
     "customerPhone",
     "customerAddress",
-    "kendala",
-    "status",
-    "ticketDate",
     "technician",
     "noc",
     "cs",
+    "ticketDate",
     "keterangan",
   ],
   TERMINASI: [
-    "customerName",
-    "customerAddress",
-    "mapUrl",
-    "longitude",
-    "latitude",
+    "aktivitas",
+    "odpType",
+    "lokasiOdp",
+    "realtimeLocation",
     "technician",
-    "status",
     "ticketDate",
     "keterangan",
-    "material",
   ],
 };
 
-const EXTRA_FIELDS = {
-  INSTALASI: ["snModem"],
-  MAINTENANCE: [
-    "mapUrl",
-    "jenisGangguan",
-    "kategoriGangguan",
-    "snModemBaru",
-    "snModemLama",
-  ],
-  TERMINASI: ["lokasiOdp", "namaOdp"],
-};
+const EXTRA_FIELDS = {};
 
 const TEXTAREA_FIELDS = new Set([
   "customerAddress",
   "keterangan",
   "kendala",
-  "material",
+]);
+
+const EXISTING_CUSTOMER_HIDDEN_FIELDS = new Set([
+  "customerPhone",
+  "nik",
+  "customerAddress",
+  "packageName",
+  "areaId",
+  "resellerId",
+  "salesName",
+]);
+
+const CUSTOMER_DERIVED_HIDDEN_FIELDS = new Set([
+  "customerPhone",
+  "customerAddress",
+  "mapUrl",
+  "packageName",
+  "status",
 ]);
 
 function getTodayInputValue() {
   return getJakartaDateInputValue(new Date());
+}
+
+function getResellerAreaIds(reseller) {
+  if (!reseller) return [];
+  if (Array.isArray(reseller.areaIds)) return reseller.areaIds;
+  return (reseller.areas || []).map((area) => area.id).filter(Boolean);
+}
+
+function getAreaResellerLabel(customer) {
+  const areaName =
+    customer?.areaName || customer?.areaCode || "Area belum diisi";
+  const resellerName = customer?.resellerName || "Reseller belum diisi";
+
+  return `${areaName} • ${resellerName}`;
 }
 
 function toDateInputValue(value) {
@@ -114,6 +142,65 @@ function toDateInputValue(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return getTodayInputValue();
   return getJakartaDateInputValue(date);
+}
+
+function buildInitialMaterialRows(ticket) {
+  if (ticket?.materialUsages?.length) {
+    return ticket.materialUsages.map((usage) => ({
+      key: usage.id,
+      itemId: usage.itemId,
+      locationId: usage.locationId,
+      quantity: usage.quantity != null ? String(usage.quantity) : "",
+      notes: usage.notes || "",
+    }));
+  }
+
+  return [createEmptyMaterialRow()];
+}
+
+function prepareMaterialRows(rows) {
+  const nonEmptyRows = rows.filter(
+    (row) => row.itemId || row.locationId || row.quantity || row.notes
+  );
+  const seenKeys = new Set();
+  const prepared = [];
+
+  for (let index = 0; index < nonEmptyRows.length; index += 1) {
+    const row = nonEmptyRows[index];
+    const rowNumber = index + 1;
+
+    if (!row.itemId) {
+      return { error: `Material baris ${rowNumber} wajib dipilih.` };
+    }
+    if (!row.locationId) {
+      return { error: `Gudang stock baris ${rowNumber} wajib dipilih.` };
+    }
+
+    const quantity = Number(row.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      return {
+        error: `Jumlah material baris ${rowNumber} harus lebih dari 0.`,
+      };
+    }
+
+    const key = `${row.itemId}:${row.locationId}`;
+    if (seenKeys.has(key)) {
+      return {
+        error:
+          "Material dan gudang stock yang sama tidak boleh dicatat dua kali.",
+      };
+    }
+    seenKeys.add(key);
+
+    prepared.push({
+      itemId: row.itemId,
+      locationId: row.locationId,
+      quantity: String(row.quantity).trim(),
+      notes: row.notes?.trim() || null,
+    });
+  }
+
+  return { rows: prepared };
 }
 
 export function buildInitialValues(ticket) {
@@ -125,8 +212,11 @@ export function buildInitialValues(ticket) {
       customerName: "",
       customerPhone: "",
       customerAddress: "",
+      areaId: "",
+      resellerId: "",
       packageName: "",
       generalNotes: "",
+      salesName: "",
       salesPartnerId: "",
       executorPartnerId: "",
       layanan: "",
@@ -142,11 +232,12 @@ export function buildInitialValues(ticket) {
       kategoriGangguan: "",
       snModemBaru: "",
       snModemLama: "",
+      odpType: "",
+      aktivitas: "",
       lokasiOdp: "",
       namaOdp: "",
       longitude: "",
       latitude: "",
-      material: "",
     };
   }
 
@@ -165,9 +256,12 @@ export function buildInitialValues(ticket) {
     customerName: ticket.customerName || ticket.customer?.name || "",
     customerPhone: ticket.customerPhone || ticket.customer?.phone || "",
     customerAddress: ticket.customerAddress || ticket.customer?.address || "",
+    areaId: ticket.customer?.areaId || "",
+    resellerId: ticket.customer?.resellerId || "",
     packageName:
       ticket.packageName || ticket.servicePackage?.name || "",
     generalNotes: ticket.generalNotes || "",
+    salesName: ticket.salesName || ticket.salesPartner?.name || "",
     salesPartnerId: ticket.salesPartnerId || ticket.salesPartner?.id || "",
     executorPartnerId:
       ticket.executorPartnerId || ticket.executorPartner?.id || "",
@@ -184,11 +278,12 @@ export function buildInitialValues(ticket) {
     kategoriGangguan: detail.kategoriGangguan || "",
     snModemBaru: detail.snModemBaru || "",
     snModemLama: detail.snModemLama || "",
+    odpType: detail.odpType || "",
+    aktivitas: detail.aktivitas || "",
     lokasiOdp: detail.lokasiOdp || "",
     namaOdp: detail.namaOdp || "",
     longitude: detail.longitude ?? "",
     latitude: detail.latitude ?? "",
-    material: detail.material || "",
   };
 }
 
@@ -198,8 +293,16 @@ export function TicketCreateForm({
   initialCustomers = [],
   packages = [],
   serviceItems = [],
+  odpTypes = [],
+  areas = [],
+  resellers = [],
   mode = "create",
   ticket = null,
+  creatorName = "",
+  canUseMaterial = false,
+  materialOptions = null,
+  onSuccess = null,
+  onCancel = null,
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -207,8 +310,13 @@ export function TicketCreateForm({
 
   const [type, setType] = useState(isEdit ? ticket.type : allowedTypes[0]);
   const [values, setValues] = useState(() => buildInitialValues(ticket));
+  const [materialRows, setMaterialRows] = useState(() =>
+    buildInitialMaterialRows(ticket)
+  );
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [realtimeLocationError, setRealtimeLocationError] = useState("");
+  const [realtimeLocationLoading, setRealtimeLocationLoading] = useState(false);
 
   const [customers, setCustomers] = useState(() => {
     const base = [...initialCustomers];
@@ -311,8 +419,99 @@ export function TicketCreateForm({
     [customers]
   );
 
+  const isMigrationService =
+    type === "INSTALASI" &&
+    String(values.layanan || "").toLowerCase() === "migrasi";
+  const useExistingCustomer =
+    isMigrationService && Boolean(values.customerId);
+
+  const selectedReseller =
+    resellers.find((reseller) => reseller.id === values.resellerId) || null;
+  const availableResellers = values.areaId
+    ? resellers.filter((reseller) =>
+        getResellerAreaIds(reseller).includes(values.areaId)
+      )
+    : resellers;
+  const availableAreas = selectedReseller
+    ? areas.filter((area) =>
+        getResellerAreaIds(selectedReseller).includes(area.id)
+      )
+    : areas;
+
   function setValue(name, value) {
-    setValues((prev) => ({ ...prev, [name]: value }));
+    setValues((prev) => {
+      if (name === "layanan" && type === "INSTALASI") {
+        const prevIsMigration =
+          String(prev.layanan || "").toLowerCase() === "migrasi";
+        const nextIsMigration =
+          String(value || "").toLowerCase() === "migrasi";
+
+        if (prevIsMigration !== nextIsMigration) {
+          return {
+            ...prev,
+            layanan: value,
+            customerId: "",
+            customerName: "",
+            customerPhone: "",
+            customerAddress: "",
+            areaId: "",
+            resellerId: "",
+            packageId: "",
+            packageName: "",
+            salesName: "",
+            mapUrl: "",
+            nik: "",
+            longitude: "",
+            latitude: "",
+          };
+        }
+      }
+
+      return { ...prev, [name]: value };
+    });
+  }
+
+  function handleAreaChange(areaId) {
+    setValues((prev) => {
+      const resellerStillValid =
+        prev.resellerId &&
+        resellers.some(
+          (reseller) =>
+            reseller.id === prev.resellerId &&
+            (!areaId || getResellerAreaIds(reseller).includes(areaId))
+        );
+
+      return {
+        ...prev,
+        areaId,
+        resellerId: resellerStillValid ? prev.resellerId : "",
+      };
+    });
+  }
+
+  function handleResellerChange(resellerId) {
+    setValues((prev) => {
+      const selected = resellers.find(
+        (reseller) => reseller.id === resellerId
+      );
+
+      if (!selected) {
+        return { ...prev, resellerId: "" };
+      }
+
+      const areaIds = getResellerAreaIds(selected);
+      const areaStillValid = prev.areaId && areaIds.includes(prev.areaId);
+
+      return {
+        ...prev,
+        resellerId,
+        areaId: areaStillValid
+          ? prev.areaId
+          : areaIds.length === 1
+            ? areaIds[0]
+            : "",
+      };
+    });
   }
 
   function handleCustomerSelect(nextCustomerId) {
@@ -323,8 +522,11 @@ export function TicketCreateForm({
         customerName: "",
         customerPhone: "",
         customerAddress: "",
+        areaId: "",
+        resellerId: "",
         packageId: "",
         packageName: "",
+        salesName: "",
         mapUrl: "",
         nik: "",
       }));
@@ -340,6 +542,9 @@ export function TicketCreateForm({
       customerName: found.name || "",
       customerPhone: found.phone || "",
       customerAddress: found.address || "",
+      areaId: found.areaId || "",
+      resellerId: found.resellerId || "",
+      salesName: "",
       mapUrl: found.mapUrl || "",
       nik: found.nik || prev.nik || "",
       longitude: found.longitude ?? prev.longitude ?? "",
@@ -356,6 +561,48 @@ export function TicketCreateForm({
       packageId,
       packageName: selected?.name || "",
     }));
+  }
+
+  function handleGetRealtimeLocation() {
+    setRealtimeLocationError("");
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.geolocation
+    ) {
+      setRealtimeLocationError(
+        "Browser tidak mendukung pengambilan lokasi realtime."
+      );
+      return;
+    }
+
+    setRealtimeLocationLoading(true);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+
+        setValues((prev) => ({
+          ...prev,
+          latitude: latitude.toFixed(7),
+          longitude: longitude.toFixed(7),
+          mapUrl: `https://maps.google.com/?q=${latitude},${longitude}`,
+        }));
+        setRealtimeLocationLoading(false);
+      },
+      (error) => {
+        setRealtimeLocationError(
+          error?.message || "Gagal mengambil lokasi realtime."
+        );
+        setRealtimeLocationLoading(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      }
+    );
   }
 
   function renderPackageSelect({ required = false, hint } = {}) {
@@ -425,6 +672,7 @@ export function TicketCreateForm({
     hint,
     required = false,
     fullWidth = false,
+    footer = null,
   }) {
     const options = serviceOptionsByType[typeKey] || [];
     const currentValue = values[fieldName] || "";
@@ -465,6 +713,7 @@ export function TicketCreateForm({
             </option>
           ))}
         </select>
+        {footer}
       </FormField>
     );
   }
@@ -473,15 +722,111 @@ export function TicketCreateForm({
     const value = values[name] ?? "";
     const label = TICKET_FIELD_LABELS[name] || name;
 
+    if (
+      useExistingCustomer &&
+      EXISTING_CUSTOMER_HIDDEN_FIELDS.has(name)
+    ) {
+      return null;
+    }
+
+    if (
+      (type === "MAINTENANCE" || type === "LAPORAN_KHUSUS") &&
+      values.customerId &&
+      CUSTOMER_DERIVED_HIDDEN_FIELDS.has(name)
+    ) {
+      return null;
+    }
+
     if (name === "customerName") {
       if (type === "INSTALASI") {
+        if (isMigrationService) {
+          return (
+            <div key={name} className="space-y-2.5 sm:col-span-2">
+              <FormField
+                label="PELANGGAN EXISTING"
+                htmlFor="migrationCustomerId"
+                hint="Khusus layanan Migrasi: pilih pelanggan existing. Data master tidak diubah. Jika dikosongkan, isi data pelanggan baru di bawah."
+              >
+                <SearchableCombobox
+                  id="migrationCustomerId"
+                  value={values.customerId}
+                  onChange={handleCustomerSelect}
+                  onSearchChange={setCustomerSearch}
+                  options={customerComboboxOptions}
+                  loading={customersLoading}
+                  error={customersError}
+                  placeholder="Cari pelanggan existing..."
+                  searchPlaceholder="Ketik nama pelanggan atau nomor WhatsApp..."
+                  emptyText="Pelanggan tidak ditemukan di database."
+                />
+              </FormField>
+
+              {selectedCustomer ? (
+                <div className="grid gap-2 rounded-xl border border-primary/20 bg-brand-soft/40 p-3 text-xs sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Pelanggan Terpilih
+                    </p>
+                    <p className="truncate font-semibold text-foreground">
+                      {selectedCustomer.name}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <Phone className="size-3 text-primary" />
+                      WhatsApp
+                    </p>
+                    <p className="truncate font-medium text-foreground">
+                      {selectedCustomer.phone || "-"}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <Wifi className="size-3 text-purple" />
+                      Paket
+                    </p>
+                    <p className="truncate font-medium text-foreground">
+                      {selectedCustomer.packageName || "-"}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <Store className="size-3 text-primary" />
+                      Area / Reseller
+                    </p>
+                    <p className="truncate font-medium text-foreground">
+                      {getAreaResellerLabel(selectedCustomer)}
+                    </p>
+                  </div>
+                  {selectedCustomer.address ? (
+                    <div className="min-w-0 sm:col-span-2">
+                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <MapPin className="size-3 text-primary" />
+                        Alamat Database
+                      </p>
+                      <p className="truncate text-foreground">
+                        {selectedCustomer.address}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  Belum memilih pelanggan existing. Isi data pelanggan baru di
+                  bawah; pelanggan akan dibuat setelah tiket DONE.
+                </p>
+              )}
+            </div>
+          );
+        }
+
         return (
           <FormField
             key={name}
             label={label}
             htmlFor="customerName"
             required
-            hint="Pelanggan baru; data akan disimpan ke master pelanggan."
+            hint="Pelanggan baru; data akan disimpan ke master pelanggan setelah tiket DONE."
           >
             <Input
               id="customerName"
@@ -518,7 +863,7 @@ export function TicketCreateForm({
           </FormField>
 
           {selectedCustomer ? (
-            <div className="grid gap-2 rounded-xl border border-primary/20 bg-brand-soft/40 p-3 text-xs sm:grid-cols-3">
+            <div className="grid gap-2 rounded-xl border border-primary/20 bg-brand-soft/40 p-3 text-xs sm:grid-cols-2">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Pelanggan Terpilih
@@ -545,8 +890,17 @@ export function TicketCreateForm({
                   {selectedCustomer.packageName || "Belum ada paket"}
                 </p>
               </div>
+              <div className="min-w-0">
+                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <Store className="size-3 text-primary" />
+                  Area / Reseller
+                </p>
+                <p className="truncate font-medium text-foreground">
+                  {getAreaResellerLabel(selectedCustomer)}
+                </p>
+              </div>
               {selectedCustomer.address ? (
-                <div className="min-w-0 sm:col-span-3">
+                <div className="min-w-0 sm:col-span-2">
                   <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     <MapPin className="size-3 text-primary" />
                     Alamat Database
@@ -580,7 +934,7 @@ export function TicketCreateForm({
             key={name}
             label={label}
             htmlFor={name}
-            hint="Nomor pelanggan baru."
+            hint="Nomor pelanggan baru. Otomatis dinormalisasi ke format 628..."
           >
             <Input
               id={name}
@@ -588,7 +942,13 @@ export function TicketCreateForm({
               type="tel"
               value={value}
               onChange={(event) => setValue(name, event.target.value)}
-              placeholder="08xxxxxxxxxx"
+              onBlur={() => {
+                const normalized = normalizeWhatsappNumber(value);
+                if (normalized) {
+                  setValue(name, normalized);
+                }
+              }}
+              placeholder="628xxxxxxxxxx"
             />
           </FormField>
         );
@@ -650,16 +1010,129 @@ export function TicketCreateForm({
       );
     }
 
+    if (name === "odpType") {
+      const options = odpTypes || [];
+      const currentValue = values.odpType || "";
+      const hasLegacyValue =
+        currentValue && !options.some((item) => item.name === currentValue);
+
+      return (
+        <FormField
+          key={name}
+          label={label}
+          htmlFor={name}
+          hint={
+            options.length === 0
+              ? "Belum ada tipe ODP. Tambahkan di menu Tipe ODP."
+              : "Pilih tipe ODP yang digunakan."
+          }
+        >
+          <select
+            id={name}
+            name={name}
+            value={currentValue}
+            onChange={(event) => setValue(name, event.target.value)}
+            disabled={submitting || options.length === 0}
+            className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+          >
+            <option value="">
+              {options.length === 0 ? "Belum ada tipe ODP" : "Pilih tipe ODP"}
+            </option>
+            {hasLegacyValue ? (
+              <option value={currentValue}>{currentValue} (data lama)</option>
+            ) : null}
+            {options.map((item) => (
+              <option key={item.id} value={item.name}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      );
+    }
+
+    if (name === "realtimeLocation") {
+      const hasLocation = Boolean(values.latitude && values.longitude);
+
+      return (
+        <FormField
+          key={name}
+          label={label}
+          hint="Opsional. Ambil koordinat lokasi saat ini dari perangkat."
+        >
+          <div className="space-y-1.5">
+            <div className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-input bg-muted/40 px-3.5 py-2 text-xs text-muted-foreground sm:min-h-10">
+              <span className="truncate">
+                {hasLocation
+                  ? `${values.latitude}, ${values.longitude}`
+                  : "Belum ada lokasi"}
+              </span>
+              {hasLocation ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValues((prev) => ({
+                      ...prev,
+                      latitude: "",
+                      longitude: "",
+                      mapUrl: "",
+                    }))
+                  }
+                  disabled={submitting}
+                  className="shrink-0 text-[11px] font-medium text-danger hover:underline disabled:opacity-50"
+                >
+                  Hapus
+                </button>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleGetRealtimeLocation}
+              disabled={submitting || realtimeLocationLoading}
+              className="w-full justify-center"
+            >
+              {realtimeLocationLoading ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <LocateFixed className="size-3.5" />
+              )}
+              {realtimeLocationLoading
+                ? "Mengambil lokasi..."
+                : "Ambil Lokasi Realtime"}
+            </Button>
+            {realtimeLocationError ? (
+              <p className="text-[11px] font-medium text-danger">
+                {realtimeLocationError}
+              </p>
+            ) : null}
+          </div>
+        </FormField>
+      );
+    }
+
     if (name === "layanan") {
       return renderServiceSelect({
         fieldName: "layanan",
         label,
         typeKey: type,
-        hint: "Pilih layanan dari master Layanan.",
+        hint:
+          type === "INSTALASI"
+            ? "Pilih jenis layanan Instalasi. Migrasi memungkinkan memilih pelanggan existing."
+            : "Pilih layanan/kendala terlebih dahulu, lalu pilih pelanggan.",
+        required: true,
+        fullWidth: true,
       });
     }
 
     if (name === "kendala") {
+      const kendalaOptions = serviceOptionsByType.MAINTENANCE || [];
+      const selectedKendala = kendalaOptions.find(
+        (item) => item.name === value
+      );
+      const category = selectedKendala?.category;
+
       return renderServiceSelect({
         fieldName: "kendala",
         label,
@@ -667,13 +1140,122 @@ export function TicketCreateForm({
         hint: "Pilih kendala/layanan dari master Layanan.",
         required: true,
         fullWidth: true,
+        footer: category ? (
+          <div className="flex items-center gap-2 pt-0.5">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Kategori Gangguan:
+            </span>
+            <Badge
+              variant={
+                SERVICE_CATEGORY_BADGE_VARIANTS[category] || "outline"
+              }
+            >
+              {SERVICE_CATEGORY_LABELS[category] || category}
+            </Badge>
+          </div>
+        ) : null,
       });
+    }
+
+    if (name === "resellerId") {
+      return (
+        <FormField
+          key={name}
+          label={label}
+          htmlFor={name}
+          hint={
+            resellers.length === 0
+              ? "Belum ada reseller. Tambahkan di menu Reseller."
+              : values.areaId && availableResellers.length === 0
+                ? "Belum ada reseller pada area ini."
+                : "Pilih reseller pelanggan."
+          }
+        >
+          <select
+            id={name}
+            name={name}
+            value={value}
+            onChange={(event) => handleResellerChange(event.target.value)}
+            disabled={submitting || availableResellers.length === 0}
+            required={resellers.length > 0}
+            className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+          >
+            <option value="">
+              {availableResellers.length === 0
+                ? "Belum ada reseller"
+                : "Pilih reseller"}
+            </option>
+            {availableResellers.map((reseller) => {
+              const areaCodes = (reseller.areas || [])
+                .map((area) => area.code)
+                .filter(Boolean);
+
+              return (
+                <option key={reseller.id} value={reseller.id}>
+                  {reseller.name}
+                  {areaCodes.length > 0 ? ` (${areaCodes.join(", ")})` : ""}
+                </option>
+              );
+            })}
+          </select>
+        </FormField>
+      );
+    }
+
+    if (name === "areaId") {
+      return (
+        <FormField
+          key={name}
+          label={label}
+          htmlFor={name}
+          hint={
+            areas.length === 0
+              ? "Belum ada area. Tambahkan di menu Area."
+              : selectedReseller
+                ? "Pilih area yang dilayani reseller."
+                : "Pilih area pelanggan."
+          }
+        >
+          <select
+            id={name}
+            name={name}
+            value={value}
+            onChange={(event) => handleAreaChange(event.target.value)}
+            disabled={submitting || availableAreas.length === 0}
+            required={availableAreas.length > 0}
+            className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+          >
+            <option value="">
+              {availableAreas.length === 0 ? "Belum ada area" : "Pilih area"}
+            </option>
+            {availableAreas.map((area) => (
+              <option key={area.id} value={area.id}>
+                {area.code} — {area.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      );
+    }
+
+    if (name === "pasang") {
+      return (
+        <FormField
+          key={name}
+          label={label}
+          hint="Otomatis terisi saat tiket DONE oleh teknisi."
+        >
+          <div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3.5 text-xs text-muted-foreground sm:h-10">
+            {value || "Otomatis saat tiket selesai"}
+          </div>
+        </FormField>
+      );
     }
 
     if (name === "packageName") {
       if (type === "INSTALASI") {
         return (
-          <div key={name} className="sm:col-span-2">
+          <div key={name}>
             {renderPackageSelect({ required: true })}
           </div>
         );
@@ -719,11 +1301,32 @@ export function TicketCreateForm({
     }
 
     if (name === "technician") {
+      if (type === "TERMINASI") {
+        const technicianName = isEdit
+          ? ticket?.createdBy?.name
+          : creatorName;
+
+        return (
+          <FormField
+            key={name}
+            label={label}
+            hint="Otomatis dari akun pembuat tiket."
+          >
+            <div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3.5 text-xs text-muted-foreground sm:h-10">
+              {technicianName || "Otomatis dari akun pembuat tiket"}
+            </div>
+          </FormField>
+        );
+      }
+
       const activeAssignment = ticket?.assignments?.find(
         (assignment) => assignment.status !== "DIBATALKAN"
       );
+      const takerRoleName = activeAssignment?.technician?.roleName;
       const technicianName = isEdit
-        ? activeAssignment?.technician?.name || "Belum diambil"
+        ? takerRoleName === "TEKNISI"
+          ? activeAssignment?.technician?.name || "Belum diambil"
+          : "-"
         : "Otomatis saat tiket diambil";
 
       return (
@@ -732,8 +1335,8 @@ export function TicketCreateForm({
           label={label}
           hint={
             isEdit
-              ? "Teknisi pelaksana saat ini."
-              : "Terisi otomatis saat teknisi mengambil tiket."
+              ? "Hanya terisi jika tiket diambil oleh Teknisi."
+              : "Terisi otomatis saat tiket diambil."
           }
         >
           <div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3.5 text-xs text-muted-foreground sm:h-10">
@@ -743,14 +1346,43 @@ export function TicketCreateForm({
       );
     }
 
-    if (name === "salesPartnerId") {
+    if (
+      (name === "noc" || name === "cs") &&
+      (type === "MAINTENANCE" || type === "LAPORAN_KHUSUS")
+    ) {
+      const isHelpdeskField = name === "cs";
+
+      return (
+        <FormField
+          key={name}
+          label={label}
+          hint={
+            isHelpdeskField
+              ? "Otomatis dari Helpdesk pembuat tiket atau pengambil tiket."
+              : "Otomatis saat tiket diambil oleh NOC."
+          }
+        >
+          <div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3.5 text-xs text-muted-foreground sm:h-10">
+            {value || "Otomatis saat tiket diambil"}
+          </div>
+        </FormField>
+      );
+    }
+
+    if (name === "salesPartnerId" || name === "executorPartnerId") {
+      const isExecutor = name === "executorPartnerId";
+
       return (
         <FormField
           key={name}
           label={label}
           htmlFor={name}
           hint={
-            partners.length === 0 ? "Belum ada data mitra sales." : undefined
+            partners.length === 0
+              ? "Belum ada data mitra."
+              : isExecutor
+                ? "Pilih mitra pelaksana."
+                : "Pilih mitra sales."
           }
         >
           <select
@@ -764,7 +1396,9 @@ export function TicketCreateForm({
             <option value="">
               {partners.length === 0
                 ? "Belum ada data mitra"
-                : "Tanpa mitra sales"}
+                : isExecutor
+                  ? "Tanpa mitra pelaksana"
+                  : "Tanpa mitra sales"}
             </option>
             {partners.map((partner) => (
               <option key={partner.id} value={partner.id}>
@@ -825,11 +1459,30 @@ export function TicketCreateForm({
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (!values.customerId) {
+    if (
+      type !== "INSTALASI" &&
+      type !== "TERMINASI" &&
+      !values.customerId
+    ) {
       setErrorMessage(
         "Pelanggan wajib dipilih dari database terlebih dahulu."
       );
       return;
+    }
+
+    const canSubmitMaterial =
+      type === "TERMINASI" &&
+      canUseMaterial &&
+      !(isEdit && ticket.status === "DONE");
+
+    let materialUsages;
+    if (canSubmitMaterial) {
+      const preparedMaterial = prepareMaterialRows(materialRows);
+      if (preparedMaterial.error) {
+        setErrorMessage(preparedMaterial.error);
+        return;
+      }
+      materialUsages = preparedMaterial.rows;
     }
 
     setSubmitting(true);
@@ -840,10 +1493,21 @@ export function TicketCreateForm({
         ? `/api/tickets/${ticket.id}`
         : "/api/tickets";
       const method = isEdit ? "PUT" : "POST";
+      const payloadValues = { ...values };
+      if (type === "INSTALASI" && payloadValues.customerPhone) {
+        payloadValues.customerPhone = normalizeWhatsappNumber(
+          payloadValues.customerPhone
+        );
+      }
+
       const response = await fetch(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, ...values }),
+        body: JSON.stringify({
+          type,
+          ...payloadValues,
+          ...(materialUsages !== undefined ? { materialUsages } : {}),
+        }),
       });
       const payload = await response.json();
 
@@ -857,9 +1521,17 @@ export function TicketCreateForm({
         return;
       }
 
-      toast.success(
-        isEdit ? "Tiket berhasil diperbarui." : "Tiket berhasil diterbitkan."
-      );
+      const successMessage = isEdit
+        ? "Tiket berhasil diperbarui."
+        : "Tiket berhasil diterbitkan.";
+
+      toast.success(successMessage);
+
+      if (onSuccess) {
+        onSuccess(payload.data, successMessage);
+        return;
+      }
+
       router.push(
         isEdit
           ? `/dashboard/tickets/${ticket.id}`
@@ -959,9 +1631,33 @@ export function TicketCreateForm({
             <p className="mb-3 font-heading text-sm font-semibold text-foreground">
               Formulir {TICKET_TYPE_LABELS[type]}
             </p>
+            {type === "INSTALASI" ? (
+              <div className="mb-3 rounded-xl border border-primary/20 bg-brand-soft/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                Data pelanggan baru akan dibuat otomatis setelah tiket
+                diselesaikan (DONE) oleh teknisi.
+              </div>
+            ) : null}
             <div className="grid gap-3.5 sm:grid-cols-2">
               {TYPE_FIELDS[type].map(renderField)}
             </div>
+
+            {type === "TERMINASI" && canUseMaterial ? (
+              isEdit && ticket.status === "DONE" ? (
+                <div className="mt-4 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                  Material tiket ini sudah dikurangi saat tiket DONE. Riwayat
+                  pemakaian dapat dilihat di halaman detail tiket.
+                </div>
+              ) : (
+                <div className="mt-4">
+                  <TicketMaterialUsageSection
+                    rows={materialRows}
+                    onRowsChange={setMaterialRows}
+                    materialOptions={materialOptions}
+                    disabled={submitting}
+                  />
+                </div>
+              )
+            ) : null}
           </div>
 
           {EXTRA_FIELDS[type]?.length ? (
@@ -986,19 +1682,30 @@ export function TicketCreateForm({
           ) : null}
 
           <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-            <Link
-              href={
-                isEdit
-                  ? `/dashboard/tickets/${ticket.id}`
-                  : "/dashboard/tickets"
-              }
-              className={cn(
-                buttonVariants({ variant: "outline", size: "default" }),
-                "justify-center"
-              )}
-            >
-              Batal
-            </Link>
+            {onCancel ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCancel}
+                className="justify-center"
+              >
+                Batal
+              </Button>
+            ) : (
+              <Link
+                href={
+                  isEdit
+                    ? `/dashboard/tickets/${ticket.id}`
+                    : "/dashboard/tickets"
+                }
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "default" }),
+                  "justify-center"
+                )}
+              >
+                Batal
+              </Link>
+            )}
             <Button type="submit" disabled={submitting} className="justify-center">
               {submitting ? (
                 <>

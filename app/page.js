@@ -42,7 +42,7 @@ const FEATURES = [
   {
     title: "Material & Stok",
     description:
-      "Pencatatan barang, lokasi stok, mutasi, dan pemakaian material tiket.",
+      "Pencatatan barang, gudang stock, mutasi, dan pemakaian material tiket.",
     icon: Package,
     tone: "bg-purple-soft text-purple",
   },

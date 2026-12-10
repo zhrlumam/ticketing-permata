@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  BarChart3,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   ListChecks,
   LogOut,
   MapPin,
+  Network,
   Package,
   Shield,
   Store,
@@ -26,9 +28,11 @@ import { logoutAction } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
 
 const ICONS = {
+  BarChart3,
   LayoutDashboard,
   ListChecks,
   MapPin,
+  Network,
   Package,
   Shield,
   Store,

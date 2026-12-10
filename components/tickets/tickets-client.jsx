@@ -4,13 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
+  ClipboardList,
   Pencil,
   Plus,
+  Power,
   RefreshCw,
   Ticket,
+  Wifi,
   Wrench,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { TicketCreateForm } from "@/components/tickets/ticket-create-form";
 import {
   FilterDropdown,
   Pagination,
@@ -34,9 +38,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import {
   TICKET_STATUS_OPTIONS,
+  TICKET_TYPE_FORM_ORDER,
+  TICKET_TYPE_LABELS,
   TICKET_TYPE_OPTIONS,
 } from "@/lib/ticket-constants";
 import { cn } from "@/lib/utils";
@@ -48,6 +61,25 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
 });
 
 const EMPTY_SUMMARY = { total: 0, baru: 0, proses: 0, done: 0 };
+
+const TYPE_CARD_META = {
+  INSTALASI: {
+    icon: Wifi,
+    description: "Pemasangan layanan baru",
+  },
+  MAINTENANCE: {
+    icon: Wrench,
+    description: "Perbaikan dan pengecekan",
+  },
+  LAPORAN_KHUSUS: {
+    icon: ClipboardList,
+    description: "Laporan pekerjaan khusus",
+  },
+  TERMINASI: {
+    icon: Power,
+    description: "Pembukaan jalur / pekerjaan ODP",
+  },
+};
 
 function normalizeSummary(summary) {
   const total = Number(summary?.total);
@@ -61,6 +93,14 @@ function normalizeSummary(summary) {
     proses: Number.isFinite(proses) ? proses : 0,
     done: Number.isFinite(done) ? done : 0,
   };
+}
+
+function normalizeTypeSummary(typeSummary) {
+  const result = {};
+  for (const ticketType of TICKET_TYPE_FORM_ORDER) {
+    result[ticketType] = normalizeSummary(typeSummary?.[ticketType]);
+  }
+  return result;
 }
 
 function formatDate(value) {
@@ -91,11 +131,15 @@ export function TicketsClient({
   initialData,
   initialScope,
   periodOptions = [],
+  formOptions = null,
+  materialOptions = null,
+  canUseMaterial = false,
   canViewAll,
   canCreate,
   canTake,
   canEdit,
   currentUserId,
+  currentUserName = "",
   isTechnician,
 }) {
   const toast = useToast();
@@ -103,6 +147,9 @@ export function TicketsClient({
   const [pagination, setPagination] = useState(initialData.pagination);
   const [summary, setSummary] = useState(() =>
     normalizeSummary(initialData.summary ?? EMPTY_SUMMARY)
+  );
+  const [typeSummary, setTypeSummary] = useState(() =>
+    normalizeTypeSummary(initialData.typeSummary)
   );
 
   const [scope, setScope] = useState(initialScope);
@@ -119,6 +166,8 @@ export function TicketsClient({
   const [takeTarget, setTakeTarget] = useState(null);
   const [takeLoading, setTakeLoading] = useState(false);
   const [takeError, setTakeError] = useState("");
+
+  const [createType, setCreateType] = useState(null);
 
   const isFirstRender = useRef(true);
 
@@ -168,6 +217,7 @@ export function TicketsClient({
         setTickets(payload.items);
         setPagination(payload.pagination);
         setSummary(normalizeSummary(payload.summary ?? EMPTY_SUMMARY));
+        setTypeSummary(normalizeTypeSummary(payload.typeSummary));
       } catch (err) {
         if (err.name === "AbortError") return;
         setErrorMessage("Terjadi kesalahan saat mengambil data tiket.");
@@ -279,6 +329,12 @@ export function TicketsClient({
     );
   }
 
+  function canCreateType(ticketType) {
+    if (!canCreate) return false;
+    if (isTechnician) return ticketType === "TERMINASI";
+    return true;
+  }
+
   const hasActiveFilters =
     Boolean(debouncedSearch) ||
     type !== "all" ||
@@ -308,17 +364,6 @@ export function TicketsClient({
             ? "Pantau seluruh tiket operasional, teknisi pelaksana, dan progres pekerjaan."
             : "Ambil tiket BARU yang tersedia atau lanjutkan tiket yang sedang Anda kerjakan."
         }
-        actions={
-          canCreate ? (
-            <Link
-              href="/dashboard/tickets/new"
-              className={buttonVariants({ variant: "default", size: "default" })}
-            >
-              <Plus className="size-4" />
-              Tambah Tiket
-            </Link>
-          ) : null
-        }
       />
 
       <section
@@ -329,6 +374,64 @@ export function TicketsClient({
         <SummaryCell label="Baru" value={summary.baru} tone="text-info" />
         <SummaryCell label="Proses" value={summary.proses} tone="text-warning" />
         <SummaryCell label="Selesai" value={summary.done} tone="text-success" />
+      </section>
+
+      <section
+        aria-label="Jenis tiket"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {TICKET_TYPE_FORM_ORDER.map((ticketType) => {
+          const meta = TYPE_CARD_META[ticketType];
+          const Icon = meta.icon;
+          const counts = typeSummary[ticketType] || EMPTY_SUMMARY;
+
+          return (
+            <div
+              key={ticketType}
+              className="surface-card relative overflow-hidden p-4"
+            >
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-primary/70 via-purple/50 to-transparent"
+              />
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+                    <Icon className="size-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {TICKET_TYPE_LABELS[ticketType]}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {meta.description}
+                    </p>
+                  </div>
+                </div>
+
+                {canCreateType(ticketType) ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    onClick={() => setCreateType(ticketType)}
+                    aria-label={`Tambah tiket ${TICKET_TYPE_LABELS[ticketType]}`}
+                    className="bg-linear-to-r from-primary to-purple text-primary-foreground shadow-sm hover:from-brand-hover hover:to-purple"
+                  >
+                    <Plus className="size-3.5" />
+                    Tambah
+                  </Button>
+                ) : null}
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <Badge variant="outline">Total {counts.total}</Badge>
+                <Badge variant="info">Baru {counts.baru}</Badge>
+                <Badge variant="warning">Proses {counts.proses}</Badge>
+                <Badge variant="success">Selesai {counts.done}</Badge>
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       <div className="surface-card p-3 sm:p-4">
@@ -434,17 +537,6 @@ export function TicketsClient({
               canViewAll
                 ? "Tiket yang diterbitkan akan tampil di sini."
                 : "Belum ada tiket tersedia untuk diambil saat ini."
-            }
-            action={
-              canCreate ? (
-                <Link
-                  href="/dashboard/tickets/new"
-                  className={buttonVariants({ variant: "default", size: "sm" })}
-                >
-                  <Plus className="size-3.5" />
-                  Tambah Tiket
-                </Link>
-              ) : null
             }
           />
         </Card>
@@ -616,6 +708,58 @@ export function TicketsClient({
           <div className="md:hidden">{paginationNode}</div>
         </div>
       )}
+
+      {createType && formOptions ? (
+        <Dialog
+          open={Boolean(createType)}
+          onOpenChange={(open) => {
+            if (!open) setCreateType(null);
+          }}
+        >
+          <DialogContent
+            maxWidth="max-w-5xl"
+            className="max-h-[90vh] overflow-y-auto"
+          >
+            <DialogHeader>
+              <DialogTitle>
+                Tambah Tiket {TICKET_TYPE_LABELS[createType]}
+              </DialogTitle>
+              <DialogDescription>
+                Isi data tiket {TICKET_TYPE_LABELS[createType]}. Setelah
+                tersimpan, daftar tiket akan diperbarui otomatis.
+              </DialogDescription>
+            </DialogHeader>
+
+            <TicketCreateForm
+              key={createType}
+              allowedTypes={[createType]}
+              partners={formOptions.partners || []}
+              initialCustomers={formOptions.initialCustomers || []}
+              packages={formOptions.packages || []}
+              serviceItems={formOptions.serviceItems || []}
+              odpTypes={formOptions.odpTypes || []}
+              areas={formOptions.areas || []}
+              resellers={formOptions.resellers || []}
+              creatorName={currentUserName}
+              canUseMaterial={canUseMaterial}
+              materialOptions={materialOptions}
+              onCancel={() => setCreateType(null)}
+              onSuccess={() => {
+                setCreateType(null);
+                setPage(1);
+                fetchTickets({
+                  targetPage: 1,
+                  targetSearch: debouncedSearch,
+                  targetType: type,
+                  targetStatus: status,
+                  targetScope: scope,
+                  targetPeriod: period,
+                });
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       <ConfirmDialog
         open={Boolean(takeTarget)}

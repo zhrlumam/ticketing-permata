@@ -120,13 +120,14 @@ Jangan meng-upgrade versi mayor dependency tanpa persetujuan.
 
 # 4. ROLE PENGGUNA
 
-Aplikasi memiliki lima role utama:
+Aplikasi memiliki enam role utama:
 
 1. SUPER ADMIN
-2. ADMIN
-3. MANAJER OPERASIONAL
+2. DIREKTUR KEUANGAN
+3. DIREKTUR OPERASIONAL
 4. HELPDESK
-5. TEKNISI
+5. NOC
+6. TEKNISI
 
 ## Gambaran tanggung jawab
 
@@ -136,13 +137,15 @@ Aplikasi memiliki lima role utama:
 - Pengaturan role dan permission.
 - Pengawasan sistem sesuai hak akses.
 
-### ADMIN
-- Pengelolaan data operasional.
-- Pengelolaan inventory sesuai permission.
-- Pengelolaan laporan.
-- Pengelolaan arsip keuangan bulanan.
+### DIREKTUR KEUANGAN
+- Pengawasan laporan operasional.
+- Pengawasan flow penggunaan material pada tiket.
+- Monitoring tiket secara read-only.
+- Melihat material dan stok secara read-only.
+- Tidak mengelola data pelanggan, inventory, pengguna, atau master operasional.
+- Tidak menggunakan modul arsip keuangan pada tahap ini.
 
-### MANAJER OPERASIONAL
+### DIREKTUR OPERASIONAL
 - Monitoring tiket.
 - Monitoring teknisi.
 - Monitoring mitra.
@@ -152,16 +155,28 @@ Aplikasi memiliki lima role utama:
 ### HELPDESK
 - Membuat dan menerbitkan tiket baru berstatus `BARU` tanpa memilih atau menentukan teknisi pelaksana.
 - Memantau tiket baru yang belum diambil maupun seluruh tiket operasional (termasuk tiket `TERMINASI` yang dibuat mandiri oleh teknisi).
-- Melihat nama teknisi yang sudah mengambil tiket, progres pekerjaan, dan penyelesaian tiket.
+- Mengambil tiket berstatus `BARU` jika diperlukan.
+- Melihat nama pengambil tiket, progres pekerjaan, dan penyelesaian tiket.
 - Mengelola informasi pelanggan dan layanan sesuai hak aksesnya.
 - Berkoordinasi dengan teknisi terkait pelaksanaan pekerjaan.
+
+**Catatan penting:**
+- Membuat tiket **bukan berarti** Helpdesk otomatis menjadi pengambil tiket.
+- Field `HELPDESK`, `NOC`, dan `TEKNISI` pada detail Maintenance baru terisi berdasarkan akun yang benar-benar mengambil tiket.
 
 **Larangan penugasan manual oleh Helpdesk:**
 - Helpdesk hanya bertugas membuat, menerbitkan, memantau, dan mengelola tiket sesuai hak aksesnya.
 - Helpdesk tidak boleh memilih atau menentukan nama teknisi saat membuat maupun menerbitkan tiket.
 - Tidak ada kewajiban memilih teknisi ketika Helpdesk menerbitkan tiket.
 - Sistem tidak menyediakan fitur penunjukan teknisi oleh Helpdesk.
-- Nama teknisi pelaksana ditentukan otomatis berdasarkan akun teknisi yang berhasil mengambil tiket.
+- Nama pengambil tiket ditentukan otomatis berdasarkan akun yang berhasil mengambil tiket.
+
+### NOC
+- Memantau seluruh tiket operasional.
+- Mengambil tiket berstatus `BARU`.
+- Mengubah progres pekerjaan dan mengisi keterangan pekerjaan pada tiket yang diambilnya.
+- Menyelesaikan pekerjaan (`PROSES` → `DONE`).
+- Field `NOC` pada detail Maintenance terisi otomatis dari akun NOC yang mengambil tiket.
 
 ### TEKNISI
 - Melihat daftar tiket berstatus `BARU` yang tersedia untuk diambil di dashboard.
@@ -179,14 +194,15 @@ Aplikasi memiliki lima role utama:
 - Validasi permission dan role harus dilakukan di server/API, bukan hanya menyembunyikan menu atau tombol di frontend.
 - Terapkan prinsip least privilege:
   - Helpdesk tidak memiliki hak maupun fitur untuk menunjuk teknisi secara manual pada tiket.
-  - Semua teknisi aktif yang memiliki izin (`tickets.take`) berhak mengambil tiket berstatus `BARU` tanpa validasi shift atau pembatasan jam kerja.
+  - Semua pengguna aktif dengan izin `tickets.take` (Helpdesk, NOC, Teknisi) berhak mengambil tiket berstatus `BARU` tanpa validasi shift atau pembatasan jam kerja.
+  - Helpdesk, NOC, dan Teknisi memiliki izin `tickets.complete` untuk menyelesaikan tiket yang mereka ambil.
   - Teknisi hanya memiliki izin yang diperlukan untuk melihat tiket `BARU` yang tersedia, melihat dan mengerjakan tiket yang diambilnya, mencatat pemakaian material, menyelesaikan pekerjaan, serta membuat tiket khusus jenis `TERMINASI`.
   - Hak membuat tiket `TERMINASI` bagi teknisi **tidak boleh** membuka akses untuk membuat tiket `LAPORAN KHUSUS`, `INSTALASI`, atau `MAINTENANCE`, dan **tidak boleh** membuka akses ke fitur Helpdesk lainnya (seperti manajemen data pelanggan, manajemen paket internet, atau kendali penuh tiket operasional).
   - Backend/API wajib memvalidasi jenis tiket saat teknisi membuat tiket sehingga permintaan selain `TERMINASI` ditolak dengan status otorisasi gagal (HTTP 403).
   - Permission `tickets.assign` tetap didefinisikan sebagai fitur mekanisme teknisi tambahan, tetapi **tidak diberikan kepada role mana pun** sampai mekanisme tersebut dibangun.
   - `SUPER ADMIN` diberikan `customers.manage`, `areas.manage`, `resellers.manage`, `partners.manage`, `services.manage`, `inventory.manage`, `inventory.mutate`, `tickets.create`, dan `tickets.update`; tetap tanpa akses arsip keuangan.
   - `AREAS_VIEW`/`AREAS_MANAGE` dan `RESELLERS_VIEW`/`RESELLERS_MANAGE` memisahkan hak lihat dan kelola master Area serta Reseller.
-- Arsip keuangan hanya dapat dikelola `ADMIN`.
+- Modul arsip keuangan ditunda pada tahap ini; permission `finance_reports.*` tidak diberikan ke role mana pun.
 - `SUPER ADMIN` tidak otomatis mendapatkan akses arsip keuangan.
 
 ---
@@ -231,78 +247,85 @@ Nama field, urutan, dan label harus dipertahankan.
 
 Urutan form:
 
-1. NAMA
-2. TLP
-3. ALAMAT
-4. MAP
-5. LAYANAN (dropdown dari master Layanan bertipe `LAPORAN_KHUSUS`)
+1. LAYANAN (dropdown dari master Layanan bertipe `LAPORAN_KHUSUS`, dipilih sebelum pelanggan)
+2. NAMA (pemilih pelanggan existing)
+3. TLP
+4. ALAMAT
+5. MAP
 6. PAKET
 7. STATUS
-8. TGL
-9. TEKNISI
-10. NOC
-11. CS
+8. TEKNISI
+9. NOC
+10. HELPDESK
+11. TGL
 12. KETERANGAN
+
+Setelah layanan dan pelanggan dipilih, field TLP, ALAMAT, MAP, PAKET, dan STATUS disembunyikan. Yang tersisa hanya Teknisi, NOC, Helpdesk, TGL (di sebelah kanan Helpdesk), dan KETERANGAN.
+
+Teknisi, NOC, dan Helpdesk bersifat read-only dan terisi otomatis berdasarkan akun yang mengambil tiket: pengambil berperan Teknisi mengisi field Teknisi, pengambil berperan NOC mengisi field NOC, dan pengambil berperan Helpdesk mengisi field Helpdesk.
 
 ## B. INSTALASI
 
 Urutan form:
 
-1. NAMA
-2. ALAMAT
-3. MAP
-4. NIK
-5. TLP
-6. PAKET
-7. SALES
-8. TEKNISI
-9. PASANG
-10. STATUS
-11. TGL
+1. LAYANAN (dropdown dari master Layanan bertipe `INSTALASI`: Instalasi Baru, Migrasi, Free)
+2. NAMA — jika layanan `Migrasi`, diganti pemilih **Pelanggan Existing**
+3. PAKET
+4. TLP (input teks; otomatis dinormalisasi ke format `628...`)
+5. NIK
+6. ALAMAT
+7. SALES (input teks bebas)
+8. RESELLER (dropdown dari master Reseller)
+9. AREA (dropdown dari master Area)
+10. TGL
+11. PASANG (read-only; otomatis terisi saat tiket DONE oleh teknisi)
 12. KETERANGAN
+
+Catatan:
+- Khusus layanan `Migrasi`, Helpdesk dapat memilih pelanggan existing. Tiket langsung di-link ke pelanggan tersebut dan data master pelanggan tidak diubah.
+- Jika pelanggan existing dipilih pada Migrasi, field data pelanggan baru (Paket, TLP, NIK, Alamat, Sales, Reseller, Area) disembunyikan karena mengikuti data pelanggan existing. Yang tersisa hanya pemilih pelanggan existing, TGL, PASANG, dan KETERANGAN.
+- Jika pelanggan existing tidak dipilih, data pelanggan baru tetap dapat diisi manual.
+- Field MAP, STATUS, TEKNISI, MITRA PELAKSANA, dan SN MODEM tidak ditampilkan pada form pembuatan tiket Instalasi. SN modem ditangani pada form penyelesaian teknisi.
 
 ## C. MAINTENANCE
 
 Urutan form:
 
-1. NAMA
-2. TLP
-3. ALAMAT (ditampilkan berdampingan dengan TLP)
-4. KENDALA (dropdown dari master Layanan bertipe `MAINTENANCE`)
-5. STATUS
-6. TGL
-7. TEKNISI
-8. NOC
-9. CS
-10. KETERANGAN
+1. KENDALA (dropdown dari master Layanan bertipe `MAINTENANCE`, dipilih sebelum pelanggan)
+2. NAMA (pemilih pelanggan existing)
+3. TLP (disembunyikan setelah pelanggan dipilih)
+4. ALAMAT (disembunyikan setelah pelanggan dipilih)
+5. TEKNISI (read-only; otomatis hanya jika pengambil tiket berperan Teknisi)
+6. NOC (read-only; otomatis jika pengambil tiket berperan NOC)
+7. HELPDESK (read-only; otomatis jika pengambil tiket berperan Helpdesk)
+8. TGL
+9. KETERANGAN
 
-Field tambahan untuk kebutuhan laporan Excel:
+Reseller pelanggan ditampilkan otomatis pada ringkasan pelanggan setelah pelanggan dipilih, dan juga ditampilkan pada detail tiket Maintenance.
 
-- Jenis gangguan.
-- Kategori gangguan.
-- SN modem baru.
-- SN modem lama.
-- MAP.
+Data tambahan laporan (jenis gangguan, kategori gangguan, SN modem baru/lama, MAP) **tidak ditampilkan pada form pembuatan tiket**. Data tersebut akan diisi oleh pengambil tiket (Teknisi, Helpdesk, atau NOC) dan detail tambahannya mengikuti layanan/kendala yang dipilih.
 
-## D. TERMINASI
+## D. TERMINASI / PEMBUKAAN JALUR
+
+Tiket `TERMINASI` tidak terhubung ke pelanggan individu. Tiket ini digunakan sebagai pencatatan **pembukaan jalur**.
 
 Urutan form:
 
-1. NAMA
-2. ALAMAT
-3. MAP
-4. LONG
-5. LAT
-6. TEKNISI
-7. STATUS
-8. TGL
-9. KETERANGAN
-10. MATERIAL
+1. AKTIVITAS (input teks)
+2. TIPE ODP (dropdown dari master Tipe ODP)
+3. LOKASI ODP (input teks)
+4. AMBIL LOKASI REALTIME (opsional; mengambil koordinat perangkat)
+5. TEKNISI (read-only; otomatis dari akun pembuat tiket)
+6. TGL
+7. KETERANGAN
+8. TRANSAKSI PENGGUNAAN MATERIAL (bukan input teks; pilih material, gudang stock, jumlah, dan catatan)
 
-Field tambahan:
-
-- Lokasi ODP.
-- Nama ODP.
+Catatan:
+- Tidak ada field pelanggan, NAMA ODP, atau STATUS pada form pembuatan tiket Terminasi.
+- Aktivitas disimpan pada `TicketTermination.aktivitas` dan dipakai sebagai nama tiket jika tidak ada nama pelanggan.
+- Ambil Lokasi Realtime bersifat opsional. Jika digunakan, longitude/latitude disimpan pada `TicketTermination` dan tautan Google Maps otomatis dibuat.
+- Material dicatat sebagai `TicketMaterialUsage` yang terhubung ke master `InventoryItem` dan `StockLocation`. Stok belum dikurangi saat tiket dibuat; stok baru dikurangi ketika tiket berubah menjadi `DONE`.
+- Pengguna yang mencatat material wajib memiliki permission `inventory.use_ticket`.
 
 Catatan kewenangan pembuatan tiket `TERMINASI`:
 - Tiket `TERMINASI` dapat dibuat oleh Helpdesk maupun secara mandiri oleh Teknisi tanpa melalui Helpdesk.
@@ -363,10 +386,15 @@ Catatan schema:
 ## Pelanggan dan Paket pada Tiket
 
 - `INSTALASI`:
-  - NAMA, TLP, ALAMAT, NIK, dan MAP diisi manual karena pelanggan baru.
-  - Sistem otomatis membuat `Customer` baru dari data tersebut.
-  - Deduplikasi berdasarkan nomor telepon: jika nomor sudah ada, tiket hanya di-link ke customer existing; data master tidak diubah.
+  - Field yang diisi: NAMA, PAKET, TLP, NIK, ALAMAT, SALES (teks), RESELLER, AREA, TGL, dan KETERANGAN.
+  - `Customer` baru **tidak dibuat saat tiket diterbitkan**. Data calon pelanggan disimpan pada tiket dan `TicketInstallation` (termasuk `areaId` dan `resellerId`).
+  - Saat tiket dibuat, deduplikasi berdasarkan nomor telepon yang dinormalisasi ke format `62...`: `08...`, `628...`, `+62...`, spasi, dan tanda hubung dibandingkan sebagai nomor yang sama. Jika nomor sudah ada, tiket langsung di-link ke customer existing; data master tidak diubah.
+  - Saat tiket **DONE** oleh teknisi:
+    - `Customer` baru dibuat dari data tiket jika belum ter-link ke customer existing.
+    - Jika nomor telepon ternyata sudah terdaftar, tiket di-link ke customer existing tanpa mengubah data master.
+    - Field `PASANG` otomatis diisi tanggal/jam penyelesaian.
   - PAKET wajib dipilih dari master `ServicePackage`.
+  - Area/Reseller yang masih dipakai tiket Instalasi yang belum selesai tidak dapat dihapus.
 - `LAPORAN_KHUSUS`, `MAINTENANCE`, `TERMINASI`:
   - Pelanggan wajib dipilih dari master `Customer`.
   - NAMA, TLP, dan ALAMAT mengikuti data master pelanggan.
@@ -394,6 +422,23 @@ Digunakan untuk menyimpan:
 - Reseller penanggung jawab (`resellerId`, opsional).
 
 Area dan Reseller dipilih melalui dropdown pada form pelanggan. Satu reseller dapat melayani beberapa area. Jika reseller hanya memiliki satu area, area pelanggan otomatis mengikuti area tersebut; jika reseller memiliki beberapa area, pelanggan wajib memilih salah satu area yang dilayani reseller. Jika area diubah dan reseller yang dipilih tidak melayani area tersebut, pilihan reseller dikosongkan.
+
+### Import Pelanggan dari Excel
+
+Halaman `/dashboard/customers` menyediakan import file `.xlsx` dengan kolom:
+`No`, `Name`, `Profile`, `Reseller`, `Whatsapp`, `NIK`, `Area`, `Address`.
+
+Aturan:
+- `Name` disimpan apa adanya, termasuk format `KODE AREA - NAMA`.
+- `Profile` dinormalisasi lalu dicocokkan ke `ServicePackage.name`; contoh `PAKET 100 MBPS` → `100 MBPS`.
+- `Whatsapp` disimpan sebagai digit `628...` setelah karakter backtick/apostrof dihapus.
+- `NIK` disimpan sebagai digit.
+- `Area` dicari berdasarkan `Area.code`; jika belum ada, dibuat otomatis dengan `name = code`.
+- `Reseller` dicari case-insensitive; jika belum ada, dibuat otomatis dan dihubungkan ke area pada baris tersebut.
+- Duplikat pelanggan dideteksi dari **nama pelanggan** (case-insensitive dan spasi dinormalisasi). Jika nama cocok dengan data existing atau baris sebelumnya di file, baris di-skip dan dilaporkan sebagai duplikat. WhatsApp dan NIK tidak dipakai sebagai kunci duplikat dan boleh kosong.
+- Import bersifat partial success: baris valid diimport, baris error/skip dilaporkan tanpa membatalkan baris lain.
+- Batas file: `.xlsx`, maksimal 5 MB dan 2.000 baris.
+- Import membutuhkan permission `customers.manage`, `areas.manage`, dan `resellers.manage`.
 
 ## Area
 
@@ -449,13 +494,24 @@ Halaman manajemen paket berada di `/dashboard/packages` (menu **Paket Internet**
 Digunakan untuk menyimpan daftar layanan atau kendala pelanggan per jenis tiket:
 - `type` — `MAINTENANCE`, `LAPORAN_KHUSUS`, `INSTALASI`, atau `TERMINASI`.
 - `name` — nama layanan/kendala.
+- `category` — kategori gangguan khusus layanan `MAINTENANCE`: `RENDAH`, `SEDANG`, atau `TINGGI`.
 - `isActive` — hanya layanan aktif yang muncul pada dropdown formulir tiket.
+
+Kategori gangguan ditampilkan sebagai badge berwarna pada halaman Layanan: hijau untuk Rendah, kuning untuk Sedang, dan merah untuk Tinggi. Untuk jenis layanan selain Maintenance, kategori tidak digunakan dan ditampilkan sebagai `-`.
 
 Contoh layanan Maintenance: `LOS`, `No Internet`, `Lemot`, `Ganti Adaptor`.
 Contoh layanan Laporan Khusus: `Upgrade`, `Downgrade`, `Berlangganan Kembali`, `Berhenti`, `Update Data`.
 Contoh layanan Instalasi: `Instalasi Baru`, `Migrasi`, `Free`.
 
 Halaman manajemen berada di `/dashboard/services` (menu **Layanan**). Pada formulir Maintenance, field `KENDALA` memakai dropdown dari layanan bertipe `MAINTENANCE`. Pada formulir Laporan Khusus, field `LAYANAN` memakai dropdown dari layanan bertipe `LAPORAN_KHUSUS`.
+
+## OdpType / Tipe ODP
+
+Digunakan khusus untuk keterangan ODP pada tiket Terminasi:
+- `name` — nama tipe ODP, unik.
+- `isActive` — hanya tipe ODP aktif yang muncul pada dropdown Terminasi.
+
+Tipe ODP dipisahkan dari master Layanan karena merupakan atribut perangkat/infrastruktur, bukan jenis layanan/kendala. Halaman manajemen berada di `/dashboard/odp-types` (menu **Tipe ODP**). Pada formulir Terminasi, field `TIPE ODP` memakai dropdown dari master ini.
 
 ## Partner
 
@@ -489,7 +545,7 @@ Seluruh mekanisme pelaksanaan tiket menggunakan konsep **pengambilan tiket secar
 7. Setelah berhasil diambil, status tiket berubah dari `BARU` menjadi `PROSES`.
 8. Sistem mencatat nama teknisi (`TicketAssignment.technicianId`), waktu pengambilan (`TicketAssignment.acceptedAt`), status penugasan `DIAMBIL` (dengan `assignedById` bernilai `null` karena self-assignment), serta riwayat aktivitas pada `TicketActivity` dan `AuditLog`.
 9. Tiket yang sudah diambil tidak tersedia lagi di daftar tiket `BARU` untuk teknisi lain.
-10. Helpdesk dan manajemen (`MANAJER OPERASIONAL`, `ADMIN`, `SUPER ADMIN`) dapat melihat nama teknisi yang sudah mengambil tiket serta memantau progres dan penyelesaian pekerjaan.
+10. Helpdesk dan manajemen (`DIREKTUR OPERASIONAL`, `DIREKTUR KEUANGAN`, `SUPER ADMIN`) dapat melihat nama teknisi yang sudah mengambil tiket serta memantau progres dan penyelesaian pekerjaan.
 
 ## B. Larangan penugasan manual oleh Helpdesk
 
@@ -518,7 +574,7 @@ Teknisi diperbolehkan membuat dan menerbitkan tiket `TERMINASI` secara mandiri:
 
 1. Teknisi hanya boleh membuat tiket jenis `TERMINASI`.
 2. Teknisi **tidak** otomatis mendapatkan hak membuat tiket jenis lainnya (`LAPORAN KHUSUS`, `INSTALASI`, atau `MAINTENANCE`).
-3. Format formulir `TERMINASI` tetap mengikuti urutan field yang sudah ditetapkan pada Bagian 6.D: `NAMA`, `ALAMAT`, `MAP`, `LONG`, `LAT`, `TEKNISI`, `STATUS`, `TGL`, `KETERANGAN`, `MATERIAL` (beserta field tambahan `Lokasi ODP` dan `Nama ODP`).
+3. Format formulir `TERMINASI` tetap mengikuti urutan field yang sudah ditetapkan pada Bagian 6.D: `AKTIVITAS`, `TIPE ODP`, `LOKASI ODP`, `AMBIL LOKASI REALTIME`, `TEKNISI`, `TGL`, `KETERANGAN`, dan transaksi penggunaan material dari inventaris.
 4. Akun teknisi pembuat dicatat sebagai pembuat/pelapor (`Ticket.createdById`).
 5. Pembuatan tiket tidak otomatis mengubah status menjadi `PROSES` atau `DONE` (tiket diterbitkan berstatus `BARU` dan belum memiliki teknisi pelaksana).
 6. Tiket `TERMINASI` yang dibuat teknisi tetap terlihat oleh Helpdesk dan manajemen untuk pemantauan.
@@ -555,7 +611,7 @@ Status pada enum `AssignmentStatus` di database:
 - Ikon membuka halaman edit yang menampilkan data aktual dari database.
 - Hak edit mengikuti permission `tickets.update` dan divalidasi di backend.
 - Teknisi hanya boleh mengedit tiket yang menjadi tanggung jawabnya dan belum `DONE`.
-- Helpdesk dan Admin dapat mengedit tiket sesuai kewenangannya; perubahan pada tiket `DONE` wajib tercatat di audit.
+- Helpdesk dan role lain yang memiliki `tickets.update` dapat mengedit tiket sesuai kewenangannya; perubahan pada tiket `DONE` wajib tercatat di audit.
 - Nomor tiket, jenis tiket, status, `periodKey`, dan pembuat tiket tidak boleh diedit.
 - Setiap perubahan wajib tercatat di `TicketActivity` (`TIKET_DIPERBARUI`) dan `AuditLog` (`TICKET_UPDATED`), termasuk data lama dan data baru.
 
@@ -566,6 +622,7 @@ Status pada enum `AssignmentStatus` di database:
 Inventory terdiri dari:
 
 - InventoryCategory
+- MaterialUnit
 - InventoryItem
 - StockLocation
 - InventoryBalance
@@ -574,14 +631,21 @@ Inventory terdiri dari:
 
 ## Aturan inventory
 
-- Stok dicatat berdasarkan barang dan lokasi.
-- Satu barang dapat memiliki stok di beberapa lokasi.
+- Stok dicatat berdasarkan barang dan gudang.
+- Satu barang dapat memiliki stok di beberapa gudang.
 - Setiap perubahan stok harus tercatat.
 - Jangan mengubah stok secara langsung tanpa membuat riwayat transaksi.
 - Stok tidak boleh menjadi negatif.
 - Gunakan Decimal sesuai schema untuk kuantitas.
+- Satuan material dikelola di master `MaterialUnit` (contoh: PCS, METER, ROLL, UNIT).
+- Form material wajib memilih satuan dari master `MaterialUnit` yang aktif.
 
-Contoh lokasi:
+## Istilah UI
+
+- `StockLocation` ditampilkan sebagai **Gudang Stock**.
+- `MaterialUnit` ditampilkan sebagai **Satuan Material**.
+
+Contoh gudang:
 - Kantor.
 - MGR.
 - Server.
@@ -600,23 +664,24 @@ Bukan ketika material baru dicatat.
 
 ### Alur pemakaian material
 
-1. Teknisi membuka tiket.
-2. Teknisi memilih material.
-3. Teknisi memilih lokasi sumber stok.
-4. Teknisi mengisi kuantitas.
+1. Pengguna membuka tiket.
+2. Pengguna memilih material.
+3. Pengguna memilih gudang sumber stok.
+4. Pengguna mengisi kuantitas.
 5. Sistem menyimpan pemakaian pada TicketMaterialUsage.
-6. Tiket belum mengurangi stok selama masih BARU atau PROSES.
-7. Ketika tiket diselesaikan, backend memeriksa stok.
-8. Jika stok mencukupi, saldo stok dikurangi.
-9. InventoryTransaction dibuat dengan jenis PEMAKAIAN_TIKET.
-10. Status tiket berubah menjadi DONE.
+6. Khusus tiket TERMINASI, material dapat dicatat langsung saat tiket dibuat melalui bagian **Transaksi Penggunaan Material** pada form.
+7. Tiket belum mengurangi stok selama masih BARU atau PROSES.
+8. Ketika tiket diselesaikan, backend memeriksa stok.
+9. Jika stok mencukupi, saldo stok dikurangi.
+10. InventoryTransaction dibuat dengan jenis PEMAKAIAN_TIKET.
+11. Status tiket berubah menjadi DONE.
 
 ### Kewajiban material sebelum DONE
 
 - Teknisi tidak boleh mengubah status tiket menjadi `DONE` sebelum:
   - mengisi minimal satu pemakaian material pada `TicketMaterialUsage`, atau
   - memberikan konfirmasi eksplisit bahwa pekerjaan tidak menggunakan material.
-- Jika menggunakan material, teknisi wajib memilih material, lokasi sumber stok, dan jumlah pemakaian.
+- Jika menggunakan material, teknisi wajib memilih material, gudang sumber stok, dan jumlah pemakaian.
 - Jika tidak menggunakan material, konfirmasi tanpa material wajib dicatat di `TicketActivity` (`KONFIRMASI_TANPA_MATERIAL`) dan `AuditLog` (`TICKET_NO_MATERIAL_CONFIRMED`).
 - Backend wajib menolak penyelesaian tiket jika belum ada material maupun konfirmasi tanpa material.
 - Pemeriksaan ketersediaan stok dan pengurangan stok tetap dilakukan dalam transaksi yang sama saat tiket diselesaikan.
@@ -699,19 +764,45 @@ Format export harus dicocokkan dengan file laporan teknisi perusahaan. Jangan me
 
 Data tiket DONE dapat dimasukkan ke rekap operasional bulanan.
 
+## Laporan Penggunaan Material
+
+Laporan penggunaan material dibuat otomatis dari database, bukan upload file.
+
+Sumber data:
+- `TicketMaterialUsage`
+- `Ticket`
+- `TicketAssignment`
+- `InventoryItem`
+- `InventoryCategory`
+- `StockLocation`
+
+Aturan:
+- Periode mengikuti periode operasional (tanggal 20 s.d. 19 bulan berikutnya).
+- Filter periode memakai `Ticket.periodKey`.
+- Menampilkan material yang dipakai pada tiket, termasuk status sudah/belum dikurangi stok.
+- Bisa difilter berdasarkan periode operasional, jenis tiket, dan pencarian.
+- Export Excel menggunakan `ExcelJS`.
+- Permission:
+  - `reports.material.view`
+  - `reports.material.export`
+- Menu berada di `/dashboard/reports/material-usage`.
+- Dashboard Direktur Keuangan menampilkan ringkasan material dan flow material terbaru.
+- Tidak ada upload file dan tidak ada arsip laporan pada tahap ini.
+
 ---
 
 # 12. ARSIP KEUANGAN
 
-Modul keuangan hanya berfungsi sebagai tempat penyimpanan file laporan keuangan bulanan.
+Modul arsip keuangan **ditunda** dan tidak termasuk scope saat ini.
 
-Hanya ADMIN yang boleh:
+Rencana lama:
+- Penyimpanan file laporan keuangan bulanan.
+- Upload, lihat, unduh, dan ganti laporan.
 
-- Upload laporan.
-- Melihat laporan.
-- Mengunduh laporan.
-- Mengganti laporan.
-- Mengelola arsip.
+Keputusan saat ini:
+- Tidak ada upload file.
+- Tidak ada arsip keuangan.
+- Direktur Keuangan berfokus pada laporan otomatis dan flow penggunaan material.
 
 Tidak ada:
 - Pembayaran pelanggan.
@@ -819,36 +910,45 @@ Hindari:
 
 ### Sidebar
 
-Menu direncanakan:
+Menu sidebar dikelompokkan sebagai berikut dan difilter sesuai role/permission:
 
-DASHBOARD
+RINGKASAN
 - Dashboard.
 
-OPERASIONAL
+TIKET
 - Manajemen Tiket.
+- Performa Tiket (TEKNISI dan HELPDESK).
+
+PELANGGAN & WILAYAH
 - Data Pelanggan.
 - Reseller.
 - Area.
+
+LAYANAN & JARINGAN
 - Paket Internet.
 - Layanan.
-- Data Mitra.
-- Data Teknisi.
+- Tipe ODP.
 
 INVENTORY
-- Data Material.
-- Kategori Material.
-- Lokasi Stok.
-- Mutasi Stok.
-- Riwayat Pemakaian.
+- Material & Stok.
+  - Data Material.
+  - Kategori Material.
+  - Satuan Material.
+  - Gudang Stock.
+  - Mutasi Stok.
+  - Riwayat Pemakaian.
 
 LAPORAN
-- Laporan Operasional.
-- Arsip Keuangan.
+- Laporan Material (DIREKTUR KEUANGAN).
+- Laporan Operasional (pending).
+- Arsip Keuangan (pending).
 
-SISTEM
-- Notifikasi.
+AKSES & SISTEM
 - Manajemen Pengguna.
 - Role & Permission.
+
+AKUN
+- Profil Saya.
 - Audit Log.
 
 Menu harus menyesuaikan role dan permission.
@@ -875,19 +975,74 @@ Menampilkan statistik, ringkasan, dan aksi sesuai hak akses:
 - Ringkasan stok jika diizinkan.
 
 **Kebutuhan khusus Dashboard Teknisi:**
-- Daftar tiket baru (`BARU`) yang tersedia untuk diambil.
-- Tombol **Ambil Tiket** pada tiket berstatus `BARU`.
-- Daftar tiket yang sudah diambil oleh teknisi tersebut.
-- Detail pekerjaan dan status tiket.
-- Riwayat pekerjaan.
-- Akses pembuatan tiket `TERMINASI` secara mandiri.
+- Section pertama **Tiket Tersedia**: tiket `BARU` yang belum diambil teknisi lain.
+- Urutan default FIFO (paling lama menunggu di atas), dengan opsi sorting Paling Lama, Paling Baru, dan Jenis Tiket.
+- Filter jenis tiket dan tombol **Ambil Tiket**.
+- Section **Tiket Saya**: tiket `PROSES` yang sedang diambil teknisi tersebut.
+- Section **Aktivitas Terbaru Teknisi**: aktivitas sesama teknisi pada tiket.
+- Feed aktivitas hanya menampilkan informasi; teknisi tidak dapat membuka detail tiket milik teknisi lain.
+- Ringkasan pada mobile dibuat ringkas (chip horizontal) agar tidak menutupi section Tiket Tersedia.
+- Menu **Performa Tiket** (`/dashboard/performance`) berisi ringkasan dan tren tiket pribadi teknisi:
+  - tiket diambil,
+  - tiket selesai,
+  - tiket sedang dikerjakan,
+  - rata-rata waktu pengerjaan,
+  - tingkat penyelesaian,
+  - tren harian diambil vs selesai,
+  - distribusi jenis tiket selesai,
+  - riwayat tiket selesai.
+- Filter periode Performa Tiket: 7 hari, 30 hari, 90 hari, dan bulan ini.
+- Role **HELPDESK** juga memiliki menu **Performa Tiket** dengan metrik khusus:
+  - tiket dibuat,
+  - tiket diambil,
+  - tiket selesai,
+  - tiket sedang ditangani,
+  - tren harian tiket dibuat vs diambil,
+  - distribusi jenis tiket yang dibuat,
+  - riwayat tiket yang dibuat.
 
 **Kebutuhan khusus Dashboard Helpdesk:**
-- Membuat dan menerbitkan tiket baru tanpa memilih teknisi.
-- Melihat daftar tiket baru (`BARU`) yang belum diambil teknisi.
-- Melihat nama teknisi yang sudah mengambil tiket.
-- Memantau progres dan penyelesaian tiket (`PROSES` dan `DONE`).
-- Melihat daftar dan detail tiket `TERMINASI` yang dibuat oleh teknisi.
+- Dashboard Helpdesk berfokus pada operasional tiket, bukan grafik analitik.
+- Section pertama **Antrian Tiket Baru**: tiket `BARU` yang belum diambil teknisi.
+- Urutan default FIFO (paling lama menunggu di atas), dengan opsi sorting Paling Lama, Paling Baru, dan Jenis Tiket.
+- Filter jenis tiket dan badge **Terminasi Teknisi** untuk tiket Terminasi yang dibuat teknisi.
+- Indikator aging:
+  - **Perlu perhatian** setelah menunggu lebih dari 2 jam.
+  - **Kritis** setelah menunggu lebih dari 6 jam.
+- Tombol **Detail** dan **Ambil Tiket** pada antrian. Helpdesk boleh mengambil tiket dari dashboard dengan konfirmasi.
+- Section **Sedang Dikerjakan**: tiket `PROSES`, nama teknisi pengambil, durasi berjalan, dan jumlah material.
+- Section **Aktivitas Terbaru**: aktivitas seluruh pengguna, dapat difilter berdasarkan status tiket dan dapat diklik ke detail tiket.
+- Section **Beban Teknisi**: jumlah penugasan aktif per teknisi.
+- Ringkasan pada mobile dibuat ringkas di dalam header Antrian Tiket Baru agar tidak menutupi antrian.
+- Grafik tren, distribusi jenis tiket, dan daftar Akses Modul **tidak ditampilkan** pada dashboard Helpdesk.
+- Dashboard menyediakan aksi cepat **Buat Tiket** dan **Semua Tiket**.
+
+**Kebutuhan khusus Dashboard NOC:**
+- Dashboard NOC berfokus pada antrian tiket dan monitoring pekerjaan.
+- Section pertama **Antrian Tiket Baru**: tiket `BARU` yang belum diambil.
+- Urutan default FIFO, dengan opsi sorting Paling Lama, Paling Baru, dan Jenis Tiket.
+- Filter jenis tiket, badge **Terminasi Teknisi**, serta indikator aging:
+  - **Perlu perhatian** setelah menunggu lebih dari 2 jam.
+  - **Kritis** setelah menunggu lebih dari 6 jam.
+- Tombol **Detail** dan **Ambil Tiket**. NOC boleh mengambil tiket dari dashboard dengan konfirmasi.
+- Section **Tiket Saya**: tiket `PROSES` yang sedang diambil NOC.
+- Section **Sedang Dikerjakan**: seluruh tiket `PROSES` beserta nama teknisi/NOC pengambil, durasi berjalan, dan jumlah material.
+- Section **Aktivitas Terbaru**: aktivitas seluruh pengguna, dapat difilter status tiket dan diklik ke detail.
+- Ringkasan pada mobile dibuat ringkas di dalam header Antrian Tiket Baru.
+- Grafik tren, distribusi jenis tiket, Akses Modul, dan Beban Teknisi **tidak ditampilkan** pada dashboard NOC.
+- NOC tidak memiliki aksi **Buat Tiket** karena tidak memiliki permission `tickets.create`.
+
+**Kebutuhan khusus Dashboard Direktur Operasional:**
+- Dashboard berfokus pada pengawasan operasional, bukan grafik analitik.
+- Section pertama **Tiket Perlu Perhatian**:
+  - tiket `BARU` menunggu lebih dari 2 jam (warning) atau 6 jam (kritis),
+  - tiket `PROSES` berjalan lebih dari 6 jam (warning) atau 12 jam (kritis).
+- Section **Beban Teknisi**: jumlah tugas aktif, tiket yang dipegang, dan durasi tugas terlama.
+- Section **Stok Kritis**: `InventoryBalance.quantity <= safetyStock` dan hanya untuk `safetyStock > 0`.
+- Section **Aktivitas Terbaru**: aktivitas seluruh tiket, dapat difilter status dan diklik ke detail.
+- Ringkasan mobile berupa chip di dalam header Tiket Perlu Perhatian.
+- Grafik tren, distribusi jenis tiket, dan Akses Modul **tidak ditampilkan** pada dashboard Direktur Operasional.
+- Halaman Laporan Operasional dibangun setelah dashboard ini.
 
 Semua statistik wajib berasal dari database, bukan angka contoh hardcoded.
 
@@ -1085,7 +1240,7 @@ Pengembangan dilakukan bertahap:
 18. Status dan timeline tiket.
 19. Notifikasi in-app.
 20. Inventory.
-21. Lokasi stok.
+21. Gudang stock dan satuan material.
 22. Mutasi stok.
 23. Pemakaian material.
 24. Pengurangan stok otomatis ketika DONE.
@@ -1160,9 +1315,8 @@ Setiap fitur wajib diuji pada:
 
 ## Kriteria arsip keuangan
 
-- Hanya ADMIN dapat mengelola.
-- File tervalidasi.
-- File terlindungi dari akses publik.
+- Modul ditunda dan tidak termasuk scope saat ini.
+- Tidak ada upload, penyimpanan, atau pengelolaan file laporan keuangan.
 
 ---
 

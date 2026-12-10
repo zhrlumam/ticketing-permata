@@ -5,6 +5,7 @@ import {
   PERMISSION_DEFINITIONS,
   ROLE_PERMISSIONS_MAP,
 } from "../lib/rbac-constants.js";
+import { DEFAULT_MATERIAL_UNITS } from "../lib/inventory-constants.js";
 
 const prisma = new PrismaClient();
 
@@ -81,16 +82,31 @@ async function main() {
     });
   }
 
-  // Lokasi stok awal standar (Kantor, MGR, Server)
+  // Gudang stock awal standar (Kantor, MGR, Server)
   for (const loc of [
-    { code: "KANTOR", name: "Kantor", description: "Lokasi stok Kantor" },
-    { code: "MGR", name: "MGR", description: "Lokasi stok MGR" },
-    { code: "SERVER", name: "Server", description: "Lokasi stok Server" },
+    { code: "KANTOR", name: "Kantor", description: "Gudang stock Kantor" },
+    { code: "MGR", name: "MGR", description: "Gudang stock MGR" },
+    { code: "SERVER", name: "Server", description: "Gudang stock Server" },
   ]) {
     await prisma.stockLocation.upsert({
       where: { code: loc.code },
       update: { name: loc.name, description: loc.description },
       create: loc,
+    });
+  }
+
+  // Satuan material standar
+  for (const unit of DEFAULT_MATERIAL_UNITS) {
+    await prisma.materialUnit.upsert({
+      where: { name: unit.name },
+      update: {
+        description: unit.description,
+        isActive: true,
+      },
+      create: {
+        ...unit,
+        isActive: true,
+      },
     });
   }
 
@@ -147,10 +163,38 @@ async function main() {
 
   // Master layanan/kendala per jenis tiket
   const serviceItems = [
-    { type: "MAINTENANCE", name: "LOS" },
-    { type: "MAINTENANCE", name: "No Internet" },
-    { type: "MAINTENANCE", name: "Lemot" },
-    { type: "MAINTENANCE", name: "Ganti Adaptor" },
+    { type: "MAINTENANCE", name: "LOS", category: "TINGGI" },
+    { type: "MAINTENANCE", name: "No Internet", category: "TINGGI" },
+    { type: "MAINTENANCE", name: "Lemot", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Ganti Modem", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Ganti Adaptor", category: "RENDAH" },
+    { type: "MAINTENANCE", name: "Pindah Rumah", category: "TINGGI" },
+    { type: "MAINTENANCE", name: "Pindah Jalur", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Ganti Password", category: "RENDAH" },
+    { type: "MAINTENANCE", name: "Cek Perangkat", category: "RENDAH" },
+    { type: "MAINTENANCE", name: "Tambah Perangkat", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Ganti Perangkat", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Migrasi", category: "TINGGI" },
+    { type: "MAINTENANCE", name: "Redaman Tinggi", category: "TINGGI" },
+    { type: "MAINTENANCE", name: "Jalur Utama Putus", category: "TINGGI" },
+    { type: "MAINTENANCE", name: "Open Isolir", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Perawatan ODP", category: "SEDANG" },
+    {
+      type: "MAINTENANCE",
+      name: "Perawatan Jalur Backbone",
+      category: "TINGGI",
+    },
+    { type: "MAINTENANCE", name: "Jointing Ulang", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Pindah Modem", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Tambah Kabel LAN", category: "RENDAH" },
+    { type: "MAINTENANCE", name: "Ganti SFP", category: "SEDANG" },
+    { type: "MAINTENANCE", name: "Pergantian ODP", category: "TINGGI" },
+    {
+      type: "MAINTENANCE",
+      name: "Krimping ulang RJ45",
+      category: "RENDAH",
+    },
+    { type: "MAINTENANCE", name: "Tambah Acces Point", category: "SEDANG" },
     { type: "LAPORAN_KHUSUS", name: "Upgrade" },
     { type: "LAPORAN_KHUSUS", name: "Downgrade" },
     { type: "LAPORAN_KHUSUS", name: "Berlangganan Kembali" },
@@ -166,16 +210,38 @@ async function main() {
       where: {
         type_name: { type: item.type, name: item.name },
       },
-      update: { isActive: true },
+      update: {
+        category: item.category ?? null,
+        isActive: true,
+      },
       create: {
         ...item,
+        category: item.category ?? null,
         isActive: true,
       },
     });
   }
 
+  // Master tipe ODP untuk tiket Terminasi
+  const odpTypes = [
+    "ODP 8 CORE",
+    "ODP 16 CORE",
+    "ODP 24 CORE",
+    "ODP 48 CORE",
+    "ODP KAPSUL",
+    "ODP SOLID",
+  ];
+
+  for (const name of odpTypes) {
+    await prisma.odpType.upsert({
+      where: { name },
+      update: { isActive: true },
+      create: { name, isActive: true },
+    });
+  }
+
   console.log(
-    "Kategori material (Retail, Serpo), lokasi stok (Kantor, MGR, Server), 12 paket internet, dan master layanan tiket siap."
+    "Kategori material (Retail, Serpo), gudang stock (Kantor, MGR, Server), satuan material, 12 paket internet, master layanan tiket, dan tipe ODP siap."
   );
 }
 

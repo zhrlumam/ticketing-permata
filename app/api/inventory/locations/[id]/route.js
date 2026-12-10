@@ -46,10 +46,10 @@ export async function PATCH(request, context) {
 
     return NextResponse.json({
       success: true,
-      message: "Lokasi stok berhasil diperbarui.",
+      message: "Gudang stock berhasil diperbarui.",
       data: updated,
     });
   } catch (err) {
-    return handleApiError(err, "Gagal memperbarui lokasi stok.");
+    return handleApiError(err, "Gagal memperbarui gudang stock.");
   }
 }

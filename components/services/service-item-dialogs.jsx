@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { SERVICE_CATEGORY_OPTIONS } from "@/lib/service-item-constants";
 import { TICKET_TYPE_OPTIONS } from "@/lib/ticket-constants";
 
 function extractFieldErrors(payload) {
@@ -38,6 +39,7 @@ function ServiceItemFormDialogInner({
   const [form, setForm] = useState({
     type: serviceItem?.type || defaultType || "MAINTENANCE",
     name: serviceItem?.name || "",
+    category: serviceItem?.category || "",
     isActive: serviceItem?.isActive ?? true,
   });
   const [submitting, setSubmitting] = useState(false);
@@ -46,6 +48,14 @@ function ServiceItemFormDialogInner({
 
   function setValue(name, value) {
     setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function handleTypeChange(nextType) {
+    setForm((prev) => ({
+      ...prev,
+      type: nextType,
+      category: nextType === "MAINTENANCE" ? prev.category : "",
+    }));
   }
 
   async function handleSubmit(event) {
@@ -63,7 +73,11 @@ function ServiceItemFormDialogInner({
       const response = await fetch(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          category:
+            form.type === "MAINTENANCE" ? form.category || null : null,
+        }),
       });
       const payload = await response.json();
 
@@ -131,7 +145,7 @@ function ServiceItemFormDialogInner({
           <select
             id="service-item-type"
             value={form.type}
-            onChange={(e) => setValue("type", e.target.value)}
+            onChange={(e) => handleTypeChange(e.target.value)}
             disabled={submitting}
             className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
           >
@@ -159,6 +173,30 @@ function ServiceItemFormDialogInner({
             required
           />
         </FormField>
+
+        {form.type === "MAINTENANCE" ? (
+          <FormField
+            htmlFor="service-item-category"
+            label="Kategori Gangguan"
+            error={fieldErrors.category}
+            hint="Khusus layanan Maintenance. Menentukan tingkat gangguan."
+          >
+            <select
+              id="service-item-category"
+              value={form.category}
+              onChange={(e) => setValue("category", e.target.value)}
+              disabled={submitting}
+              className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+            >
+              <option value="">Pilih kategori gangguan</option>
+              {SERVICE_CATEGORY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        ) : null}
 
         {isEdit ? (
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs font-medium text-foreground">

@@ -125,7 +125,9 @@ export function ResellersClient({
   function renderDeleteButton(reseller, size = "xs") {
     if (!canManageResellers) return null;
 
-    const isUsed = reseller.customersCount > 0;
+    const isUsed =
+      reseller.customersCount > 0 ||
+      reseller.installationTicketsCount > 0;
 
     return (
       <Button
@@ -136,7 +138,7 @@ export function ResellersClient({
         disabled={isUsed || deletingId === reseller.id}
         title={
           isUsed
-            ? "Reseller masih memiliki pelanggan."
+            ? "Reseller masih memiliki pelanggan atau tiket Instalasi."
             : "Hapus reseller"
         }
         className={cn(isUsed && "opacity-60")}

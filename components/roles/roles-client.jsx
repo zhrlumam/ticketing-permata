@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import {
-  ADMIN_ONLY_PERMISSIONS,
+  FINANCE_DIRECTOR_ONLY_PERMISSIONS,
   PERMISSION_GROUPS,
   ROLES,
   SUPER_ADMIN_REQUIRED_PERMISSIONS,
@@ -105,10 +105,10 @@ export function RolesClient({
     }
 
     if (
-      selectedRole?.name !== ROLES.ADMIN &&
-      ADMIN_ONLY_PERMISSIONS.includes(permKey)
+      selectedRole?.name !== ROLES.DIREKTUR_KEUANGAN &&
+      FINANCE_DIRECTOR_ONLY_PERMISSIONS.includes(permKey)
     ) {
-      return "Khusus role ADMIN (ketentuan sistem).";
+      return "Khusus role DIREKTUR KEUANGAN (ketentuan sistem).";
     }
 
     if (
@@ -398,7 +398,9 @@ export function RolesClient({
                                   ) : null}
                                   {lockReason &&
                                   isRoleEditable &&
-                                  (ADMIN_ONLY_PERMISSIONS.includes(perm.key) ||
+                                  (FINANCE_DIRECTOR_ONLY_PERMISSIONS.includes(
+                                    perm.key
+                                  ) ||
                                     SUPER_ADMIN_REQUIRED_PERMISSIONS.includes(
                                       perm.key
                                     )) ? (
