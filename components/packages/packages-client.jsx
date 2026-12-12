@@ -1,9 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Pencil, Plus, RefreshCw, Wifi } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { PackageFormDialog } from "@/components/packages/package-dialogs";
-import { SearchInput } from "@/components/shared/data-controls";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  FilterDropdown,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -29,12 +34,17 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
   const toast = useToast();
   const [packages, setPackages] = useState(initialPackages);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const isFirstRender = useRef(true);
 
@@ -88,6 +98,13 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
 
   const activeCount = packages.filter((p) => p.isActive).length;
 
+  const totalPages = Math.max(1, Math.ceil(packages.length / limit));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => packages.slice((currentPage - 1) * limit, currentPage * limit),
+    [packages, currentPage, limit]
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -123,11 +140,36 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Show</span>
+            <FilterDropdown
+              ariaLabel="Jumlah data per halaman"
+              className="w-20"
+              value={String(limit)}
+              onChange={(e) => {
+                setLimit(Number(e.target.value));
+                setPage(1);
+              }}
+              options={[
+                { value: "10", label: "10" },
+                { value: "25", label: "25" },
+                { value: "50", label: "50" },
+                { value: "100", label: "100" },
+              ]}
+            />
+            <span>entries</span>
+          </div>
           <div className="flex-1 sm:max-w-md">
             <SearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch("")}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch("");
+                setPage(1);
+              }}
               placeholder="Cari nama atau keterangan paket..."
               ariaLabel="Cari paket"
             />
@@ -175,7 +217,7 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
           <>
             {/* Mobile Cards */}
             <div className="divide-y divide-border md:hidden">
-              {packages.map((pkg) => (
+              {paginated.map((pkg) => (
                 <div key={pkg.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -194,15 +236,31 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
                     </p>
                   ) : null}
                   {canManagePackages ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setEditTarget(pkg)}
-                    >
-                      <Pencil className="size-3.5" />
-                      Edit
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditTarget(pkg)}
+                      >
+                        <Pencil className="size-3.5" />
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Hapus paket ${pkg.name}`}
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => {
+                          setDeleteError("");
+                          setDeleteTarget(pkg);
+                        }}
+                      >
+                        <Trash2 className="size-3.5" />
+                        Hapus
+                      </Button>
+                    </div>
                   ) : null}
                 </div>
               ))}
@@ -221,7 +279,7 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {packages.map((pkg) => (
+                  {paginated.map((pkg) => (
                     <TableRow key={pkg.id}>
                       <TableCell className="font-semibold text-foreground">
                         {pkg.name}
@@ -237,15 +295,31 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
                       </TableCell>
                       <TableCell className="text-right">
                         {canManagePackages ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            onClick={() => setEditTarget(pkg)}
-                          >
-                            <Pencil className="size-3.5" />
-                            Edit
-                          </Button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              onClick={() => setEditTarget(pkg)}
+                            >
+                              <Pencil className="size-3.5" />
+                              Edit
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              aria-label={`Hapus paket ${pkg.name}`}
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => {
+                                setDeleteError("");
+                                setDeleteTarget(pkg);
+                              }}
+                            >
+                              <Trash2 className="size-3.5" />
+                              Hapus
+                            </Button>
+                          </div>
                         ) : null}
                       </TableCell>
                     </TableRow>
@@ -255,6 +329,16 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
             </div>
           </>
         )}
+        <Pagination
+          page={currentPage}
+          totalPages={totalPages}
+          totalItems={packages.length}
+          currentCount={paginated.length}
+          limit={limit}
+          itemLabel="entries"
+          loading={loading}
+          onPageChange={setPage}
+        />
       </Card>
 
       {canManagePackages ? (
@@ -274,6 +358,52 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
             mode="edit"
             pkg={editTarget}
             onSuccess={(_updated, msg) => handleRefresh(msg)}
+          />
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(open) => {
+              if (!open) setDeleteTarget(null);
+            }}
+            title="Hapus Paket Internet?"
+            description={
+              deleteTarget
+                ? `Paket "${deleteTarget.name}" akan dihapus permanen. Relasi paket pada pelanggan dan tiket akan dilepas.`
+                : ""
+            }
+            confirmLabel="Hapus"
+            variant="destructive"
+            loading={deleteLoading}
+            errorMessage={deleteError}
+            onConfirm={async () => {
+              if (!deleteTarget) return;
+              setDeleteLoading(true);
+              setDeleteError("");
+              try {
+                const res = await fetch(
+                  `/api/service-packages/${deleteTarget.id}`,
+                  { method: "DELETE" }
+                );
+                const json = await res.json();
+                if (!res.ok || !json.success) {
+                  throw new Error(
+                    json.message || "Gagal menghapus paket internet."
+                  );
+                }
+                const deletedId = deleteTarget.id;
+                setPackages((prev) =>
+                  prev.filter((item) => item.id !== deletedId)
+                );
+                setDeleteTarget(null);
+                handleRefresh(json.message);
+              } catch (err) {
+                setDeleteError(
+                  err.message || "Gagal menghapus paket internet."
+                );
+              } finally {
+                setDeleteLoading(false);
+              }
+            }}
           />
         </>
       ) : null}

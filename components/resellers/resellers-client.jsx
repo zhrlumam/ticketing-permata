@@ -11,7 +11,12 @@ import {
   Users,
 } from "lucide-react";
 import { ResellerFormDialog } from "@/components/resellers/reseller-dialogs";
-import { SearchInput } from "@/components/shared/data-controls";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  FilterDropdown,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import {
@@ -42,10 +47,14 @@ export function ResellersClient({
   const [resellers, setResellers] = useState(initialResellers);
   const [areas] = useState(initialAreas);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [areaFilter, setAreaFilter] = useState("all");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [deletingId, setDeletingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
@@ -95,32 +104,12 @@ export function ResellersClient({
     fetchResellers();
   }
 
-  async function handleDelete(reseller) {
-    const confirmed = window.confirm(
-      `Hapus reseller ${reseller.name}? Tindakan ini tidak dapat dibatalkan.`
-    );
-    if (!confirmed) return;
-
-    setDeletingId(reseller.id);
-    try {
-      const response = await fetch(`/api/resellers/${reseller.id}`, {
-        method: "DELETE",
-      });
-      const payload = await response.json();
-
-      if (!response.ok || !payload.success) {
-        toast.error(payload.message || "Gagal menghapus reseller.");
-        return;
-      }
-
-      toast.success(payload.message || "Reseller berhasil dihapus.");
-      fetchResellers();
-    } catch {
-      toast.error("Terjadi kesalahan jaringan saat menghapus reseller.");
-    } finally {
-      setDeletingId(null);
-    }
-  }
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((currentPage - 1) * limit, currentPage * limit),
+    [filtered, currentPage, limit]
+  );
 
   function renderDeleteButton(reseller, size = "xs") {
     if (!canManageResellers) return null;
@@ -134,20 +123,14 @@ export function ResellersClient({
         type="button"
         variant="outline"
         size={size}
-        onClick={() => handleDelete(reseller)}
-        disabled={isUsed || deletingId === reseller.id}
-        title={
-          isUsed
-            ? "Reseller masih memiliki pelanggan atau tiket Instalasi."
-            : "Hapus reseller"
-        }
-        className={cn(isUsed && "opacity-60")}
+        onClick={() => {
+          setDeleteError("");
+          setDeleteTarget(reseller);
+        }}
+        title={isUsed ? "Hapus paksa reseller" : "Hapus reseller"}
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
       >
-        {deletingId === reseller.id ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          <Trash2 className="size-3.5" />
-        )}
+        <Trash2 className="size-3.5" />
         Hapus
       </Button>
     );
@@ -188,12 +171,37 @@ export function ResellersClient({
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Show</span>
+            <FilterDropdown
+              ariaLabel="Jumlah data per halaman"
+              className="w-20"
+              value={String(limit)}
+              onChange={(e) => {
+                setLimit(Number(e.target.value));
+                setPage(1);
+              }}
+              options={[
+                { value: "10", label: "10" },
+                { value: "25", label: "25" },
+                { value: "50", label: "50" },
+                { value: "100", label: "100" },
+              ]}
+            />
+            <span>entries</span>
+          </div>
           <div className="flex flex-1 flex-col gap-3 sm:max-w-2xl sm:flex-row sm:items-center">
             <div className="flex-1">
               <SearchInput
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onClear={() => setSearch("")}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                onClear={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
                 placeholder="Cari nama reseller atau area..."
                 ariaLabel="Cari reseller"
               />
@@ -266,7 +274,7 @@ export function ResellersClient({
         ) : (
           <>
             <div className="divide-y divide-border md:hidden">
-              {filtered.map((reseller) => (
+              {paginated.map((reseller) => (
                 <div key={reseller.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -316,7 +324,7 @@ export function ResellersClient({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((reseller) => (
+                  {paginated.map((reseller) => (
                     <TableRow key={reseller.id}>
                       <TableCell className="font-semibold text-foreground">
                         {reseller.name}
@@ -366,6 +374,16 @@ export function ResellersClient({
             </div>
           </>
         )}
+        <Pagination
+          page={currentPage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          currentCount={paginated.length}
+          limit={limit}
+          itemLabel="entries"
+          loading={loading}
+          onPageChange={setPage}
+        />
       </Card>
 
       {canManageResellers ? (
@@ -386,6 +404,72 @@ export function ResellersClient({
             reseller={editTarget}
             areas={areas}
             onSuccess={(_updated, msg) => refresh(msg)}
+          />
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(open) => {
+              if (!open) setDeleteTarget(null);
+            }}
+            title={
+              deleteTarget &&
+              (deleteTarget.customersCount > 0 ||
+                deleteTarget.installationTicketsCount > 0)
+                ? "Hapus Paksa Reseller?"
+                : "Hapus Reseller?"
+            }
+            description={
+              deleteTarget
+                ? deleteTarget.customersCount > 0 ||
+                  deleteTarget.installationTicketsCount > 0
+                  ? `Reseller "${deleteTarget.name}" masih terhubung ke pelanggan atau tiket instalasi. Relasi reseller akan dilepas dan data reseller dihapus permanen.`
+                  : `Reseller "${deleteTarget.name}" akan dihapus permanen.`
+                : ""
+            }
+            confirmLabel={
+              deleteTarget &&
+              (deleteTarget.customersCount > 0 ||
+                deleteTarget.installationTicketsCount > 0)
+                ? "Hapus Paksa"
+                : "Hapus"
+            }
+            variant="destructive"
+            loading={deleteLoading}
+            errorMessage={deleteError}
+            onConfirm={async () => {
+              if (!deleteTarget) return;
+              const isUsed =
+                deleteTarget.customersCount > 0 ||
+                deleteTarget.installationTicketsCount > 0;
+              setDeleteLoading(true);
+              setDeleteError("");
+              try {
+                const url = isUsed
+                  ? `/api/resellers/${deleteTarget.id}?force=true`
+                  : `/api/resellers/${deleteTarget.id}`;
+                const response = await fetch(url, {
+                  method: "DELETE",
+                });
+                const payload = await response.json();
+                if (!response.ok || !payload.success) {
+                  throw new Error(
+                    payload.message || "Gagal menghapus reseller."
+                  );
+                }
+                const deletedId = deleteTarget.id;
+                setResellers((prev) =>
+                  prev.filter((item) => item.id !== deletedId)
+                );
+                setDeleteTarget(null);
+                toast.success(
+                  payload.message || "Reseller berhasil dihapus."
+                );
+                fetchResellers();
+              } catch (err) {
+                setDeleteError(err.message || "Gagal menghapus reseller.");
+              } finally {
+                setDeleteLoading(false);
+              }
+            }}
           />
         </>
       ) : null}

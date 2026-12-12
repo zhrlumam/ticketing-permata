@@ -6,6 +6,7 @@ import {
   validationErrorResponse,
 } from "@/lib/api-response";
 import {
+  deleteCustomerWithAudit,
   getCustomerDetailById,
   updateCustomerWithAudit,
 } from "@/lib/customer-service";
@@ -84,5 +85,34 @@ export async function PATCH(request, context) {
     });
   } catch (err) {
     return handleApiError(err, "Gagal memperbarui data pelanggan.");
+  }
+}
+
+export async function DELETE(request, context) {
+  const { user: actor, error } = await authorizeApi(PERMISSIONS.CUSTOMERS_MANAGE);
+  if (error) {
+    return error;
+  }
+
+  const { id } = await context.params;
+  const parsedId = uuidParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error);
+  }
+
+  try {
+    const deleted = await deleteCustomerWithAudit({
+      actor,
+      customerId: parsedId.data,
+      meta: getRequestMeta(request),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Pelanggan "${deleted.name}" berhasil dihapus.`,
+      data: deleted,
+    });
+  } catch (err) {
+    return handleApiError(err, "Gagal menghapus data pelanggan.");
   }
 }

@@ -1,6 +1,9 @@
 import { Suspense } from "react";
-import { LogOut, Mail, Phone, Shield, UserCheck } from "lucide-react";
+import { CalendarDays, LogOut, Mail, Phone } from "lucide-react";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
+import { EditProfileCard } from "@/components/profile/edit-profile-card";
+import { ProfileAvatarEditor } from "@/components/profile/profile-avatar-editor";
+import { getAvatarUrl } from "@/lib/user-service";
 import { PageHeader } from "@/components/shared/page-header";
 import { RoleBadge, StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +23,12 @@ export const metadata = {
   title: "Profil Pengguna",
 };
 
+const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
 async function ProfileContent() {
   const sessionUser = await requireAuth();
 
@@ -30,8 +39,11 @@ async function ProfileContent() {
       name: true,
       email: true,
       phone: true,
+      avatarPath: true,
+      avatarMimeType: true,
       isActive: true,
       createdAt: true,
+      updatedAt: true,
       role: {
         select: {
           name: true,
@@ -52,7 +64,7 @@ async function ProfileContent() {
       <PageHeader
         eyebrow="Akun & Keamanan Pribadi"
         title="Profil Saya"
-        description="Informasi identitas akun internal, ringkasan hak akses role, dan pembaruan password akun Anda."
+        description="Informasi identitas akun internal, ringkasan hak akses role, serta pembaruan profil dan password akun Anda sendiri."
         actions={
           <form action={logoutAction}>
             <Button type="submit" variant="outline" size="default">
@@ -64,78 +76,54 @@ async function ProfileContent() {
       />
 
       <Card>
-        <CardContent className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
-            <div className="flex items-center gap-4">
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-lg font-bold text-primary">
-                {profile.name.slice(0, 2).toUpperCase()}
+        <CardContent>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            <ProfileAvatarEditor
+              name={profile.name}
+              avatarUrl={getAvatarUrl(profile)}
+            />
+            <div className="hidden h-16 w-px bg-border sm:block" aria-hidden="true" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                <h3 className="text-xl font-bold leading-tight text-foreground">
+                  {profile.name}
+                </h3>
+                <RoleBadge roleName={profile.role.name} />
+                <StatusBadge isActive={profile.isActive} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-lg font-bold text-foreground">
-                    {profile.name}
-                  </h3>
-                  <StatusBadge isActive={profile.isActive} />
-                  <RoleBadge roleName={profile.role.name} />
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-                  {profile.email}
+              <p className="flex flex-wrap items-center gap-1.5 break-all text-sm text-muted-foreground">
+                <Mail className="size-4 shrink-0 text-primary" />
+                {profile.email}
+              </p>
+              {profile.phone ? (
+                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                  <Phone className="size-4 shrink-0 text-primary" />
+                  {profile.phone}
                 </p>
-              </div>
+              ) : null}
+              {profile.role.description ? (
+                <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
+                  {profile.role.description}
+                </p>
+              ) : null}
+              <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <CalendarDays className="size-3.5 shrink-0 text-primary" />
+                Bergabung sejak {DATE_FORMATTER.format(new Date(profile.createdAt))}
+              </p>
             </div>
           </div>
-
-          <dl className="grid gap-4 text-sm sm:grid-cols-2">
-            <div className="rounded-xl border border-border bg-background/70 p-4">
-              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Mail className="size-3.5 text-primary" />
-                Email Terdaftar
-              </dt>
-              <dd className="mt-1.5 font-semibold text-foreground">
-                {profile.email}
-              </dd>
-            </div>
-
-            <div className="rounded-xl border border-border bg-background/70 p-4">
-              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Phone className="size-3.5 text-primary" />
-                Nomor Telepon
-              </dt>
-              <dd className="mt-1.5 font-semibold text-foreground">
-                {profile.phone || "Belum diisi"}
-              </dd>
-            </div>
-
-            <div className="rounded-xl border border-border bg-background/70 p-4">
-              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Shield className="size-3.5 text-primary" />
-                Role &amp; Tanggung Jawab
-              </dt>
-              <dd className="mt-1.5 font-semibold text-foreground">
-                {profile.role.name}
-              </dd>
-              {profile.role.description ? (
-                <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  {profile.role.description}
-                </dd>
-              ) : null}
-            </div>
-
-            <div className="rounded-xl border border-border bg-background/70 p-4">
-              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <UserCheck className="size-3.5 text-primary" />
-                Status Akun
-              </dt>
-              <dd className="mt-1.5 font-semibold text-foreground">
-                {profile.isActive ? "Aktif" : "Nonaktif"}
-              </dd>
-            </div>
-          </dl>
         </CardContent>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="space-y-6 lg:col-span-5">
+          <EditProfileCard
+            initialProfile={{
+              name: profile.name,
+              email: profile.email,
+              phone: profile.phone || "",
+            }}
+          />
           <ChangePasswordCard />
         </div>
 

@@ -25,6 +25,10 @@ export async function POST(request, context) {
   }
 
   let confirmNoMaterial = false;
+  let noMaterialNote;
+  let generalNotes;
+  let latitude;
+  let longitude;
 
   try {
     const body = await request.json();
@@ -33,6 +37,10 @@ export async function POST(request, context) {
       return validationErrorResponse(parsedBody.error);
     }
     confirmNoMaterial = parsedBody.data.confirmNoMaterial;
+    noMaterialNote = parsedBody.data.noMaterialNote;
+    generalNotes = parsedBody.data.generalNotes;
+    latitude = parsedBody.data.latitude;
+    longitude = parsedBody.data.longitude;
   } catch {
     confirmNoMaterial = false;
   }
@@ -42,6 +50,10 @@ export async function POST(request, context) {
       actor,
       ticketId: parsedId.data,
       confirmNoMaterial,
+      noMaterialNote,
+      generalNotes,
+      latitude,
+      longitude,
       meta: getRequestMeta(request),
     });
 

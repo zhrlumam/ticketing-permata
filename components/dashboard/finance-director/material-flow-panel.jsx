@@ -32,6 +32,8 @@ export function MaterialFlowPanel({
           <Badge variant="secondary">{summary.ticketCount} tiket</Badge>
           <Badge variant="warm">{summary.itemCount} material</Badge>
           <Badge variant="muted">{summary.locationCount} gudang</Badge>
+          <Badge variant="outline">Kantor: {summary.officeCount || 0}</Badge>
+          <Badge variant="secondary">Reseller: {summary.resellerCount || 0}</Badge>
         </div>
       </CardHeader>
 
@@ -67,7 +69,9 @@ export function MaterialFlowPanel({
                     · {usage.ticketTypeLabel} · {usage.customerName}
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {usage.locationName} · {usage.dateLabel}
+                    {usage.locationName}
+                    {usage.resellerName ? ` · Reseller: ${usage.resellerName}` : ""} ·{" "}
+                    {usage.dateLabel}
                     {usage.technicians.length > 0
                       ? ` · ${usage.technicians.join(", ")}`
                       : ""}
@@ -78,14 +82,20 @@ export function MaterialFlowPanel({
                   <span className="font-stat text-sm font-semibold text-foreground">
                     {usage.quantity} {usage.itemUnit}
                   </span>
-                  <Badge
-                    variant={usage.isDeducted ? "success" : "warning"}
-                    className="text-[10px]"
-                  >
-                    {usage.isDeducted
-                      ? "Sudah dikurangi"
-                      : "Belum dikurangi"}
-                  </Badge>
+                  {usage.source === "RESELLER" ? (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Material Reseller
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant={usage.isDeducted ? "success" : "warning"}
+                      className="text-[10px]"
+                    >
+                      {usage.isDeducted
+                        ? "Sudah dikurangi"
+                        : "Belum dikurangi"}
+                    </Badge>
+                  )}
                 </div>
               </li>
             ))}

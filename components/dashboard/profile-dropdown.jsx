@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, LogOut, Shield, User } from "lucide-react";
 import { RoleBadge } from "@/components/shared/status-badge";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { logoutAction } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
 
@@ -34,13 +35,6 @@ export function ProfileDropdown({ user }) {
     };
   }, [open]);
 
-  const initials = user.name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -50,9 +44,11 @@ export function ProfileDropdown({ user }) {
         aria-label="Menu profil pengguna"
         className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-2 text-left transition hover:border-primary/40 hover:bg-brand-soft/40 sm:h-9 sm:px-2.5"
       >
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">
-          {initials || user.name.slice(0, 2).toUpperCase()}
-        </div>
+        <UserAvatar
+          name={user.name}
+          avatarUrl={user.avatarUrl}
+          className="size-7"
+        />
         <div className="hidden min-w-0 sm:block">
           <p className="max-w-32 truncate text-xs font-semibold leading-tight text-foreground">
             {user.name}
@@ -75,12 +71,21 @@ export function ProfileDropdown({ user }) {
           className="fixed inset-x-3 top-15 z-50 overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64"
         >
           <div className="border-b border-border bg-muted/30 px-4 py-3.5">
-            <p className="truncate text-sm font-semibold text-foreground">
-              {user.name}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {user.email}
-            </p>
+            <div className="flex items-center gap-3">
+              <UserAvatar
+                name={user.name}
+                avatarUrl={user.avatarUrl}
+                className="size-10"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {user.name}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {user.email}
+                </p>
+              </div>
+            </div>
             <div className="mt-2">
               <RoleBadge roleName={user.roleName} />
             </div>

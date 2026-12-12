@@ -7,7 +7,10 @@ import {
 } from "@/lib/api-response";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
-import { updateServicePackageWithAudit } from "@/lib/service-catalog";
+import {
+  deleteServicePackageWithAudit,
+  updateServicePackageWithAudit,
+} from "@/lib/service-catalog";
 import { updateServicePackageSchema } from "@/lib/validations/service";
 import { uuidParamSchema } from "@/lib/validations/user";
 
@@ -51,5 +54,34 @@ export async function PATCH(request, context) {
     });
   } catch (err) {
     return handleApiError(err, "Gagal memperbarui paket internet.");
+  }
+}
+
+export async function DELETE(request, context) {
+  const { user: actor, error } = await authorizeApi(PERMISSIONS.SERVICES_MANAGE);
+  if (error) {
+    return error;
+  }
+
+  const { id } = await context.params;
+  const parsedId = uuidParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error);
+  }
+
+  try {
+    const deleted = await deleteServicePackageWithAudit({
+      actor,
+      packageId: parsedId.data,
+      meta: getRequestMeta(request),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Paket internet "${deleted.name}" berhasil dihapus.`,
+      data: deleted,
+    });
+  } catch (err) {
+    return handleApiError(err, "Gagal menghapus paket internet.");
   }
 }

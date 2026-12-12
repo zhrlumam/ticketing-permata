@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   CalendarDays,
   ClipboardList,
   Pencil,
@@ -10,6 +14,7 @@ import {
   Power,
   RefreshCw,
   Ticket,
+  Trash2,
   Wifi,
   Wrench,
 } from "lucide-react";
@@ -143,6 +148,7 @@ export function TicketsClient({
   isTechnician,
 }) {
   const toast = useToast();
+  const router = useRouter();
   const [tickets, setTickets] = useState(initialData.items);
   const [pagination, setPagination] = useState(initialData.pagination);
   const [summary, setSummary] = useState(() =>
@@ -159,6 +165,8 @@ export function TicketsClient({
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [sortBy, setSortBy] = useState("ticketDate");
+  const [sortOrder, setSortOrder] = useState("desc");
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -166,6 +174,10 @@ export function TicketsClient({
   const [takeTarget, setTakeTarget] = useState(null);
   const [takeLoading, setTakeLoading] = useState(false);
   const [takeError, setTakeError] = useState("");
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const [createType, setCreateType] = useState(null);
 
@@ -186,6 +198,8 @@ export function TicketsClient({
       targetStatus,
       targetScope,
       targetPeriod,
+      targetSortBy,
+      targetSortOrder,
       signal,
     }) => {
       setLoading(true);
@@ -199,6 +213,8 @@ export function TicketsClient({
           status: targetStatus,
           scope: targetScope,
           period: targetPeriod,
+          sortBy: targetSortBy || "ticketDate",
+          sortOrder: targetSortOrder || "desc",
         });
         if (targetSearch) {
           params.set("search", targetSearch);
@@ -242,24 +258,22 @@ export function TicketsClient({
       targetStatus: status,
       targetScope: scope,
       targetPeriod: period,
+      targetSortBy: sortBy,
+      targetSortOrder: sortOrder,
       signal: controller.signal,
     });
 
     return () => controller.abort();
-  }, [page, debouncedSearch, type, status, scope, period, fetchTickets]);
+  }, [page, debouncedSearch, type, status, scope, period, sortBy, sortOrder, fetchTickets]);
 
-  function refreshCurrentList(message) {
-    if (message) {
-      toast.success(message);
+  function handleSort(column) {
+    if (sortBy === column) {
+      setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(column);
+      setSortOrder(column === "ticketDate" ? "desc" : "asc");
     }
-    fetchTickets({
-      targetPage: page,
-      targetSearch: debouncedSearch,
-      targetType: type,
-      targetStatus: status,
-      targetScope: scope,
-      targetPeriod: period,
-    });
+    setPage(1);
   }
 
   function handleResetFilters() {
@@ -274,14 +288,15 @@ export function TicketsClient({
   async function handleTake() {
     if (!takeTarget) return;
 
+    const ticketId = takeTarget.id;
+
     setTakeLoading(true);
     setTakeError("");
 
     try {
-      const response = await fetch(
-        `/api/tickets/${takeTarget.id}/take`,
-        { method: "POST" }
-      );
+      const response = await fetch(`/api/tickets/${ticketId}/take`, {
+        method: "POST",
+      });
       const payload = await response.json();
 
       if (!response.ok || !payload.success) {
@@ -291,7 +306,8 @@ export function TicketsClient({
 
       toast.success("Tiket berhasil diambil.");
       setTakeTarget(null);
-      refreshCurrentList();
+      router.push(`/dashboard/tickets/${ticketId}`);
+      router.refresh();
     } catch {
       setTakeError("Terjadi kesalahan saat mengambil tiket.");
     } finally {
@@ -378,9 +394,14 @@ export function TicketsClient({
 
       <section
         aria-label="Jenis tiket"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {TICKET_TYPE_FORM_ORDER.map((ticketType) => {
+        {(isTechnician
+          ? TICKET_TYPE_FORM_ORDER.filter(
+              (ticketType) => ticketType === "TERMINASI"
+            )
+          : TICKET_TYPE_FORM_ORDER
+        ).map((ticketType) => {
           const meta = TYPE_CARD_META[ticketType];
           const Icon = meta.icon;
           const counts = typeSummary[ticketType] || EMPTY_SUMMARY;
@@ -388,7 +409,7 @@ export function TicketsClient({
           return (
             <div
               key={ticketType}
-              className="surface-card relative overflow-hidden p-4"
+              className="surface-card relative overflow-hidden p-3.5"
             >
               <div
                 aria-hidden="true"
@@ -423,11 +444,27 @@ export function TicketsClient({
                 ) : null}
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                <Badge variant="outline">Total {counts.total}</Badge>
-                <Badge variant="info">Baru {counts.baru}</Badge>
-                <Badge variant="warning">Proses {counts.proses}</Badge>
-                <Badge variant="success">Selesai {counts.done}</Badge>
+              <div className="mt-3 grid grid-cols-4 rounded-lg bg-muted/40 px-1 py-2">
+                {[
+                  ["Total", counts.total, "text-foreground"],
+                  ["Baru", counts.baru, "text-info"],
+                  ["Proses", counts.proses, "text-warning"],
+                  ["Selesai", counts.done, "text-success"],
+                ].map(([label, value, tone]) => (
+                  <div key={label} className="text-center">
+                    <p
+                      className={cn(
+                        "font-stat text-base font-semibold leading-tight",
+                        tone
+                      )}
+                    >
+                      {value}
+                    </p>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {label}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
           );
@@ -565,6 +602,11 @@ export function TicketsClient({
 
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                   <Badge variant="secondary">{ticket.typeLabel}</Badge>
+                  {ticket.serviceSummary ? (
+                    <span className="truncate font-medium text-foreground">
+                      {ticket.serviceSummary}
+                    </span>
+                  ) : null}
                   <span className="inline-flex items-center gap-1">
                     <CalendarDays className="size-3" />
                     {formatDate(ticket.ticketDate)}
@@ -610,6 +652,21 @@ export function TicketsClient({
                       <Pencil className="size-3.5" />
                     </Link>
                   ) : null}
+                  {canViewAll ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={`Hapus paksa tiket ${ticket.ticketNumber}`}
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => {
+                        setDeleteError("");
+                        setDeleteTarget(ticket);
+                      }}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  ) : null}
                 </div>
               </Card>
             ))}
@@ -619,11 +676,45 @@ export function TicketsClient({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Tiket</TableHead>
+                  <TableHead>
+                    <button
+                      type="button"
+                      onClick={() => handleSort("ticketNumber")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground transition-colors hover:text-primary"
+                    >
+                      <span>Tiket</span>
+                      {sortBy === "ticketNumber" ? (
+                        sortOrder === "asc" ? (
+                          <ArrowUp className="size-3.5 text-primary" />
+                        ) : (
+                          <ArrowDown className="size-3.5 text-primary" />
+                        )
+                      ) : (
+                        <ArrowUpDown className="size-3.5 text-muted-foreground" />
+                      )}
+                    </button>
+                  </TableHead>
                   <TableHead>Jenis</TableHead>
                   <TableHead>Pelanggan</TableHead>
                   <TableHead>Teknisi</TableHead>
-                  <TableHead>Tanggal</TableHead>
+                  <TableHead>
+                    <button
+                      type="button"
+                      onClick={() => handleSort("ticketDate")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground transition-colors hover:text-primary"
+                    >
+                      <span>Tanggal</span>
+                      {sortBy === "ticketDate" ? (
+                        sortOrder === "asc" ? (
+                          <ArrowUp className="size-3.5 text-primary" />
+                        ) : (
+                          <ArrowDown className="size-3.5 text-primary" />
+                        )
+                      ) : (
+                        <ArrowUpDown className="size-3.5 text-muted-foreground" />
+                      )}
+                    </button>
+                  </TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
@@ -641,6 +732,11 @@ export function TicketsClient({
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary">{ticket.typeLabel}</Badge>
+                      {ticket.serviceSummary ? (
+                        <p className="mt-1 max-w-[200px] truncate text-xs text-muted-foreground">
+                          {ticket.serviceSummary}
+                        </p>
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       <p className="font-medium text-foreground">
@@ -695,6 +791,21 @@ export function TicketsClient({
                           >
                             <Pencil className="size-3.5" />
                           </Link>
+                        ) : null}
+                        {canViewAll ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label={`Hapus paksa tiket ${ticket.ticketNumber}`}
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => {
+                              setDeleteError("");
+                              setDeleteTarget(ticket);
+                            }}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
                         ) : null}
                       </div>
                     </TableCell>
@@ -777,6 +888,45 @@ export function TicketsClient({
         loading={takeLoading}
         errorMessage={takeError}
         onConfirm={handleTake}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Hapus Paksa Tiket?"
+        description={
+          deleteTarget
+            ? `${deleteTarget.ticketNumber} · ${deleteTarget.customerName}. Tiket akan dihapus permanen dan semua material yang sudah terpakai akan otomatis dikembalikan ke stok.`
+            : ""
+        }
+        confirmLabel="Hapus Paksa"
+        variant="destructive"
+        loading={deleteLoading}
+        errorMessage={deleteError}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setDeleteLoading(true);
+          setDeleteError("");
+          try {
+            const res = await fetch(`/api/tickets/${deleteTarget.id}`, {
+              method: "DELETE",
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+              throw new Error(json.message || "Gagal menghapus paksa tiket.");
+            }
+            const deletedId = deleteTarget.id;
+            setTickets((prev) => prev.filter((item) => item.id !== deletedId));
+            setDeleteTarget(null);
+            await fetchTickets();
+          } catch (err) {
+            setDeleteError(err.message || "Gagal menghapus paksa tiket.");
+          } finally {
+            setDeleteLoading(false);
+          }
+        }}
       />
     </div>
   );

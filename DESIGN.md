@@ -262,6 +262,8 @@ Urutan form:
 
 Setelah layanan dan pelanggan dipilih, field TLP, ALAMAT, MAP, PAKET, dan STATUS disembunyikan. Yang tersisa hanya Teknisi, NOC, Helpdesk, TGL (di sebelah kanan Helpdesk), dan KETERANGAN.
 
+Khusus layanan `Upgrade` dan `Downgrade`, form menampilkan input tambahan **PAKET TUJUAN** (wajib dipilih dari master Paket Internet; paket-paket tersebut merepresentasikan target kecepatan dalam Mbps). Paket pelanggan saat tiket dibuat disimpan sebagai snapshot paket awal (`fromPackageId`/`fromPackageName`), paket tujuan disimpan pada `toPackageId`/`toPackageName`, dan detail tiket menampilkan Paket Awal, Paket Tujuan, serta status perubahannya. Saat tiket **DONE**, paket pada data pelanggan otomatis berubah mengikuti paket tujuan (`packageId`/`packageName` pelanggan diperbarui, `packageChangedAt`/`packageChangedById` tercatat, aktivitas `PAKET_PELANGGAN_DIUBAH` dan audit `CUSTOMER_PACKAGE_CHANGED` dibuat). Perubahan paket yang sudah diterapkan tidak dapat diubah lagi melalui edit tiket.
+
 Teknisi, NOC, dan Helpdesk bersifat read-only dan terisi otomatis berdasarkan akun yang mengambil tiket: pengambil berperan Teknisi mengisi field Teknisi, pengambil berperan NOC mengisi field NOC, dan pengambil berperan Helpdesk mengisi field Helpdesk.
 
 ## B. INSTALASI
@@ -282,6 +284,8 @@ Urutan form:
 12. KETERANGAN
 
 Catatan:
+- Khusus layanan `Instalasi Baru`, field SALES wajib diisi (form dan validasi server). Data SALES wajib tampil pada detail tiket instalasi baru, bukan kosong/`-`.
+- SN MODEM pada detail tiket instalasi terisi otomatis dari SN yang dicatat pada pemakaian material modem tiket tersebut (per tiket berbeda). SN tersimpan pada catatan pemakaian material modem dan disinkronkan ke `TicketInstallation.snModem` saat material modem ditambah/diubah/dihapus; tiket lama yang material modemnya sudah memiliki SN juga langsung tampil benar pada detail.
 - Khusus layanan `Migrasi`, Helpdesk dapat memilih pelanggan existing. Tiket langsung di-link ke pelanggan tersebut dan data master pelanggan tidak diubah.
 - Jika pelanggan existing dipilih pada Migrasi, field data pelanggan baru (Paket, TLP, NIK, Alamat, Sales, Reseller, Area) disembunyikan karena mengikuti data pelanggan existing. Yang tersisa hanya pemilih pelanggan existing, TGL, PASANG, dan KETERANGAN.
 - Jika pelanggan existing tidak dipilih, data pelanggan baru tetap dapat diisi manual.
@@ -675,6 +679,15 @@ Bukan ketika material baru dicatat.
 9. Jika stok mencukupi, saldo stok dikurangi.
 10. InventoryTransaction dibuat dengan jenis PEMAKAIAN_TIKET.
 11. Status tiket berubah menjadi DONE.
+
+### Alur pengembalian material
+
+Material yang dibawa kembali ke gudang kantor dari sebuah tiket — misalnya modem lama hasil pergantian — dicatat melalui tombol **Kembalikan Material** pada bagian material di detail tiket (semua jenis tiket, dengan izin pencatatan material yang sama seperti pemakaian material):
+
+1. Pengguna memilih material yang dikembalikan, gudang kantor tujuan, dan jumlahnya. Bila material terkait pemakaian tertentu pada tiket, pemakaian tersebut dapat dipilih sebagai kaitan (`sourceUsageId`).
+2. Untuk modem, SN wajib diisi sejumlah unit dan disimpan sebagai daftar SN pada `TicketMaterialReturn.serialNumbers`; keterangan kondisi barang disimpan pada `conditionNotes`.
+3. Sistem menyimpan catatan pada `TicketMaterialReturn`, menaikkan saldo stok gudang tujuan, dan membuat `InventoryTransaction` bertipe `STOK_MASUK` yang terhubung ke tiket dan catatan pengembalian. Pengembalian langsung tercatat masuk gudang (`processedAt`/`processedById` terisi) dan tampil pada daftar **Pengembalian Material** di detail tiket.
+4. Pengembalian dapat dibatalkan oleh pengguna yang berhak mencatat material: saldo gudang tujuan dikurangi kembali melalui transaksi `PENYESUAIAN_KELUAR`, catatan pengembalian dihapus, dan pembatalan tercatat pada aktivitas serta audit log. Riwayat transaksi stok lama tidak dihapus.
 
 ### Kewajiban material sebelum DONE
 

@@ -7,18 +7,26 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowLeftRight,
+  Camera,
   CheckCircle2,
   Clock,
   Loader2,
   Package,
   Pencil,
+  MapPin,
+  MessageCircle,
   Plus,
   RefreshCw,
   Trash2,
+  Undo2,
+  UserPlus,
   Wrench,
 } from "lucide-react";
 import { InventoryMutationDialog } from "@/components/inventory/inventory-dialogs";
+import { AddTechnicianDialog } from "@/components/tickets/add-technician-dialog";
+import { TicketEvidenceCamera } from "@/components/tickets/ticket-evidence-camera";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { CopyTextButton } from "@/components/customers/copy-text-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchableCombobox } from "@/components/shared/searchable-combobox";
 import { EmptyState } from "@/components/shared/states";
@@ -32,6 +40,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
+import {
+  SERVICE_CATEGORY_BADGE_VARIANTS,
+  SERVICE_CATEGORY_LABELS,
+} from "@/lib/service-item-constants";
 import { cn } from "@/lib/utils";
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
@@ -60,9 +72,10 @@ function formatDate(value) {
   return DATE_FORMATTER.format(new Date(value));
 }
 
-function createEmptyMaterialRow() {
+function createEmptyMaterialRow(source = "GUDANG_KANTOR") {
   return {
     key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    source,
     itemId: "",
     locationId: "",
     quantity: "",
@@ -99,21 +112,69 @@ function MapLink({ href }) {
   );
 }
 
+function getAssignedNamesByRole(ticket, roleName) {
+  const names = (ticket.assignments || [])
+    .filter(
+      (assignment) =>
+        assignment.status !== "DIBATALKAN" &&
+        assignment.technician?.roleName === roleName &&
+        assignment.technician?.name
+    )
+    .map((assignment) => assignment.technician.name);
+  return names.length > 0 ? [...new Set(names)].join(", ") : null;
+}
+
 function TypeDetail({ ticket }) {
   if (ticket.type === "LAPORAN_KHUSUS") {
     const detail = ticket.specialReport || {};
+    const nocValue = detail.noc || getAssignedNamesByRole(ticket, "NOC");
+    const csValue =
+      detail.cs ||
+      getAssignedNamesByRole(ticket, "HELPDESK") ||
+      ticket.createdBy?.name;
+    const normalizedLayanan = String(detail.layanan || "")
+      .trim()
+      .toLowerCase();
+    const isPackageChange =
+      normalizedLayanan === "upgrade" || normalizedLayanan === "downgrade";
+    const toPackageLabel = detail.toPackageName
+      ? `${detail.toPackageName}${detail.toPackage?.speedMbps ? ` (${detail.toPackage.speedMbps} Mbps)` : ""}`
+      : detail.toPackage?.name;
     return (
-      <dl className="grid gap-4 sm:grid-cols-2">
+      <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
         <DetailRow label="LAYANAN" value={detail.layanan} />
         <DetailRow
           label="PAKET"
           value={ticket.packageName || ticket.servicePackage?.name}
         />
-        <DetailRow label="NOC" value={detail.noc} />
-        <DetailRow label="HELPDESK" value={detail.cs} />
+        {isPackageChange ? (
+          <>
+            <DetailRow
+              label="PAKET AWAL"
+              value={
+                detail.fromPackageName ||
+                detail.fromPackage?.name ||
+                ticket.packageName ||
+                ticket.servicePackage?.name
+              }
+            />
+            <DetailRow label="PAKET TUJUAN" value={toPackageLabel} />
+            <DetailRow
+              label="PERUBAHAN PAKET"
+              value={
+                detail.packageChangedAt
+                  ? `Sudah diterapkan pada ${formatDateTime(detail.packageChangedAt)}${detail.packageChangedBy?.name ? ` oleh ${detail.packageChangedBy.name}` : ""}`
+                  : "Belum diterapkan (berlaku setelah tiket DONE)"
+              }
+              className="sm:col-span-2"
+            />
+          </>
+        ) : null}
+        <DetailRow label="NOC" value={nocValue} />
+        <DetailRow label="HELPDESK" value={csValue} />
         <DetailRow
           label="KETERANGAN"
-          value={detail.keterangan}
+          value={detail.keterangan || ticket.generalNotes || ticket.noMaterialNote}
           className="sm:col-span-2"
         />
         {detail.mapUrl ? (
@@ -130,7 +191,7 @@ function TypeDetail({ ticket }) {
   if (ticket.type === "INSTALASI") {
     const detail = ticket.installation || {};
     return (
-      <dl className="grid gap-4 sm:grid-cols-2">
+      <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
         <DetailRow
           label="LAYANAN"
           value={detail.layanan}
@@ -166,7 +227,7 @@ function TypeDetail({ ticket }) {
         />
         <DetailRow
           label="KETERANGAN"
-          value={detail.keterangan}
+          value={detail.keterangan || ticket.generalNotes || ticket.noMaterialNote}
           className="sm:col-span-2"
         />
         {detail.mapUrl ? (
@@ -182,26 +243,41 @@ function TypeDetail({ ticket }) {
 
   if (ticket.type === "MAINTENANCE") {
     const detail = ticket.maintenance || {};
+    const nocValue = detail.noc || getAssignedNamesByRole(ticket, "NOC");
+    const csValue =
+      detail.cs ||
+      getAssignedNamesByRole(ticket, "HELPDESK") ||
+      ticket.createdBy?.name;
     return (
-      <dl className="grid gap-4 sm:grid-cols-2">
-        <DetailRow
-          label="KENDALA"
-          value={detail.kendala}
-          className="sm:col-span-2"
-        />
+      <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
         <DetailRow label="JENIS GANGGUAN" value={detail.jenisGangguan} />
-        <DetailRow label="KATEGORI GANGGUAN" value={detail.kategoriGangguan} />
+        <DetailRow
+          label="KATEGORI GANGGUAN"
+          value={
+            detail.kategoriGangguan ? (
+              <Badge
+                variant={
+                  SERVICE_CATEGORY_BADGE_VARIANTS[detail.kategoriGangguan] ||
+                  "outline"
+                }
+              >
+                {SERVICE_CATEGORY_LABELS[detail.kategoriGangguan] ||
+                  detail.kategoriGangguan}
+              </Badge>
+            ) : null
+          }
+        />
         <DetailRow
           label="RESELLER"
           value={ticket.customer?.reseller?.name}
         />
         <DetailRow label="SN MODEM BARU" value={detail.snModemBaru} />
         <DetailRow label="SN MODEM LAMA" value={detail.snModemLama} />
-        <DetailRow label="NOC" value={detail.noc} />
-        <DetailRow label="HELPDESK" value={detail.cs} />
+        <DetailRow label="NOC" value={nocValue} />
+        <DetailRow label="HELPDESK" value={csValue} className="sm:col-span-2" />
         <DetailRow
           label="KETERANGAN"
-          value={detail.keterangan}
+          value={detail.keterangan || ticket.generalNotes || ticket.noMaterialNote}
           className="sm:col-span-2"
         />
         {detail.mapUrl ? (
@@ -217,7 +293,7 @@ function TypeDetail({ ticket }) {
 
   const detail = ticket.termination || {};
   return (
-    <dl className="grid gap-4 sm:grid-cols-2">
+    <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
       <DetailRow
         label="AKTIVITAS"
         value={detail.aktivitas}
@@ -228,8 +304,9 @@ function TypeDetail({ ticket }) {
       <DetailRow
         label="LOKASI REALTIME"
         value={
-          detail.latitude && detail.longitude
-            ? `${detail.latitude}, ${detail.longitude}`
+          (detail.latitude ?? ticket.completionLatitude) != null &&
+          (detail.longitude ?? ticket.completionLongitude) != null
+            ? `${detail.latitude ?? ticket.completionLatitude}, ${detail.longitude ?? ticket.completionLongitude}`
             : null
         }
       />
@@ -247,7 +324,7 @@ function TypeDetail({ ticket }) {
       ) : null}
       <DetailRow
         label="KETERANGAN"
-        value={detail.keterangan}
+        value={detail.keterangan || ticket.generalNotes || ticket.noMaterialNote}
         className="sm:col-span-2"
       />
       {detail.material ? (
@@ -261,6 +338,104 @@ function TypeDetail({ ticket }) {
   );
 }
 
+function getTicketIssueSummary(ticket) {
+  if (ticket.type === "MAINTENANCE") {
+    return (
+      ticket.maintenance?.kendala ||
+      ticket.maintenance?.jenisGangguan ||
+      "gangguan jaringan"
+    );
+  }
+  if (ticket.type === "INSTALASI") {
+    return "pemasangan baru";
+  }
+  if (ticket.type === "LAPORAN_KHUSUS") {
+    return (
+      ticket.specialReport?.layanan ||
+      ticket.specialReport?.kendala ||
+      ticket.specialReport?.kategori ||
+      "laporan khusus"
+    );
+  }
+  return TICKET_TYPE_LABELS[ticket.type] || "penanganan tiket";
+}
+
+function toTitleCase(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function getTicketActionText(type) {
+  if (type === "LAPORAN_KHUSUS") return "tindak lanjut laporan khusus";
+  if (type === "MAINTENANCE") return "penanganan gangguan";
+  if (type === "INSTALASI") return "proses instalasi baru";
+  return "tindak lanjut tiket";
+}
+
+function getJakartaHour(date = new Date()) {
+  const hourPart = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Jakarta",
+  })
+    .formatToParts(date)
+    .find((part) => part.type === "hour");
+
+  return Number(hourPart?.value ?? 0);
+}
+
+function getTimeGreeting(date = new Date()) {
+  const hour = getJakartaHour(date);
+
+  if (hour >= 4 && hour < 11) return "pagi";
+  if (hour >= 11 && hour < 15) return "siang";
+  if (hour >= 15 && hour < 18) return "sore";
+  return "malam";
+}
+
+function buildTechnicianOnTheWayWaHref(ticket) {
+  const digits = String(ticket.customerPhone || "").replace(/\D/g, "");
+  if (!digits) return null;
+  const normalized = digits.startsWith("0")
+    ? `62${digits.slice(1)}`
+    : digits.startsWith("62")
+      ? digits
+      : `62${digits}`;
+  const actionText = getTicketActionText(ticket.type);
+  const issueText = toTitleCase(getTicketIssueSummary(ticket));
+  const customerName = toTitleCase(ticket.customerName || "Pelanggan");
+  const address = ticket.customerAddress ? toTitleCase(ticket.customerAddress) : "-";
+  const rawDate = ticket.ticketDate || ticket.createdAt;
+  const reportDate = rawDate
+    ? new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date(rawDate))
+    : "-";
+
+  const message = [
+    `Selamat ${getTimeGreeting()}, Kak ${customerName},`,
+    "",
+    `Kami dari tim teknisi Permata Fiber menginformasikan bahwa saat ini kami sedang menuju lokasi untuk ${actionText}.`,
+    "",
+    `Kode tiket: ${ticket.ticketNumber || "-"}`,
+    `Alamat: ${address}`,
+    `Layanan/Kendala: ${issueText}`,
+    `Tanggal laporan: ${reportDate}`,
+    "",
+    "Mohon konfirmasinya, apakah saat ini ada orang di rumah yang dapat menerima kedatangan kami?",
+    "",
+    "Terima kasih atas kerja samanya, Kak.",
+    "",
+    "Tim Teknisi Permata Fiber",
+  ].join("\n");
+
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+}
+
 export function TicketDetailView({
   ticket,
   currentUserId,
@@ -269,6 +444,10 @@ export function TicketDetailView({
   canUpdate,
   isTechnician,
   canManageMaterial = false,
+  canCorrectMaterial = false,
+  canCaptureEvidence = false,
+  canAssignTechnicians = false,
+  isSuperAdmin = false,
   materialOptions = null,
   canMutateInventory = false,
   correctionOptions = null,
@@ -279,10 +458,47 @@ export function TicketDetailView({
   const [confirmAction, setConfirmAction] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [notes, setNotes] = useState(ticket.generalNotes || "");
+  const [notes, setNotes] = useState(
+    ticket.generalNotes || ticket.noMaterialNote || ""
+  );
+  const [workNotesHighlighted, setWorkNotesHighlighted] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [coords, setCoords] = useState(() => {
+    const lat = ticket.completionLatitude ?? ticket.termination?.latitude;
+    const lng = ticket.completionLongitude ?? ticket.termination?.longitude;
+    return lat != null && lng != null
+      ? { lat: String(lat), lng: String(lng) }
+      : null;
+  });
+
+  function handleGetLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast.error("Browser tidak mendukung fitur lokasi (GPS).");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude.toFixed(6);
+        const lng = position.coords.longitude.toFixed(6);
+        setCoords({ lat, lng });
+        setLocating(false);
+        toast.success("Lokasi berhasil diambil.");
+      },
+      (err) => {
+        setLocating(false);
+        toast.error(
+          err?.message || "Gagal mengambil lokasi. Pastikan izin lokasi aktif."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
   const [savingNotes, setSavingNotes] = useState(false);
 
   // Material state
+  const canEditMaterialNow = canManageMaterial || canCorrectMaterial;
+  const requiresCorrectionReason = ticket.status === "DONE";
   const [liveMaterialOptions, setLiveMaterialOptions] = useState(
     () =>
       materialOptions || {
@@ -298,13 +514,41 @@ export function TicketDetailView({
   const [materialError, setMaterialError] = useState("");
   const [removingUsageId, setRemovingUsageId] = useState(null);
   const [noMaterialConfirmed, setNoMaterialConfirmed] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [editingUsageId, setEditingUsageId] = useState(null);
+  const [editRow, setEditRow] = useState(null);
+  const [noMaterialNoteDraft, setNoMaterialNoteDraft] = useState(
+    ticket.noMaterialNote || ""
+  );
+  const [noMaterialNoteReason, setNoMaterialNoteReason] = useState("");
+  const [savingNoMaterialNote, setSavingNoMaterialNote] = useState(false);
   const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [evidenceDialogOpen, setEvidenceDialogOpen] = useState(false);
+  const [addTechnicianOpen, setAddTechnicianOpen] = useState(false);
+  const [deletingEvidenceId, setDeletingEvidenceId] = useState(null);
+  // Material return state (pengembalian material ke gudang kantor)
+  const [returnFormOpen, setReturnFormOpen] = useState(false);
+  const [returnDraft, setReturnDraft] = useState({
+    itemId: "",
+    locationId: "",
+    sourceUsageId: "",
+    quantity: "",
+    notes: "",
+  });
+  const [returnSaving, setReturnSaving] = useState(false);
+  const [returnError, setReturnError] = useState("");
+  const [removingReturnId, setRemovingReturnId] = useState(null);
   const materialSearchTimerRef = useRef(null);
+  const workNotesRef = useRef(null);
 
-  const activeAssignment = ticket.assignments.find(
+  const visibleAssignments = ticket.assignments.filter(
     (assignment) => assignment.status !== "DIBATALKAN"
   );
-  const isAssignedToMe = activeAssignment?.technicianId === currentUserId;
+  const isAssignedToMe = ticket.assignments.some(
+    (assignment) =>
+      assignment.technicianId === currentUserId &&
+      assignment.status !== "DIBATALKAN"
+  );
 
   const canTakeNow = ticket.status === "BARU" && canTake;
   const canCompleteNow =
@@ -316,6 +560,7 @@ export function TicketDetailView({
   const canEditThisTicket =
     canUpdate &&
     (!isTechnician || (isAssignedToMe && ticket.status !== "DONE"));
+  const hasWorkNote = Boolean(notes.trim() || ticket.generalNotes?.trim());
 
   const refreshMaterialOptions = useCallback(async () => {
     setLoadingMaterials(true);
@@ -399,38 +644,108 @@ export function TicketDetailView({
     [materialItems, itemTotalStockMap]
   );
 
+  const resellerMaterialComboboxOptions = useMemo(
+    () =>
+      materialItems.map((item) => ({
+        value: item.id,
+        label: item.code ? `${item.code} — ${item.name}` : item.name,
+        sublabel: `${item.categoryName ? `${item.categoryName} · ` : ""}Satuan: ${item.unit}`,
+        meta: "Tanpa potong stok kantor",
+        searchText: `${item.code || ""} ${item.name} ${item.unit} ${item.categoryName || ""}`,
+      })),
+    [materialItems]
+  );
+
+  const returnItemComboboxOptions = useMemo(
+    () =>
+      materialItems.map((item) => ({
+        value: item.id,
+        label: item.code ? `${item.code} — ${item.name}` : item.name,
+        sublabel: `${item.categoryName ? `${item.categoryName} · ` : ""}Satuan: ${item.unit}`,
+        meta: "Dikembalikan ke gudang kantor",
+        searchText: `${item.code || ""} ${item.name} ${item.unit} ${item.categoryName || ""}`,
+      })),
+    [materialItems]
+  );
+
+  const returnLocationComboboxOptions = useMemo(
+    () =>
+      (liveMaterialOptions.locations || [])
+        .filter((loc) => loc.type !== "RESELLER")
+        .map((loc) => ({
+          value: loc.id,
+          label: loc.name,
+          sublabel: loc.code ? `Kode: ${loc.code}` : "Gudang Kantor",
+          meta: "Gudang tujuan",
+          searchText: `${loc.name} ${loc.code || ""}`,
+        })),
+    [liveMaterialOptions.locations]
+  );
+
+  const materialReturns = ticket.materialReturns || [];
+
+  const officeUsages = useMemo(
+    () =>
+      ticket.materialUsages.filter((u) => u.source === "GUDANG_KANTOR"),
+    [ticket.materialUsages]
+  );
+  const resellerUsages = useMemo(
+    () => ticket.materialUsages.filter((u) => u.source === "RESELLER"),
+    [ticket.materialUsages]
+  );
+
   const savedUsageKeys = useMemo(
-    () => new Set(ticket.materialUsages.map((u) => `${u.itemId}:${u.locationId}`)),
+    () =>
+      new Set(
+        ticket.materialUsages
+          .filter((u) => u.itemId && u.locationId)
+          .map((u) => `${u.itemId}:${u.locationId}`)
+      ),
     [ticket.materialUsages]
   );
 
   const totalMaterialSummary = useMemo(() => {
-    const unitTotals = new Map();
-    for (const usage of ticket.materialUsages) {
-      const unit = usage.item?.unit || "unit";
-      unitTotals.set(unit, (unitTotals.get(unit) || 0) + Number(usage.quantity || 0));
+    function summarize(usages, getUnit) {
+      const unitTotals = new Map();
+      let count = 0;
+      for (const usage of usages) {
+        count += 1;
+        const unit = getUnit(usage) || "unit";
+        unitTotals.set(
+          unit,
+          (unitTotals.get(unit) || 0) + Number(usage.quantity || 0)
+        );
+      }
+      const parts = [];
+      for (const [unit, total] of unitTotals.entries()) {
+        const formatted = Number.isInteger(total)
+          ? String(total)
+          : total.toFixed(3).replace(/\.?0+$/, "");
+        parts.push(`${formatted} ${unit}`);
+      }
+      return { count, summaryText: parts.join(", ") };
     }
-    const parts = [];
-    for (const [unit, total] of unitTotals.entries()) {
-      const formatted = Number.isInteger(total)
-        ? String(total)
-        : total.toFixed(3).replace(/\.?0+$/, "");
-      parts.push(`${formatted} ${unit}`);
-    }
+
     return {
+      office: summarize(officeUsages, (u) => u.item?.unit || u.unit),
+      reseller: summarize(resellerUsages, (u) => u.item?.unit || u.unit),
       count: ticket.materialUsages.length,
-      summaryText: parts.join(", "),
     };
-  }, [ticket.materialUsages]);
+  }, [officeUsages, resellerUsages, ticket.materialUsages.length]);
+
+  function rowHasContent(row) {
+    return Boolean(row.itemId || row.locationId || row.quantity || row.notes);
+  }
 
   const hasUnsavedDraftMaterial = useMemo(
     () =>
-      canManageMaterial &&
-      draftRows.some((r) => r.itemId || r.locationId || r.quantity),
-    [canManageMaterial, draftRows]
+      canEditMaterialNow &&
+      draftRows.some((r) => rowHasContent(r)),
+    [canEditMaterialNow, draftRows]
   );
 
-  function getLocationsForRow(row, rowIndex) {
+  function getLocationsForRow(row, rowIndex, ignoreSavedKey = null) {
+    const isReseller = row.source === "RESELLER";
     const selectedItem = materialItems.find((i) => i.id === row.itemId);
     const unit = selectedItem?.unit || "";
     const otherSelectedKeys = new Set(
@@ -439,41 +754,75 @@ export function TicketDetailView({
         .filter((r) => r.itemId && r.locationId)
         .map((r) => `${r.itemId}:${r.locationId}`)
     );
+    return materialLocations
+      .filter(
+        (loc) =>
+          (loc.type === "RESELLER" ? "RESELLER" : "KANTOR") ===
+          (isReseller ? "RESELLER" : "KANTOR")
+      )
+      .map((loc) => {
+        const stock = row.itemId
+          ? balanceMap.get(`${row.itemId}:${loc.id}`) ?? 0
+          : 0;
+        const comboKey = row.itemId ? `${row.itemId}:${loc.id}` : "";
+        const isAlreadySaved =
+          comboKey && comboKey !== ignoreSavedKey
+            ? savedUsageKeys.has(comboKey)
+            : false;
+        const isDuplicateInDraft = comboKey
+          ? otherSelectedKeys.has(comboKey)
+          : false;
+        const formattedStock = Number.isInteger(stock)
+          ? String(stock)
+          : stock.toFixed(3).replace(/\.?0+$/, "");
 
-    return materialLocations.map((loc) => {
-      const stock = row.itemId
-        ? balanceMap.get(`${row.itemId}:${loc.id}`) ?? 0
-        : 0;
-      const comboKey = row.itemId ? `${row.itemId}:${loc.id}` : "";
-      const isAlreadySaved = comboKey ? savedUsageKeys.has(comboKey) : false;
-      const isDuplicateInDraft = comboKey
-        ? otherSelectedKeys.has(comboKey)
-        : false;
-      const formattedStock = Number.isInteger(stock)
-        ? String(stock)
-        : stock.toFixed(3).replace(/\.?0+$/, "");
+        let meta;
+        if (isReseller) {
+          meta = isAlreadySaved
+            ? "Sudah tercatat"
+            : isDuplicateInDraft
+              ? "Duplikat baris"
+              : "Tanpa saldo stok";
+        } else {
+          meta = `Stok: ${formattedStock}${unit ? ` ${unit}` : ""}`;
+          if (isAlreadySaved) meta = "Sudah tercatat";
+          else if (isDuplicateInDraft) meta = "Duplikat baris";
+        }
 
-      let meta = `Stok: ${formattedStock}${unit ? ` ${unit}` : ""}`;
-      if (isAlreadySaved) meta = "Sudah tercatat";
-      else if (isDuplicateInDraft) meta = "Duplikat baris";
-
-      return {
-        value: loc.id,
-        label: loc.name,
-        sublabel: loc.code ? `Kode: ${loc.code}` : undefined,
-        meta,
-        disabled:
-          Boolean(row.itemId) &&
-          (stock <= 0 || isAlreadySaved || isDuplicateInDraft),
-        searchText: `${loc.name} ${loc.code || ""}`,
-      };
-    });
+        return {
+          value: loc.id,
+          label: loc.name,
+          sublabel: isReseller
+            ? loc.resellerName
+              ? `Reseller: ${loc.resellerName}`
+              : "Gudang Reseller"
+            : loc.code
+              ? `Kode: ${loc.code}`
+              : undefined,
+          meta,
+          disabled: isReseller
+            ? isAlreadySaved || isDuplicateInDraft
+            : Boolean(row.itemId) &&
+              (stock <= 0 || isAlreadySaved || isDuplicateInDraft),
+          searchText: `${loc.name} ${loc.code || ""} ${loc.resellerName || ""}`,
+        };
+      });
   }
 
   function updateDraftRow(rowIndex, patch) {
     setMaterialError("");
     setDraftRows((prev) =>
       prev.map((row, idx) => (idx === rowIndex ? { ...row, ...patch } : row))
+    );
+  }
+
+  function handleChangeSource(rowIndex, source) {
+    const next = createEmptyMaterialRow(source);
+    setMaterialError("");
+    setDraftRows((prev) =>
+      prev.map((row, idx) =>
+        idx === rowIndex ? { ...next, key: row.key } : row
+      )
     );
   }
 
@@ -484,6 +833,8 @@ export function TicketDetailView({
       return;
     }
 
+    const row = draftRows[rowIndex];
+    const isReseller = row?.source === "RESELLER";
     const otherSelectedKeys = new Set(
       draftRows
         .filter((_, idx) => idx !== rowIndex)
@@ -492,13 +843,13 @@ export function TicketDetailView({
     );
 
     const availableLocations = materialLocations.filter((loc) => {
-      const stock = balanceMap.get(`${nextItemId}:${loc.id}`) ?? 0;
+      const locType = loc.type === "RESELLER" ? "RESELLER" : "KANTOR";
+      if (locType !== (isReseller ? "RESELLER" : "KANTOR")) return false;
       const key = `${nextItemId}:${loc.id}`;
-      return (
-        stock > 0 &&
-        !savedUsageKeys.has(key) &&
-        !otherSelectedKeys.has(key)
-      );
+      if (savedUsageKeys.has(key) || otherSelectedKeys.has(key)) return false;
+      if (isReseller) return true;
+      const stock = balanceMap.get(key) ?? 0;
+      return stock > 0;
     });
 
     const autoLocationId =
@@ -526,75 +877,148 @@ export function TicketDetailView({
     });
   }
 
-  async function handleSaveMaterials(event) {
-    event.preventDefault();
-    setMaterialError("");
-
-    const nonEmptyRows = draftRows.filter(
-      (r) => r.itemId || r.locationId || r.quantity || r.notes
-    );
-
-    if (nonEmptyRows.length === 0) {
+  function validateAndBuildPayload(rows, { skipSavedCheck = false } = {}) {
+    if (rows.length === 0) {
       setMaterialError(
-        "Pilih minimal satu material, gudang stock, dan jumlah pemakaian."
+        "Pilih minimal satu material dan lengkapi jumlah pemakaian."
       );
-      return;
+      return null;
     }
 
     const seenKeys = new Set();
     const payloadItems = [];
 
-    for (let i = 0; i < nonEmptyRows.length; i += 1) {
-      const row = nonEmptyRows[i];
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
       const rowNum = i + 1;
-
-      if (!row.itemId) {
-        setMaterialError(`Baris ${rowNum}: Material wajib dipilih.`);
-        return;
-      }
-      if (!row.locationId) {
-        setMaterialError(`Baris ${rowNum}: Gudang stock wajib dipilih.`);
-        return;
-      }
-
       const qty = Number(row.quantity);
+
       if (!Number.isFinite(qty) || qty <= 0) {
         setMaterialError(
           `Baris ${rowNum}: Jumlah pemakaian harus lebih dari 0.`
         );
-        return;
+        return null;
+      }
+
+      const isReseller = row.source === "RESELLER";
+      const warehouseLabel = isReseller ? "Gudang reseller" : "Gudang kantor";
+
+      if (!row.itemId) {
+        setMaterialError(`Baris ${rowNum}: Material wajib dipilih.`);
+        return null;
+      }
+      if (!row.locationId) {
+        setMaterialError(`Baris ${rowNum}: ${warehouseLabel} wajib dipilih.`);
+        return null;
       }
 
       const comboKey = `${row.itemId}:${row.locationId}`;
-      if (savedUsageKeys.has(comboKey)) {
+      if (!skipSavedCheck && savedUsageKeys.has(comboKey)) {
         setMaterialError(
-          `Baris ${rowNum}: Material dan gudang stock tersebut sudah tercatat di tiket ini.`
+          `Baris ${rowNum}: Material dan gudang sumber tersebut sudah tercatat di tiket ini.`
         );
-        return;
+        return null;
       }
       if (seenKeys.has(comboKey)) {
         setMaterialError(
-          `Baris ${rowNum}: Material dan gudang stock duplikat. Gabungkan pada satu baris.`
+          `Baris ${rowNum}: Material dan gudang sumber duplikat. Gabungkan pada satu baris.`
         );
-        return;
+        return null;
       }
       seenKeys.add(comboKey);
 
-      const available = balanceMap.get(comboKey) ?? 0;
-      if (qty > available) {
-        const itemObj = materialItems.find((m) => m.id === row.itemId);
-        setMaterialError(
-          `Baris ${rowNum}: Jumlah (${qty}) melebihi stok tersedia (${available} ${itemObj?.unit || ""}).`
-        );
-        return;
+      const selectedItem = materialItems.find((m) => m.id === row.itemId);
+      const isModemItem =
+        selectedItem?.name?.toLowerCase().includes("modem") ||
+        selectedItem?.categoryName?.toLowerCase().includes("modem");
+      let payloadNotes = row.notes || null;
+
+      if (isModemItem) {
+        if (!Number.isInteger(qty) || qty < 1) {
+          setMaterialError(
+            `Baris ${rowNum}: Jumlah material modem harus bilangan bulat (unit).`
+          );
+          return null;
+        }
+
+        const serials = String(row.notes || "")
+          .split(/[,\n]/)
+          .map((serial) => serial.trim())
+          .filter(Boolean);
+
+        if (serials.length !== qty) {
+          setMaterialError(
+            `Baris ${rowNum}: SN modem wajib diisi untuk setiap unit (${qty} unit, SN terisi ${serials.length}).`
+          );
+          return null;
+        }
+
+        payloadNotes = serials.join(", ");
+      }
+
+      if (!isReseller) {
+        const available = balanceMap.get(comboKey) ?? 0;
+        if (qty > available) {
+          const itemObj = materialItems.find((m) => m.id === row.itemId);
+          setMaterialError(
+            `Baris ${rowNum}: Jumlah (${qty}) melebihi stok tersedia (${available} ${itemObj?.unit || ""}).`
+          );
+          return null;
+        }
       }
 
       payloadItems.push({
+        source: isReseller ? "RESELLER" : "GUDANG_KANTOR",
         itemId: row.itemId,
         locationId: row.locationId,
         quantity: String(row.quantity).trim(),
-        notes: row.notes || null,
+        notes: payloadNotes,
       });
+    }
+
+    return payloadItems;
+  }
+
+  async function handleDeleteEvidence(evidence) {
+    if (!window.confirm("Hapus foto bukti ini?")) return;
+
+    setDeletingEvidenceId(evidence.id);
+    try {
+      const response = await fetch(
+        `/api/tickets/${ticket.id}/evidence/${evidence.id}`,
+        { method: "DELETE" }
+      );
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || !payload.success) {
+        toast.error(payload.message || "Gagal menghapus foto bukti.");
+        return;
+      }
+
+      toast.success("Foto bukti berhasil dihapus.");
+      router.refresh();
+    } catch {
+      toast.error("Terjadi kesalahan saat menghapus foto bukti.");
+    } finally {
+      setDeletingEvidenceId(null);
+    }
+  }
+
+  async function handleSaveMaterials(event) {
+    event.preventDefault();
+    setMaterialError("");
+
+    const nonEmptyRows = draftRows.filter((r) => rowHasContent(r));
+    const payloadItems = validateAndBuildPayload(nonEmptyRows);
+    if (!payloadItems) {
+      return;
+    }
+
+    if (requiresCorrectionReason && !correctionReason.trim()) {
+      setMaterialError(
+        "Alasan koreksi material setelah DONE wajib diisi."
+      );
+      return;
     }
 
     setMaterialSaving(true);
@@ -603,7 +1027,12 @@ export function TicketDetailView({
       const response = await fetch(`/api/tickets/${ticket.id}/materials`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: payloadItems }),
+        body: JSON.stringify({
+          items: payloadItems,
+          ...(requiresCorrectionReason
+            ? { reason: correctionReason.trim() }
+            : {}),
+        }),
       });
       const payload = await response.json();
 
@@ -617,6 +1046,9 @@ export function TicketDetailView({
       );
       setNoMaterialConfirmed(false);
       setDraftRows([createEmptyMaterialRow()]);
+      if (requiresCorrectionReason) {
+        setCorrectionReason("");
+      }
       await refreshMaterialOptions();
       router.refresh();
     } catch {
@@ -626,15 +1058,664 @@ export function TicketDetailView({
     }
   }
 
+  async function handleSaveReturn(event) {
+    event.preventDefault();
+    setReturnError("");
+
+    const selectedItem = materialItems.find(
+      (item) => item.id === returnDraft.itemId
+    );
+    const quantity = Number(returnDraft.quantity);
+
+    if (!returnDraft.itemId) {
+      setReturnError("Material yang dikembalikan wajib dipilih.");
+      return;
+    }
+    if (!returnDraft.locationId) {
+      setReturnError("Gudang tujuan pengembalian wajib dipilih.");
+      return;
+    }
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      setReturnError("Jumlah material harus lebih dari 0.");
+      return;
+    }
+
+    const isModemReturn =
+      selectedItem?.name?.toLowerCase().includes("modem") ||
+      selectedItem?.categoryName?.toLowerCase().includes("modem");
+
+    if (isModemReturn) {
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        setReturnError("Jumlah material modem harus bilangan bulat (unit).");
+        return;
+      }
+      const serials = String(returnDraft.notes || "")
+        .split(/[,\n]/)
+        .map((serial) => serial.trim())
+        .filter(Boolean);
+      if (serials.length !== quantity) {
+        setReturnError(
+          `SN modem wajib diisi untuk setiap unit (${quantity} unit, SN terisi ${serials.length}).`
+        );
+        return;
+      }
+    }
+
+    setReturnSaving(true);
+
+    try {
+      const response = await fetch(`/api/tickets/${ticket.id}/material-returns`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemId: returnDraft.itemId,
+          locationId: returnDraft.locationId,
+          ...(returnDraft.sourceUsageId
+            ? { sourceUsageId: returnDraft.sourceUsageId }
+            : {}),
+          quantity: String(returnDraft.quantity).trim(),
+          notes: returnDraft.notes?.trim() || null,
+          idempotencyKey:
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : undefined,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || !payload.success) {
+        setReturnError(payload.message || "Gagal mencatat pengembalian material.");
+        return;
+      }
+
+      toast.success("Material berhasil dikembalikan ke gudang.");
+      setReturnDraft({
+        itemId: "",
+        locationId: "",
+        sourceUsageId: "",
+        quantity: "",
+        notes: "",
+      });
+      setReturnFormOpen(false);
+      await refreshMaterialOptions();
+      router.refresh();
+    } catch {
+      setReturnError("Terjadi kesalahan saat mencatat pengembalian material.");
+    } finally {
+      setReturnSaving(false);
+    }
+  }
+
+  async function handleRemoveReturn(materialReturn) {
+    if (
+      !window.confirm(
+        "Batalkan pengembalian material ini? Stok gudang tujuan akan dikurangi kembali."
+      )
+    ) {
+      return;
+    }
+
+    setRemovingReturnId(materialReturn.id);
+
+    try {
+      const response = await fetch(
+        `/api/tickets/${ticket.id}/material-returns/${materialReturn.id}`,
+        { method: "DELETE" }
+      );
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || !payload.success) {
+        toast.error(
+          payload.message || "Gagal membatalkan pengembalian material."
+        );
+        return;
+      }
+
+      toast.success("Pengembalian material berhasil dibatalkan.");
+      await refreshMaterialOptions();
+      router.refresh();
+    } catch {
+      toast.error("Terjadi kesalahan saat membatalkan pengembalian material.");
+    } finally {
+      setRemovingReturnId(null);
+    }
+  }
+
+  function handleStartEdit(usage) {
+    setMaterialError("");
+    setEditingUsageId(usage.id);
+    setEditRow({
+      key: usage.id,
+      source: usage.source || "GUDANG_KANTOR",
+      itemId: usage.itemId || "",
+      locationId: usage.locationId || "",
+      quantity: String(usage.quantity ?? ""),
+      notes: usage.notes || "",
+    });
+  }
+
+  function handleCancelEdit() {
+    setEditingUsageId(null);
+    setEditRow(null);
+    setMaterialError("");
+  }
+
+  function updateEditRow(patch) {
+    setMaterialError("");
+    setEditRow((prev) => (prev ? { ...prev, ...patch } : prev));
+  }
+
+  async function handleSaveEdit() {
+    if (!editRow) return;
+    setMaterialError("");
+
+    const payloadItems = validateAndBuildPayload([editRow], {
+      skipSavedCheck: true,
+    });
+    if (!payloadItems) {
+      return;
+    }
+
+    if (requiresCorrectionReason && !correctionReason.trim()) {
+      setMaterialError("Alasan koreksi material setelah DONE wajib diisi.");
+      return;
+    }
+
+    setMaterialSaving(true);
+
+    try {
+      const response = await fetch(
+        `/api/tickets/${ticket.id}/materials/${editingUsageId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...payloadItems[0],
+            ...(requiresCorrectionReason
+              ? { reason: correctionReason.trim() }
+              : {}),
+          }),
+        }
+      );
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setMaterialError(payload.message || "Gagal memperbarui material.");
+        return;
+      }
+
+      toast.success("Material berhasil diperbarui.");
+      handleCancelEdit();
+      setCorrectionReason("");
+      await refreshMaterialOptions();
+      router.refresh();
+    } catch {
+      setMaterialError("Terjadi kesalahan saat memperbarui material.");
+    } finally {
+      setMaterialSaving(false);
+    }
+  }
+
+  async function handleSaveNoMaterialNote() {
+    if (!noMaterialNoteDraft.trim()) {
+      toast.error("Catatan tindakan tanpa material wajib diisi.");
+      return;
+    }
+    if (!noMaterialNoteReason.trim()) {
+      toast.error("Alasan koreksi catatan wajib diisi.");
+      return;
+    }
+
+    setSavingNoMaterialNote(true);
+
+    try {
+      const response = await fetch(
+        `/api/tickets/${ticket.id}/no-material-note`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            noMaterialNote: noMaterialNoteDraft,
+            noMaterialNoteReason,
+          }),
+        }
+      );
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        toast.error(payload.message || "Gagal menyimpan catatan.");
+        return;
+      }
+
+      toast.success("Catatan tanpa material berhasil diperbarui.");
+      setNoMaterialNoteReason("");
+      router.refresh();
+    } catch {
+      toast.error("Terjadi kesalahan saat menyimpan catatan.");
+    } finally {
+      setSavingNoMaterialNote(false);
+    }
+  }
+
+  function renderMaterialFields(row, update, { rowIndex = -1, ignoreSavedKey } = {}) {
+    const isReseller = row.source === "RESELLER";
+    const selectedItem = materialItems.find((m) => m.id === row.itemId);
+    const locationOptions = getLocationsForRow(row, rowIndex, ignoreSavedKey);
+    const selectedStock =
+      !isReseller && row.itemId && row.locationId
+        ? balanceMap.get(`${row.itemId}:${row.locationId}`) ?? 0
+        : null;
+    const isModemItem =
+      selectedItem?.name?.toLowerCase().includes("modem") ||
+      selectedItem?.categoryName?.toLowerCase().includes("modem");
+    const modemQuantity = Number(row.quantity);
+    const snCount =
+      Number.isInteger(modemQuantity) && modemQuantity > 0
+        ? Math.min(modemQuantity, 100)
+        : 1;
+    const snValues = String(row.notes || "")
+      .split(/[,\n]/)
+      .map((serial) => serial.trim());
+
+    function updateSerialNumber(index, value) {
+      const next = Array.from({ length: snCount }, (_, i) => snValues[i] || "");
+      next[index] = value;
+      update({ notes: next.join(", ") });
+    }
+
+    const inputClass =
+      "h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15";
+
+    return (
+      <div className="space-y-3">
+        <div className="space-y-1">
+          <label className="block text-xs font-semibold text-foreground">
+            Sumber Material
+          </label>
+          <select
+            value={row.source || "GUDANG_KANTOR"}
+            onChange={(event) => {
+              if (rowIndex >= 0) {
+                handleChangeSource(rowIndex, event.target.value);
+              } else {
+                update({
+                  source: event.target.value,
+                  itemId: "",
+                  locationId: "",
+                });
+              }
+            }}
+            className={inputClass}
+          >
+            <option value="GUDANG_KANTOR">Gudang Kantor</option>
+            <option value="RESELLER">Gudang Reseller</option>
+          </select>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-foreground">
+              Material (Nama / Kode)
+            </label>
+            <SearchableCombobox
+              value={row.itemId}
+              onChange={(val) => {
+                if (rowIndex >= 0) {
+                  handleSelectMaterial(rowIndex, val);
+                } else {
+                  update({ itemId: val, locationId: "" });
+                }
+              }}
+              onSearchChange={handleMaterialSearchChange}
+              options={
+                isReseller
+                  ? resellerMaterialComboboxOptions
+                  : materialComboboxOptions
+              }
+              loading={loadingMaterials}
+              placeholder="Cari nama atau kode material..."
+              searchPlaceholder="Ketik nama atau kode material..."
+              emptyText="Material tidak ditemukan."
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-foreground">
+              {isReseller ? "Gudang Reseller" : "Gudang Kantor (Sumber Stok)"}
+            </label>
+            <SearchableCombobox
+              value={row.locationId}
+              onChange={(val) => update({ locationId: val })}
+              options={locationOptions}
+              disabled={!row.itemId}
+              placeholder={
+                row.itemId
+                  ? isReseller
+                    ? "Pilih gudang reseller..."
+                    : "Pilih gudang kantor..."
+                  : "Pilih material dulu"
+              }
+              searchPlaceholder="Cari nama gudang..."
+              emptyText={
+                isReseller
+                  ? "Gudang reseller tidak ditemukan."
+                  : "Gudang kantor tidak ditemukan."
+              }
+            />
+            {isReseller && locationOptions.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground">
+                Belum ada gudang reseller. Buat di menu Gudang Stock dengan
+                Jenis Gudang Reseller.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-foreground">
+              Jumlah Pemakaian
+              {selectedItem ? ` (${selectedItem.unit})` : ""}
+            </label>
+            <input
+              type="number"
+              min="0.001"
+              step="0.001"
+              value={row.quantity}
+              onChange={(event) => update({ quantity: event.target.value })}
+              placeholder="0"
+              className={inputClass}
+            />
+          </div>
+
+          {isModemItem ? (
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="block text-xs font-semibold text-foreground">
+                SN Modem (Wajib — {snCount} unit)
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {Array.from({ length: snCount }).map((_, snIndex) => (
+                  <input
+                    key={snIndex}
+                    type="text"
+                    value={snValues[snIndex] || ""}
+                    onChange={(event) =>
+                      updateSerialNumber(snIndex, event.target.value)
+                    }
+                    placeholder={`SN Modem ${snIndex + 1} (contoh: ZTEG12345678)`}
+                    aria-label={`SN Modem unit ${snIndex + 1}`}
+                    className={inputClass}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-foreground">
+                Catatan (Opsional)
+              </label>
+              <input
+                type="text"
+                value={row.notes}
+                onChange={(event) => update({ notes: event.target.value })}
+                placeholder="Contoh: Tarikan tiang ke rumah"
+                className={inputClass}
+              />
+            </div>
+          )}
+        </div>
+
+        {selectedItem ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-1.5 text-[11px]">
+            <span className="text-muted-foreground">
+              Satuan:{" "}
+              <strong className="text-foreground">{selectedItem.unit}</strong>
+            </span>
+            {isReseller ? (
+              <span className="font-semibold text-foreground">
+                Pemakaian reseller tidak mengurangi stok kantor.
+              </span>
+            ) : (
+              <span
+                className={cn(
+                  "font-semibold",
+                  selectedStock !== null &&
+                    Number(row.quantity || 0) > selectedStock
+                    ? "text-danger"
+                    : "text-foreground"
+                )}
+              >
+                {row.locationId
+                  ? `Stok tersedia di lokasi: ${selectedStock} ${selectedItem.unit}`
+                  : `Total stok semua lokasi: ${itemTotalStockMap.get(selectedItem.id) || 0} ${selectedItem.unit}`}
+              </span>
+            )}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderReturnRow(materialReturn) {
+    const serialText = (materialReturn.serialNumbers || []).join(", ");
+    const noteText = serialText || materialReturn.notes || "";
+
+    return (
+      <li
+        key={materialReturn.id}
+        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+      >
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-foreground">
+            {materialReturn.item?.code ? (
+              <span className="font-stat mr-1.5 text-primary">
+                {materialReturn.item.code}
+              </span>
+            ) : null}
+            {materialReturn.item?.name || "Material"}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {`Dikembalikan ke: ${materialReturn.location?.name || "-"} · ${formatDateTime(materialReturn.createdAt)}`}
+            {materialReturn.processedByName
+              ? ` · oleh ${materialReturn.processedByName}`
+              : ""}
+            {noteText ? ` · ${noteText}` : ""}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <div className="text-right">
+            <p className="font-stat text-xs font-semibold text-foreground">
+              {materialReturn.quantity}{" "}
+              {materialReturn.item?.unit || ""}
+            </p>
+            <Badge variant="success" className="mt-0.5 text-[10px]">
+              Masuk gudang
+            </Badge>
+          </div>
+          {canEditMaterialNow ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Batalkan pengembalian material"
+              className="text-danger hover:bg-danger-soft"
+              disabled={removingReturnId === materialReturn.id}
+              onClick={() => handleRemoveReturn(materialReturn)}
+            >
+              {removingReturnId === materialReturn.id ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="size-3.5" />
+              )}
+            </Button>
+          ) : null}
+        </div>
+      </li>
+    );
+  }
+
+  function renderUsageRow(usage) {
+    const isReseller = usage.source === "RESELLER";
+    const isEditing = editingUsageId === usage.id;
+
+    if (isEditing && editRow) {
+      return (
+        <li key={usage.id} className="space-y-3 bg-muted/20 px-4 py-3">
+          <p className="text-xs font-semibold text-foreground">
+            Koreksi Material
+          </p>
+          {renderMaterialFields(
+            editRow,
+            (patch) => updateEditRow(patch),
+            {
+              ignoreSavedKey:
+                editRow.itemId && editRow.locationId
+                  ? `${editRow.itemId}:${editRow.locationId}`
+                  : null,
+            }
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCancelEdit}
+              disabled={materialSaving}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSaveEdit}
+              disabled={materialSaving}
+            >
+              {materialSaving ? "Menyimpan..." : "Simpan Perubahan"}
+            </Button>
+          </div>
+        </li>
+      );
+    }
+
+    return (
+      <li
+        key={usage.id}
+        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+      >
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-foreground">
+            {usage.item?.code ? (
+              <span className="font-stat mr-1.5 text-primary">
+                {usage.item.code}
+              </span>
+            ) : null}
+            {usage.item?.name || usage.materialName || "Material"}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {isReseller
+              ? `Gudang Reseller: ${usage.reseller?.name || usage.resellerName || usage.location?.name || "-"}`
+              : `Gudang Kantor: ${usage.location?.name || "-"}${usage.item?.categoryName ? ` · ${usage.item.categoryName}` : ""}`}
+            {usage.notes ? ` · ${usage.notes}` : ""}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <div className="text-right">
+            <p className="font-stat text-xs font-semibold text-foreground">
+              {usage.quantity} {usage.item?.unit || usage.unit || ""}
+            </p>
+            {isReseller ? (
+              <Badge variant="secondary" className="mt-0.5 text-[10px]">
+                Material Reseller
+              </Badge>
+            ) : (
+              <Badge
+                variant={usage.deductedAt ? "success" : "warning"}
+                className="mt-0.5 text-[10px]"
+              >
+                {usage.deductedAt ? "Sudah dikurangi" : "Belum dikurangi"}
+              </Badge>
+            )}
+          </div>
+          {canEditMaterialNow ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Ubah material"
+              className="text-muted-foreground hover:bg-muted"
+              disabled={materialSaving}
+              onClick={() => handleStartEdit(usage)}
+            >
+              <Pencil className="size-3.5" />
+            </Button>
+          ) : null}
+          {canEditMaterialNow ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Hapus material"
+              className="text-danger hover:bg-danger-soft"
+              disabled={removingUsageId === usage.id}
+              onClick={() => handleRemoveMaterial(usage.id)}
+            >
+              {removingUsageId === usage.id ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="size-3.5" />
+              )}
+            </Button>
+          ) : null}
+        </div>
+      </li>
+    );
+  }
+
+  function focusWorkNotes() {
+    setConfirmAction(null);
+    setWorkNotesHighlighted(true);
+
+    window.setTimeout(() => {
+      document
+        .getElementById("catatan-pekerjaan")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      window.setTimeout(() => {
+        workNotesRef.current?.focus({ preventScroll: true });
+      }, 450);
+    }, 50);
+
+    window.setTimeout(() => setWorkNotesHighlighted(false), 2500);
+  }
+
   async function handleAction() {
     if (!confirmAction) return;
+
+    const isCompleting = confirmAction === "complete";
+    if (isCompleting && !coords) {
+      setConfirmAction(null);
+      setActionError(
+        "Ambil lokasi (GPS) terlebih dahulu sebelum menyelesaikan tiket."
+      );
+      toast.error(
+        "Ambil lokasi (GPS) terlebih dahulu sebelum menyelesaikan tiket."
+      );
+      return;
+    }
+
+    if (
+      isCompleting &&
+      ticket.materialUsages.length === 0 &&
+      noMaterialConfirmed &&
+      !hasWorkNote
+    ) {
+      setActionError(
+        "Catatan Pekerjaan wajib diisi sebagai keterangan pekerjaan tanpa material. Contoh: SPLIS ULANG."
+      );
+      return;
+    }
 
     setActionLoading(true);
     setActionError("");
 
     try {
       const endpoint = confirmAction === "take" ? "take" : "complete";
-      const isCompleting = confirmAction === "complete";
       const response = await fetch(`/api/tickets/${ticket.id}/${endpoint}`, {
         method: "POST",
         ...(isCompleting
@@ -642,6 +1723,15 @@ export function TicketDetailView({
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 confirmNoMaterial: noMaterialConfirmed,
+                ...(noMaterialConfirmed && notes.trim()
+                  ? { generalNotes: notes.trim() }
+                  : {}),
+                ...(coords
+                  ? {
+                      latitude: Number(coords.lat),
+                      longitude: Number(coords.lng),
+                    }
+                  : {}),
               }),
             }
           : {}),
@@ -694,12 +1784,25 @@ export function TicketDetailView({
   }
 
   async function handleRemoveMaterial(usageId) {
+    if (requiresCorrectionReason && !correctionReason.trim()) {
+      toast.error("Isi alasan koreksi material terlebih dahulu.");
+      return;
+    }
+
     setRemovingUsageId(usageId);
 
     try {
       const response = await fetch(
         `/api/tickets/${ticket.id}/materials/${usageId}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            requiresCorrectionReason
+              ? { reason: correctionReason.trim() }
+              : {}
+          ),
+        }
       );
       const payload = await response.json();
 
@@ -709,6 +1812,13 @@ export function TicketDetailView({
       }
 
       toast.success("Material berhasil dihapus.");
+      if (requiresCorrectionReason) {
+        setCorrectionReason("");
+      }
+      if (editingUsageId === usageId) {
+        handleCancelEdit();
+      }
+      await refreshMaterialOptions();
       router.refresh();
     } catch {
       toast.error("Terjadi kesalahan saat menghapus material.");
@@ -737,10 +1847,13 @@ export function TicketDetailView({
             {canEditThisTicket ? (
               <Link
                 href={`/dashboard/tickets/${ticket.id}/edit`}
-                className={buttonVariants({
-                  variant: "outline",
-                  size: "default",
-                })}
+                className={cn(
+                  buttonVariants({
+                    variant: "outline",
+                    size: "default",
+                  }),
+                  "flex-1 justify-center sm:flex-none"
+                )}
               >
                 <Pencil className="size-4" />
                 Edit Tiket
@@ -749,6 +1862,7 @@ export function TicketDetailView({
             {canTakeNow ? (
               <Button
                 type="button"
+                className="flex-1 justify-center sm:flex-none"
                 onClick={() => {
                   setActionError("");
                   setConfirmAction("take");
@@ -761,6 +1875,7 @@ export function TicketDetailView({
             {canCompleteNow ? (
               <Button
                 type="button"
+                className="flex-1 justify-center sm:flex-none"
                 onClick={() => {
                   if (hasUnsavedDraftMaterial) {
                     toast.error(
@@ -780,23 +1895,83 @@ export function TicketDetailView({
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-8">
-          {ticket.type !== "TERMINASI" ? (
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
             <Card>
               <CardHeader>
                 <CardTitle>Informasi Pelanggan</CardTitle>
               </CardHeader>
-              <CardContent>
-                <dl className="grid gap-4 sm:grid-cols-2">
-                  <DetailRow label="NAMA" value={ticket.customerName} />
+              <CardContent className="p-4 sm:p-4">
+                <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+                  <DetailRow
+                    label="NAMA"
+                    value={
+                      ticket.customerName || ticket.customer?.name ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>
+                            {ticket.customerName || ticket.customer?.name}
+                          </span>
+                          <CopyTextButton
+                            value={
+                              ticket.customerName || ticket.customer?.name
+                            }
+                            label="Salin nama pelanggan"
+                            successMessage="Nama pelanggan disalin."
+                          />
+                        </span>
+                      ) : (
+                        "-"
+                      )
+                    }
+                  />
                   <DetailRow
                     label="TLP / WHATSAPP"
-                    value={ticket.customerPhone}
+                    value={
+                      (() => {
+                        const phone =
+                          ticket.customerPhone || ticket.customer?.phone || "";
+                        const isTicketTaken = ticket.status !== "BARU";
+                        const waHref = buildTechnicianOnTheWayWaHref({
+                          ...ticket,
+                          customerPhone: phone,
+                        });
+                        if (!waHref) return phone || "-";
+                        if (!isTicketTaken) {
+                          return (
+                            <span
+                              title="Ambil tiket terlebih dahulu untuk mengirim konfirmasi WA"
+                              aria-disabled="true"
+                              className={cn(
+                                buttonVariants({ variant: "outline", size: "xs" }),
+                                "inline-flex cursor-not-allowed gap-1.5 border-border bg-background font-medium tabular-nums text-muted-foreground opacity-70"
+                              )}
+                            >
+                              <MessageCircle className="size-3.5" />
+                              <span>{phone} — Konfirmasi melalui WA</span>
+                            </span>
+                          );
+                        }
+                        return (
+                          <a
+                            href={waHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Kirim konfirmasi WA teknisi menuju lokasi"
+                            className={cn(
+                              buttonVariants({ variant: "outline", size: "xs" }),
+                              "inline-flex gap-1.5 border-emerald-200 bg-emerald-50/70 font-medium tabular-nums text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                            )}
+                          >
+                            <MessageCircle className="size-3.5" />
+                            <span>{phone} — Konfirmasi melalui WA</span>
+                          </a>
+                        );
+                      })()
+                    }
                   />
                   <DetailRow
                     label="ALAMAT"
-                    value={ticket.customerAddress}
+                    value={ticket.customerAddress || ticket.customer?.address}
                     className="sm:col-span-2"
                   />
                   {ticket.type === "LAPORAN_KHUSUS" ? (
@@ -805,14 +1980,16 @@ export function TicketDetailView({
                       value={ticket.specialReport?.layanan || "-"}
                     />
                   ) : null}
-                  <DetailRow
-                    label="PAKET INTERNET"
-                    value={
-                      ticket.packageName || ticket.servicePackage?.name
-                        ? `${ticket.packageName || ticket.servicePackage?.name}${ticket.servicePackage?.speedMbps ? ` (${ticket.servicePackage.speedMbps} Mbps)` : ""}`
-                        : "-"
-                    }
-                  />
+                  {ticket.type !== "TERMINASI" ? (
+                    <DetailRow
+                      label="PAKET INTERNET"
+                      value={
+                        ticket.packageName || ticket.servicePackage?.name
+                          ? `${ticket.packageName || ticket.servicePackage?.name}${ticket.servicePackage?.speedMbps ? ` (${ticket.servicePackage.speedMbps} Mbps)` : ""}`
+                          : "-"
+                      }
+                    />
+                  ) : null}
                   {ticket.customer?.mapUrl ? (
                     <DetailRow
                       label="MAP"
@@ -823,7 +2000,6 @@ export function TicketDetailView({
                 </dl>
               </CardContent>
             </Card>
-          ) : null}
 
           <Card>
             <CardHeader>
@@ -832,13 +2008,170 @@ export function TicketDetailView({
                 <Badge variant="secondary">{ticket.typeLabel}</Badge>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3 p-4 sm:p-4">
               <TypeDetail ticket={ticket} />
+
+              <div className="border-t border-border pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Lokasi (Long / Lat)
+                    </p>
+                    {coords ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+                        <span className="tabular-nums">
+                          {coords.lat}, {coords.lng}
+                        </span>
+                        <CopyTextButton
+                          value={`${coords.lat}, ${coords.lng}`}
+                          label="Salin koordinat"
+                          successMessage="Koordinat disalin."
+                        />
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Belum ada koordinat yang diambil.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 justify-center sm:flex-none"
+                      onClick={handleGetLocation}
+                      disabled={locating}
+                    >
+                      {locating ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <MapPin className="size-3.5" />
+                      )}
+                      {locating ? "Mengambil Lokasi..." : "Ambil Lokasi (GPS)"}
+                    </Button>
+
+                    {coords ? (
+                      <a
+                        href={`https://www.google.com/maps?q=${coords.lat},${coords.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "flex-1 justify-center gap-1.5 text-primary sm:flex-none"
+                        )}
+                      >
+                        <MapPin className="size-3.5" />
+                        Buka di Google Maps
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+              <div>
+                <CardTitle>Foto Bukti</CardTitle>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Foto langsung dari kamera dengan frame koordinat dan jam.
+                  Bersifat opsional.
+                </p>
+              </div>
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+                <Badge variant="outline">
+                  {(ticket.evidences || []).length} foto
+                </Badge>
+                {canCaptureEvidence ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="w-full justify-center sm:w-auto"
+                    onClick={() => setEvidenceDialogOpen(true)}
+                  >
+                    <Camera className="size-4" />
+                    Ambil Foto
+                  </Button>
+                ) : null}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {(ticket.evidences || []).length === 0 ? (
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/25 px-4 py-6 text-center">
+                  <Camera className="size-6 text-muted-foreground" />
+                  <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+                    Belum ada foto bukti.
+                    {canCaptureEvidence
+                      ? " Ambil foto langsung dari kamera dengan tombol Ambil Foto."
+                      : " Foto bukti akan tampil di sini bila teknisi mengambilnya."}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  {(ticket.evidences || []).map((evidence) => {
+                    const canDeleteEvidence =
+                      evidence.uploadedById === currentUserId || isSuperAdmin;
+                    return (
+                      <div
+                        key={evidence.id}
+                        className="relative overflow-hidden rounded-xl border border-border bg-muted/20"
+                      >
+                        <a
+                          href={evidence.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={evidence.fileName}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={evidence.fileUrl}
+                            alt={evidence.fileName}
+                            loading="lazy"
+                            className="aspect-[4/3] w-full bg-black object-contain"
+                          />
+                        </a>
+                        {canDeleteEvidence ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Hapus ${evidence.fileName}`}
+                            className="absolute right-2 top-2 bg-black/55 text-white hover:bg-black/70 hover:text-white"
+                            disabled={deletingEvidenceId === evidence.id}
+                            onClick={() => handleDeleteEvidence(evidence)}
+                          >
+                            {deletingEvidenceId === evidence.id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="size-3.5" />
+                            )}
+                          </Button>
+                        ) : null}
+                        <div className="border-t border-border/70 bg-background/60 px-2.5 py-2">
+                          <p className="truncate text-[11px] font-medium text-foreground">
+                            {evidence.fileName}
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {formatDateTime(evidence.createdAt)}
+                            {evidence.uploadedBy?.name
+                              ? ` · ${evidence.uploadedBy.name}`
+                              : ""}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </CardContent>
           </Card>
 
           {(ticket.materialUsages.length > 0 ||
-            canManageMaterial ||
+            materialReturns.length > 0 ||
+            canEditMaterialNow ||
             canMutateInventory) && (
             <Card>
               <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
@@ -846,18 +2179,24 @@ export function TicketDetailView({
                   <CardTitle>Transaksi Penggunaan Material</CardTitle>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {ticket.status === "DONE"
-                      ? "Stok telah dikurangi dan tercatat pada riwayat transaksi inventaris."
+                      ? "Stok material gudang kantor telah dikurangi dan tercatat pada riwayat transaksi inventaris. Material reseller tidak mengurangi stok gudang kantor."
                       : "Pengisian material belum mengurangi stok. Stok baru dikurangi saat tiket berubah menjadi DONE."}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
                   <Badge variant="outline">
-                    {totalMaterialSummary.count} material
-                    {totalMaterialSummary.summaryText
-                      ? ` · ${totalMaterialSummary.summaryText}`
+                    Gudang: {totalMaterialSummary.office.count} item
+                    {totalMaterialSummary.office.summaryText
+                      ? ` · ${totalMaterialSummary.office.summaryText}`
                       : ""}
                   </Badge>
-                  {canManageMaterial ? (
+                  <Badge variant="outline">
+                    Reseller: {totalMaterialSummary.reseller.count} item
+                    {totalMaterialSummary.reseller.summaryText
+                      ? ` · ${totalMaterialSummary.reseller.summaryText}`
+                      : ""}
+                  </Badge>
+                  {canEditMaterialNow ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -881,98 +2220,101 @@ export function TicketDetailView({
                 {ticket.materialUsages.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-border bg-muted/25 px-4 py-3 text-xs text-muted-foreground">
                     Belum ada material yang dicatat pada tiket ini. Tambahkan
-                    material dari inventaris di bawah ini atau konfirmasi{" "}
-                    <strong>Tidak Menggunakan Material</strong>.
+                    material dari gudang kantor atau gudang reseller di bawah
+                    ini, atau selesaikan tiket dengan mencentang{" "}
+                    <strong>Tidak Menggunakan Material</strong> dan mengisi{" "}
+                    <strong>Catatan Pekerjaan</strong>.
                   </p>
-                ) : (
-                  <div className="overflow-hidden rounded-xl border border-border">
-                    <ul className="divide-y divide-border">
-                      {ticket.materialUsages.map((usage) => (
-                        <li
-                          key={usage.id}
-                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-foreground">
-                              {usage.item?.code ? (
-                                <span className="font-stat mr-1.5 text-primary">
-                                  {usage.item.code}
-                                </span>
-                              ) : null}
-                              {usage.item?.name || "Material"}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground">
-                              Gudang: {usage.location?.name || "-"}
-                              {usage.notes ? ` · ${usage.notes}` : ""}
-                            </p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2.5">
-                            <div className="text-right">
-                              <p className="font-stat text-xs font-semibold text-foreground">
-                                {usage.quantity} {usage.item?.unit || ""}
-                              </p>
-                              <Badge
-                                variant={
-                                  usage.deductedAt ? "success" : "warning"
-                                }
-                                className="mt-0.5 text-[10px]"
-                              >
-                                {usage.deductedAt
-                                  ? "Sudah dikurangi"
-                                  : "Belum dikurangi"}
-                              </Badge>
-                            </div>
-                            {canManageMaterial && !usage.deductedAt ? (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label="Hapus material"
-                                className="text-danger hover:bg-danger-soft"
-                                disabled={removingUsageId === usage.id}
-                                onClick={() => handleRemoveMaterial(usage.id)}
-                              >
-                                {removingUsageId === usage.id ? (
-                                  <Loader2 className="size-3.5 animate-spin" />
-                                ) : (
-                                  <Trash2 className="size-3.5" />
-                                )}
-                              </Button>
-                            ) : null}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-4 py-2.5 text-xs">
-                      <span className="font-medium text-muted-foreground">
-                        Total Material Digunakan
-                      </span>
-                      <span className="font-stat font-semibold text-foreground">
-                        {totalMaterialSummary.count} item (
-                        {totalMaterialSummary.summaryText})
-                      </span>
+                ) : null}
+
+                {officeUsages.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Material Gudang Kantor (GPN)
+                    </p>
+                    <div className="overflow-hidden rounded-xl border border-border">
+                      <ul className="divide-y divide-border">
+                        {officeUsages.map((usage) => renderUsageRow(usage))}
+                      </ul>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-4 py-2.5 text-xs">
+                        <span className="font-medium text-muted-foreground">
+                          Total Material Gudang
+                        </span>
+                        <span className="font-stat font-semibold text-foreground">
+                          {totalMaterialSummary.office.count} item
+                          {totalMaterialSummary.office.summaryText
+                            ? ` (${totalMaterialSummary.office.summaryText})`
+                            : ""}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                )}
+                ) : null}
 
-                {canManageMaterial ? (
+                {resellerUsages.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Material Gudang Reseller
+                    </p>
+                    <div className="overflow-hidden rounded-xl border border-border">
+                      <ul className="divide-y divide-border">
+                        {resellerUsages.map((usage) => renderUsageRow(usage))}
+                      </ul>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-4 py-2.5 text-xs">
+                        <span className="font-medium text-muted-foreground">
+                          Total Material Reseller
+                        </span>
+                        <span className="font-stat font-semibold text-foreground">
+                          {totalMaterialSummary.reseller.count} item
+                          {totalMaterialSummary.reseller.summaryText
+                            ? ` (${totalMaterialSummary.reseller.summaryText})`
+                            : ""}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                {requiresCorrectionReason && canCorrectMaterial ? (
+                  <div className="space-y-1 rounded-xl border border-amber-200 bg-warning-soft px-3.5 py-2.5">
+                    <label className="block text-xs font-semibold text-foreground">
+                      Alasan Koreksi Material (Wajib)
+                    </label>
+                    <input
+                      type="text"
+                      value={correctionReason}
+                      onChange={(event) =>
+                        setCorrectionReason(event.target.value)
+                      }
+                      placeholder="Contoh: salah input jumlah material"
+                      className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                    />
+                    <p className="text-[11px] text-warning">
+                      Perubahan setelah DONE hanya dapat dilakukan SUPER ADMIN dan
+                      akan tercatat pada audit serta riwayat transaksi stok.
+                    </p>
+                  </div>
+                ) : null}
+
+                {canEditMaterialNow ? (
                   <form
                     onSubmit={handleSaveMaterials}
                     className="space-y-3 border-t border-border pt-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-heading text-xs font-semibold uppercase tracking-wide text-foreground">
-                        Pilih Material dari Inventaris
+                        {requiresCorrectionReason
+                          ? "Tambah Material Setelah DONE"
+                          : "Tambah Material"}
                       </p>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={handleAddDraftRow}
-                        disabled={materialItems.length === 0}
                       >
                         <Plus className="size-3.5" />
-                        + Tambah Material
+                        + Tambah Baris
                       </Button>
                     </div>
 
@@ -982,163 +2324,44 @@ export function TicketDetailView({
                       </div>
                     ) : null}
 
-                    {materialItems.length === 0 ||
-                    materialLocations.length === 0 ? (
-                      <div className="rounded-xl border border-amber-200 bg-warning-soft px-3.5 py-2.5 text-xs text-warning">
-                        Data material atau gudang stock di Menu Material belum
-                        tersedia. Anda dapat menggunakan konfirmasi{" "}
-                        <strong>Tidak Menggunakan Material</strong> saat
-                        menyelesaikan tiket.
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {draftRows.map((row, index) => {
-                          const selectedItem = materialItems.find(
-                            (m) => m.id === row.itemId
-                          );
-                          const locationOptions = getLocationsForRow(
-                            row,
-                            index
-                          );
-                          const selectedStock =
-                            row.itemId && row.locationId
-                              ? balanceMap.get(
-                                  `${row.itemId}:${row.locationId}`
-                                ) ?? 0
-                              : null;
-
-                          return (
-                            <div
-                              key={row.key}
-                              className="space-y-3 rounded-xl border border-border bg-background/50 p-3.5"
+                    <div className="space-y-3">
+                      {draftRows.map((row, index) => (
+                        <div
+                          key={row.key}
+                          className="space-y-3 rounded-xl border border-border bg-background/50 p-3.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <Package className="size-3.5 text-primary" />
+                              Material #{index + 1}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              className="text-danger hover:bg-danger-soft"
+                              onClick={() => handleRemoveDraftRow(index)}
+                              aria-label={`Hapus baris material ${index + 1}`}
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                                  <Package className="size-3.5 text-primary" />
-                                  Material #{index + 1}
-                                </span>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="xs"
-                                  className="text-danger hover:bg-danger-soft"
-                                  onClick={() => handleRemoveDraftRow(index)}
-                                  aria-label={`Hapus baris material ${index + 1}`}
-                                >
-                                  <Trash2 className="size-3.5" />
-                                  Hapus
-                                </Button>
-                              </div>
+                              <Trash2 className="size-3.5" />
+                              Hapus
+                            </Button>
+                          </div>
 
-                              <div className="grid gap-3 sm:grid-cols-2">
-                                <div className="space-y-1">
-                                  <label className="block text-xs font-semibold text-foreground">
-                                    Material (Nama / Kode)
-                                  </label>
-                                  <SearchableCombobox
-                                    value={row.itemId}
-                                    onChange={(val) =>
-                                      handleSelectMaterial(index, val)
-                                    }
-                                    onSearchChange={handleMaterialSearchChange}
-                                    options={materialComboboxOptions}
-                                    loading={loadingMaterials}
-                                    placeholder="Cari nama atau kode material..."
-                                    searchPlaceholder="Ketik nama atau kode material..."
-                                    emptyText="Material tidak ditemukan."
-                                  />
-                                </div>
-
-                                <div className="space-y-1">
-                                  <label className="block text-xs font-semibold text-foreground">
-                                    Gudang Sumber Stok
-                                  </label>
-                                  <SearchableCombobox
-                                    value={row.locationId}
-                                    onChange={(val) =>
-                                      updateDraftRow(index, { locationId: val })
-                                    }
-                                    options={locationOptions}
-                                    disabled={!row.itemId}
-                                    placeholder={
-                                      row.itemId
-                                        ? "Pilih gudang stock..."
-                                        : "Pilih material dulu"
-                                    }
-                                    searchPlaceholder="Cari nama gudang stock..."
-                                    emptyText="Gudang stock tidak ditemukan."
-                                  />
-                                </div>
-
-                                <div className="space-y-1">
-                                  <label className="block text-xs font-semibold text-foreground">
-                                    Jumlah Pemakaian
-                                    {selectedItem
-                                      ? ` (${selectedItem.unit})`
-                                      : ""}
-                                  </label>
-                                  <input
-                                    type="number"
-                                    min="0.001"
-                                    step="0.001"
-                                    value={row.quantity}
-                                    onChange={(e) =>
-                                      updateDraftRow(index, {
-                                        quantity: e.target.value,
-                                      })
-                                    }
-                                    placeholder="0"
-                                    className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
-                                  />
-                                </div>
-
-                                <div className="space-y-1">
-                                  <label className="block text-xs font-semibold text-foreground">
-                                    Catatan (Opsional)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={row.notes}
-                                    onChange={(e) =>
-                                      updateDraftRow(index, {
-                                        notes: e.target.value,
-                                      })
-                                    }
-                                    placeholder="Contoh: Tarikan tiang ke rumah"
-                                    className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
-                                  />
-                                </div>
-                              </div>
-
-                              {selectedItem ? (
-                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-1.5 text-[11px]">
-                                  <span className="text-muted-foreground">
-                                    Satuan:{" "}
-                                    <strong className="text-foreground">
-                                      {selectedItem.unit}
-                                    </strong>
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      "font-semibold",
-                                      selectedStock !== null &&
-                                        Number(row.quantity || 0) >
-                                          selectedStock
-                                        ? "text-danger"
-                                        : "text-foreground"
-                                    )}
-                                  >
-                                    {row.locationId
-                                      ? `Stok tersedia di lokasi: ${selectedStock} ${selectedItem.unit}`
-                                      : `Total stok semua lokasi: ${itemTotalStockMap.get(selectedItem.id) || 0} ${selectedItem.unit}`}
-                                  </span>
-                                </div>
-                              ) : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                          {renderMaterialFields(
+                            row,
+                            (patch) => {
+                              if (Object.prototype.hasOwnProperty.call(patch, "source")) {
+                                handleChangeSource(index, patch.source);
+                                return;
+                              }
+                              updateDraftRow(index, patch);
+                            },
+                            { rowIndex: index }
+                          )}
+                        </div>
+                      ))}
+                    </div>
 
                     {materialError ? (
                       <div
@@ -1150,47 +2373,337 @@ export function TicketDetailView({
                       </div>
                     ) : null}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      {ticket.materialUsages.length === 0 ? (
-                        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background/60 px-3 py-2 text-xs">
-                          <input
-                            type="checkbox"
-                            checked={noMaterialConfirmed}
-                            onChange={(event) =>
-                              setNoMaterialConfirmed(event.target.checked)
-                            }
-                            className="size-4 accent-[var(--brand)]"
-                          />
-                          <span className="font-medium text-foreground">
-                            Tidak Menggunakan Material
-                          </span>
-                        </label>
-                      ) : (
-                        <span />
-                      )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Material Baru
+                      </span>
 
-                      {materialItems.length > 0 &&
-                      materialLocations.length > 0 ? (
+                      <Button
+                        type="submit"
+                        size="sm"
+                        className="w-full justify-center sm:w-auto"
+                        disabled={materialSaving}
+                      >
+                        {materialSaving ? (
+                          <>
+                            <Loader2 className="size-3.5 animate-spin" />
+                            Menyimpan...
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="size-3.5" />
+                            Simpan Material
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
+
+                <div className="space-y-3 border-t border-border pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-heading text-xs font-semibold uppercase tracking-wide text-foreground">
+                        Pengembalian Material
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Material yang dibawa kembali ke gudang kantor (mis.
+                        modem lama hasil pergantian) akan menambah stok
+                        gudang tujuan.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">
+                        {materialReturns.length} pengembalian
+                      </Badge>
+                      {canEditMaterialNow ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setReturnError("");
+                            setReturnFormOpen((prev) => !prev);
+                          }}
+                        >
+                          <Undo2 className="size-3.5" />
+                          Kembalikan Material
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {materialReturns.length > 0 ? (
+                    <div className="overflow-hidden rounded-xl border border-border">
+                      <ul className="divide-y divide-border">
+                        {materialReturns.map((materialReturn) =>
+                          renderReturnRow(materialReturn)
+                        )}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="rounded-xl border border-dashed border-border bg-muted/25 px-4 py-3 text-xs text-muted-foreground">
+                      Belum ada material yang dikembalikan dari tiket ini.
+                    </p>
+                  )}
+
+                  {canEditMaterialNow && returnFormOpen ? (
+                    <form
+                      onSubmit={handleSaveReturn}
+                      className="space-y-3 rounded-xl border border-border bg-background/50 p-3.5"
+                    >
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Undo2 className="size-3.5 text-primary" />
+                        Form Pengembalian Material
+                      </p>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <label className="block text-xs font-semibold text-foreground">
+                            Material yang Dikembalikan
+                          </label>
+                          <SearchableCombobox
+                            value={returnDraft.itemId}
+                            onChange={(val) =>
+                              setReturnDraft((prev) => ({
+                                ...prev,
+                                itemId: val,
+                                notes: "",
+                              }))
+                            }
+                            onSearchChange={handleMaterialSearchChange}
+                            options={returnItemComboboxOptions}
+                            loading={loadingMaterials}
+                            placeholder="Cari material yang dikembalikan..."
+                            searchPlaceholder="Ketik nama atau kode material..."
+                            emptyText="Material tidak ditemukan."
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-xs font-semibold text-foreground">
+                            Gudang Tujuan
+                          </label>
+                          <SearchableCombobox
+                            value={returnDraft.locationId}
+                            onChange={(val) =>
+                              setReturnDraft((prev) => ({
+                                ...prev,
+                                locationId: val,
+                              }))
+                            }
+                            options={returnLocationComboboxOptions}
+                            placeholder="Pilih gudang kantor tujuan..."
+                            searchPlaceholder="Cari nama gudang kantor..."
+                            emptyText="Gudang kantor tidak ditemukan."
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-xs font-semibold text-foreground">
+                            Terkait Pemakaian (Opsional)
+                          </label>
+                          <select
+                            value={returnDraft.sourceUsageId}
+                            onChange={(event) =>
+                              setReturnDraft((prev) => ({
+                                ...prev,
+                                sourceUsageId: event.target.value,
+                              }))
+                            }
+                            className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                          >
+                            <option value="">Tanpa kaitan pemakaian</option>
+                            {ticket.materialUsages.map((usage) => (
+                              <option key={usage.id} value={usage.id}>
+                                {usage.item?.name || usage.materialName || "Material"} ({usage.quantity} {usage.item?.unit || ""})
+                                {usage.notes ? ` · SN: ${usage.notes}` : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-xs font-semibold text-foreground">
+                            Jumlah Dikembalikan
+                            {(() => {
+                              const selected = materialItems.find(
+                                (item) => item.id === returnDraft.itemId
+                              );
+                              return selected ? ` (${selected.unit})` : "";
+                            })()}
+                          </label>
+                          <input
+                            type="number"
+                            min="0.001"
+                            step="0.001"
+                            value={returnDraft.quantity}
+                            onChange={(event) =>
+                              setReturnDraft((prev) => ({
+                                ...prev,
+                                quantity: event.target.value,
+                              }))
+                            }
+                            placeholder="0"
+                            className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                          />
+                        </div>
+
+                        {(() => {
+                          const selected = materialItems.find(
+                            (item) => item.id === returnDraft.itemId
+                          );
+                          const isModemReturn =
+                            selected?.name?.toLowerCase().includes("modem") ||
+                            selected?.categoryName
+                              ?.toLowerCase()
+                              .includes("modem");
+
+                          if (!isModemReturn) {
+                            return (
+                              <div className="space-y-1 sm:col-span-2">
+                                <label className="block text-xs font-semibold text-foreground">
+                                  Catatan / Kondisi Barang (Opsional)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={returnDraft.notes}
+                                  onChange={(event) =>
+                                    setReturnDraft((prev) => ({
+                                      ...prev,
+                                      notes: event.target.value,
+                                    }))
+                                  }
+                                  placeholder="Contoh: modem lama hasil pergantian, kondisi baik"
+                                  className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                                />
+                              </div>
+                            );
+                          }
+
+                          const qty = Number(returnDraft.quantity);
+                          const snCount =
+                            Number.isInteger(qty) && qty > 0
+                              ? Math.min(qty, 100)
+                              : 1;
+                          const snValues = String(returnDraft.notes || "")
+                            .split(/[,\n]/)
+                            .map((serial) => serial.trim());
+
+                          return (
+                            <div className="space-y-1.5 sm:col-span-2">
+                              <label className="block text-xs font-semibold text-foreground">
+                                SN Modem yang Dikembalikan (Wajib — {snCount} unit)
+                              </label>
+                              <div className="grid gap-2 sm:grid-cols-2">
+                                {Array.from({ length: snCount }).map(
+                                  (_, snIndex) => (
+                                    <input
+                                      key={snIndex}
+                                      type="text"
+                                      value={snValues[snIndex] || ""}
+                                      onChange={(event) => {
+                                        const next = Array.from(
+                                          { length: snCount },
+                                          (_, i) => snValues[i] || ""
+                                        );
+                                        next[snIndex] = event.target.value;
+                                        setReturnDraft((prev) => ({
+                                          ...prev,
+                                          notes: next.join(", "),
+                                        }));
+                                      }}
+                                      placeholder={`SN Modem ${snIndex + 1} (contoh: ZTEG12345678)`}
+                                      aria-label={`SN Modem dikembalikan unit ${snIndex + 1}`}
+                                      className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                                    />
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </div>
+
+                      {returnError ? (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2 text-xs text-danger"
+                        >
+                          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                          <span>{returnError}</span>
+                        </div>
+                      ) : null}
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setReturnError("");
+                            setReturnFormOpen(false);
+                          }}
+                          disabled={returnSaving}
+                        >
+                          Batal
+                        </Button>
                         <Button
                           type="submit"
                           size="sm"
-                          disabled={materialSaving}
+                          disabled={returnSaving}
                         >
-                          {materialSaving ? (
+                          {returnSaving ? (
                             <>
                               <Loader2 className="size-3.5 animate-spin" />
                               Menyimpan...
                             </>
                           ) : (
                             <>
-                              <Plus className="size-3.5" />
-                              Simpan Material
+                              <Undo2 className="size-3.5" />
+                              Simpan Pengembalian
                             </>
                           )}
                         </Button>
-                      ) : null}
+                      </div>
+                    </form>
+                  ) : null}
+                </div>
+
+                {ticket.status === "DONE" && canCorrectMaterial && ticket.noMaterialNote ? (
+                  <div className="space-y-2 border-t border-border pt-3">
+                    <p className="text-xs font-semibold text-foreground">
+                      Koreksi Catatan Tidak Menggunakan Material
+                    </p>
+                    <textarea
+                      value={noMaterialNoteDraft}
+                      onChange={(event) =>
+                        setNoMaterialNoteDraft(event.target.value)
+                      }
+                      rows={3}
+                      className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                    />
+                    <input
+                      type="text"
+                      value={noMaterialNoteReason}
+                      onChange={(event) =>
+                        setNoMaterialNoteReason(event.target.value)
+                      }
+                      placeholder="Alasan koreksi catatan (wajib)"
+                      className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                    />
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleSaveNoMaterialNote}
+                        disabled={savingNoMaterialNote}
+                      >
+                        {savingNoMaterialNote
+                          ? "Menyimpan..."
+                          : "Simpan Catatan"}
+                      </Button>
                     </div>
-                  </form>
+                  </div>
                 ) : null}
 
                 {ticket.status === "DONE" && canMutateInventory ? (
@@ -1203,6 +2716,7 @@ export function TicketDetailView({
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="w-full justify-center sm:w-auto"
                       onClick={() => setCorrectionOpen(true)}
                     >
                       <ArrowLeftRight className="size-3.5" />
@@ -1214,7 +2728,14 @@ export function TicketDetailView({
             </Card>
           )}
 
-          <Card>
+          <Card
+            id="catatan-pekerjaan"
+            className={
+              workNotesHighlighted
+                ? "scroll-mt-24 ring-2 ring-primary/40 transition-shadow"
+                : "scroll-mt-24 transition-shadow"
+            }
+          >
             <CardHeader>
               <CardTitle>Catatan Pekerjaan</CardTitle>
             </CardHeader>
@@ -1222,16 +2743,18 @@ export function TicketDetailView({
               {canEditNotes ? (
                 <>
                   <textarea
+                    ref={workNotesRef}
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
                     rows={4}
-                    placeholder="Tulis progres atau keterangan pekerjaan..."
+                    placeholder="Tulis progres atau keterangan pekerjaan... Contoh: SPLIS ULANG"
                     className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
                   />
                   <div className="flex justify-end">
                     <Button
                       type="button"
                       size="sm"
+                      className="w-full justify-center sm:w-auto"
                       onClick={handleSaveNotes}
                       disabled={savingNotes}
                     >
@@ -1241,46 +2764,16 @@ export function TicketDetailView({
                 </>
               ) : (
                 <p className="whitespace-pre-line text-sm text-muted-foreground">
-                  {ticket.generalNotes || "Belum ada catatan pekerjaan."}
+                  {ticket.generalNotes ||
+                    ticket.noMaterialNote ||
+                    "Belum ada catatan pekerjaan."}
                 </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Aktivitas Tiket</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0 sm:p-0">
-              {ticket.activities.length === 0 ? (
-                <EmptyState icon={Clock} title="Belum ada aktivitas" />
-              ) : (
-                <ul className="divide-y divide-border">
-                  {ticket.activities.map((activity) => (
-                    <li key={activity.id} className="px-4 py-3 sm:px-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground">
-                          {activity.action}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {formatDateTime(activity.createdAt)}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {activity.actor?.name || "Sistem"}
-                        {activity.description
-                          ? ` · ${activity.description}`
-                          : ""}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
               )}
             </CardContent>
           </Card>
         </div>
 
-        <div className="space-y-5 lg:col-span-4">
+        <div className="lg:col-span-4">
           <Card>
             <CardHeader>
               <CardTitle>Status &amp; Pelaksana</CardTitle>
@@ -1296,18 +2789,64 @@ export function TicketDetailView({
                   value={ticket.periodLabel || ticket.periodKey}
                 />
                 <DetailRow label="TGL" value={formatDate(ticket.ticketDate)} />
-                <DetailRow
-                  label="TEKNISI"
-                  value={activeAssignment?.technician?.name || "Belum diambil"}
-                />
-                <DetailRow
-                  label="DIAMBIL"
-                  value={formatDateTime(activeAssignment?.acceptedAt)}
-                />
-                <DetailRow
-                  label="SELESAI"
-                  value={formatDateTime(activeAssignment?.completedAt)}
-                />
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Teknisi Pelaksana
+                  </p>
+                  {visibleAssignments.length === 0 ? (
+                    <p className="text-sm text-foreground">Belum diambil</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {visibleAssignments.map((assignment) => (
+                        <li
+                          key={assignment.id}
+                          className="rounded-lg border border-border bg-muted/20 px-3 py-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {assignment.technician?.name || "-"}
+                            </span>
+                            <Badge
+                              variant={
+                                assignment.status === "DIAMBIL"
+                                  ? "success"
+                                  : assignment.status === "SELESAI"
+                                    ? "secondary"
+                                    : "warning"
+                              }
+                              className="shrink-0 text-[10px]"
+                            >
+                              {assignment.status === "DIAMBIL"
+                                ? "Diambil"
+                                : assignment.status === "SELESAI"
+                                  ? "Selesai"
+                                  : "Ditugaskan"}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {assignment.status === "SELESAI"
+                              ? `Selesai ${formatDateTime(assignment.completedAt)}`
+                              : assignment.acceptedAt
+                                ? `Diambil ${formatDateTime(assignment.acceptedAt)}`
+                                : "Menunggu diambil"}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {canAssignTechnicians ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setAddTechnicianOpen(true)}
+                    >
+                      <UserPlus className="size-4" />
+                      Tambah Teknisi
+                    </Button>
+                  ) : null}
+                </div>
                 <DetailRow
                   label="DIBUAT OLEH"
                   value={ticket.createdBy?.name || "-"}
@@ -1320,6 +2859,38 @@ export function TicketDetailView({
             </CardContent>
           </Card>
         </div>
+
+        <Card className="lg:col-span-8 lg:col-start-1 lg:row-start-2">
+          <CardHeader>
+            <CardTitle>Aktivitas Tiket</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0 sm:p-0">
+            {ticket.activities.length === 0 ? (
+              <EmptyState icon={Clock} title="Belum ada aktivitas" />
+            ) : (
+              <ul className="divide-y divide-border">
+                {ticket.activities.map((activity) => (
+                  <li key={activity.id} className="px-4 py-3 sm:px-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        {activity.action}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {formatDateTime(activity.createdAt)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {activity.actor?.name || "Sistem"}
+                      {activity.description
+                        ? ` · ${activity.description}`
+                        : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <ConfirmDialog
@@ -1344,7 +2915,7 @@ export function TicketDetailView({
         title="Selesaikan Tiket Ini?"
         description={
           ticket.materialUsages.length === 0
-            ? "Tiket belum memiliki pemakaian material. Centang konfirmasi Tidak Menggunakan Material untuk melanjutkan."
+            ? "Tiket belum memiliki pemakaian material. Centang konfirmasi Tidak Menggunakan Material dan pastikan Catatan Pekerjaan sudah terisi untuk melanjutkan."
             : "Pastikan pekerjaan dan pemakaian material sudah benar. Status tiket akan menjadi DONE dan stok material terkait akan dikurangi."
         }
         confirmLabel="Selesaikan Tiket"
@@ -1352,32 +2923,145 @@ export function TicketDetailView({
         loading={actionLoading}
         errorMessage={actionError}
         confirmDisabled={
-          ticket.materialUsages.length === 0 && !noMaterialConfirmed
+          ticket.materialUsages.length === 0 &&
+          (!noMaterialConfirmed || !hasWorkNote)
         }
         onConfirm={handleAction}
       >
         {ticket.materialUsages.length === 0 ? (
-          <label className="mt-3 flex items-start gap-2.5 rounded-xl border border-border bg-background/60 p-3 text-xs">
-            <input
-              type="checkbox"
-              checked={noMaterialConfirmed}
-              onChange={(event) =>
-                setNoMaterialConfirmed(event.target.checked)
-              }
-              className="mt-0.5 size-4 accent-[var(--brand)]"
-            />
-            <span>
-              <strong className="block text-foreground">
-                Tidak Menggunakan Material
-              </strong>
-              <span className="text-muted-foreground">
-                Saya mengonfirmasi pekerjaan tiket ini diselesaikan tanpa
-                pemakaian material.
+          <div className="mt-3 space-y-3 overflow-hidden rounded-xl border border-border bg-background/60 p-3 text-xs">
+            <label className="flex items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={noMaterialConfirmed}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setNoMaterialConfirmed(checked);
+                  if (checked) {
+                    focusWorkNotes();
+                  }
+                }}
+                className="mt-0.5 size-4 accent-[var(--brand)]"
+              />
+              <span>
+                <strong className="block text-foreground">
+                  Tidak Menggunakan Material
+                </strong>
+                <span className="text-muted-foreground">
+                  Saya mengonfirmasi pekerjaan tiket ini diselesaikan tanpa
+                  pemakaian material.
+                </span>
               </span>
-            </span>
-          </label>
-        ) : null}
+            </label>
+
+            {noMaterialConfirmed ? (
+              <button
+                type="button"
+                onClick={focusWorkNotes}
+                className="w-full rounded-lg bg-background px-3 py-2 text-left text-[11px] leading-relaxed text-muted-foreground transition hover:ring-2 hover:ring-primary/30"
+              >
+                <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <Pencil className="size-3.5" />
+                  {hasWorkNote
+                    ? "Lihat Catatan Pekerjaan"
+                    : "Isi Catatan Pekerjaan"}
+                </span>
+                <span className="mt-0.5 block">
+                  Keterangan pekerjaan diambil dari{" "}
+                  <strong className="text-foreground">
+                    Catatan Pekerjaan
+                  </strong>
+                  .{" "}
+                  {hasWorkNote
+                    ? "Catatan Pekerjaan sudah terisi dan akan disimpan bersama penyelesaian tiket."
+                    : "Isi Catatan Pekerjaan terlebih dahulu (contoh: SPLIS ULANG) sebelum menyelesaikan tiket."}
+                </span>
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <div className="mt-3 space-y-2 rounded-xl border border-border bg-background/60 p-3 text-xs">
+            <p className="font-semibold text-foreground">
+              Tinjauan Pemakaian Material
+            </p>
+            <div className="max-h-44 space-y-2 overflow-y-auto pr-1">
+              {officeUsages.length > 0 ? (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Gudang Kantor (GPN) ·{" "}
+                    {totalMaterialSummary.office.count} item
+                  </p>
+                  <ul className="mt-0.5 space-y-0.5 text-foreground">
+                    {officeUsages.map((usage) => (
+                      <li key={`review-office-${usage.id}`}>
+                        {usage.item?.code ? `${usage.item.code} — ` : ""}
+                        {usage.item?.name || usage.materialName || "Material"}
+                        {usage.location?.name
+                          ? ` (${usage.location.name})`
+                          : ""}{" "}
+                        · {usage.quantity} {usage.item?.unit || ""}
+                      </li>
+                    ))}
+                  </ul>
+                  {totalMaterialSummary.office.summaryText ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      Total: {totalMaterialSummary.office.summaryText}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {resellerUsages.length > 0 ? (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Gudang Reseller · {totalMaterialSummary.reseller.count} item
+                  </p>
+                  <ul className="mt-0.5 space-y-0.5 text-foreground">
+                    {resellerUsages.map((usage) => (
+                      <li key={`review-reseller-${usage.id}`}>
+                        {usage.item?.code ? `${usage.item.code} — ` : ""}
+                        {usage.item?.name || usage.materialName || "Material"}
+                        {usage.reseller?.name ||
+                        usage.resellerName ||
+                        usage.location?.name
+                          ? ` (${usage.reseller?.name || usage.resellerName || usage.location?.name})`
+                          : ""}{" "}
+                        · {usage.quantity} {usage.item?.unit || usage.unit || ""}
+                      </li>
+                    ))}
+                  </ul>
+                  {totalMaterialSummary.reseller.summaryText ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      Total: {totalMaterialSummary.reseller.summaryText}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Stok material gudang kantor akan dikurangi saat tiket
+              diselesaikan. Material reseller tidak mengurangi stok gudang kantor.
+            </p>
+          </div>
+        )}
       </ConfirmDialog>
+
+      <AddTechnicianDialog
+        open={addTechnicianOpen}
+        onOpenChange={setAddTechnicianOpen}
+        ticketId={ticket.id}
+        assignedTechnicianIds={visibleAssignments.map((a) => a.technicianId)}
+        onSaved={() => router.refresh()}
+      />
+
+      <TicketEvidenceCamera
+        open={evidenceDialogOpen}
+        onOpenChange={setEvidenceDialogOpen}
+        ticketId={ticket.id}
+        ticketNumber={ticket.ticketNumber}
+        initialCoords={coords}
+        onSaved={() => router.refresh()}
+      />
 
       {canMutateInventory && correctionOptions ? (
         <InventoryMutationDialog

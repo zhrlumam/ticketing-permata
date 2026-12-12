@@ -47,6 +47,16 @@ enum InventoryTransactionType {
   PENYESUAIAN_KELUAR
 }
 
+enum MaterialSource {
+  GUDANG_KANTOR
+  RESELLER
+}
+
+enum StockLocationType {
+  KANTOR
+  RESELLER
+}
+
 enum ServiceCategory {
   RENDAH
   SEDANG
@@ -97,6 +107,8 @@ model User {
   email            String             @unique
   password         String
   phone            String?
+  avatarPath       String?
+  avatarMimeType   String?
   isActive         Boolean            @default(true)
 
   roleId           String             @db.Uuid
@@ -110,6 +122,11 @@ model User {
   uploadedReports       FinanceReport[]
   auditLogs             AuditLog[]
   inventoryTransactions InventoryTransaction[]
+  noMaterialNotes       Ticket[]           @relation("TicketNoMaterialNoteBy")
+  packageChangedSpecialReports TicketSpecialReport[] @relation("SpecialReportPackageChanger")
+  materialUsageRecords  TicketMaterialUsage[] @relation("TicketMaterialUsageCreator")
+  processedMaterialReturns TicketMaterialReturn[] @relation("TicketMaterialReturnProcessor")
+  ticketEvidences       TicketEvidence[]
 
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
@@ -130,6 +147,7 @@ model Partner {
 
   salesTickets    Ticket[] @relation("TicketSalesPartner")
   executorTickets Ticket[] @relation("TicketExecutorPartner")
+  materialUsages  TicketMaterialUsage[]
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -168,6 +186,8 @@ model Reseller {
   areas               ResellerArea[]
   customers           Customer[]
   installationTickets TicketInstallation[]
+  stockLocations      StockLocation[]
+  materialUsages      TicketMaterialUsage[]
 
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
@@ -237,6 +257,8 @@ model ServicePackage {
   customers   Customer[]
   services    CustomerService[]
   tickets     Ticket[]
+  specialReportFrom TicketSpecialReport[] @relation("SpecialReportFromPackage")
+  specialReportTo   TicketSpecialReport[] @relation("SpecialReportToPackage")
 
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -279,6 +301,7 @@ model ServiceItem {
   name      String
   category  ServiceCategory?
   isActive  Boolean          @default(true)
+  specialReports TicketSpecialReport[]
 
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
@@ -331,8 +354,15 @@ model Ticket {
   // Pembuat tiket
   createdById       String       @db.Uuid
 
-  generalNotes      String?
-  completedAt       DateTime?
+  generalNotes         String?
+  completedAt          DateTime?
+  completionLatitude   Float?
+  completionLongitude  Float?
+  completionLocationAt DateTime?
+
+  noMaterialNote       String?
+  noMaterialNoteAt     DateTime?
+  noMaterialNoteById   String?  @db.Uuid
 
   customer          Customer?       @relation(fields: [customerId], references: [id])
   customerService   CustomerService? @relation(fields: [customerServiceId], references: [id])
@@ -342,6 +372,7 @@ model Ticket {
   executorPartner   Partner? @relation("TicketExecutorPartner", fields: [executorPartnerId], references: [id])
 
   createdBy         User @relation("TicketCreator", fields: [createdById], references: [id])
+  noMaterialNoteBy  User? @relation("TicketNoMaterialNoteBy", fields: [noMaterialNoteById], references: [id])
 
   specialReport     TicketSpecialReport?
   installation      TicketInstallation?
@@ -351,6 +382,8 @@ model Ticket {
   assignments       TicketAssignment[]
   activities        TicketActivity[]
   materialUsages    TicketMaterialUsage[]
+  materialReturns   TicketMaterialReturn[]
+  evidences         TicketEvidence[]
   inventoryTransactions InventoryTransaction[]
   notifications     Notification[]
 
@@ -365,6 +398,7 @@ model Ticket {
   @@index([salesPartnerId])
   @@index([executorPartnerId])
   @@index([createdById])
+  @@index([noMaterialNoteById])
 }
 
 // ======================================================
@@ -384,7 +418,24 @@ model TicketSpecialReport {
   cs         String?
   keterangan String?
 
-  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  // Perubahan paket untuk layanan Upgrade/Downgrade: paket awal tersimpan
+  // sebagai snapshot, paket tujuan dipilih saat tiket dibuat, dan paket
+  // pelanggan diterapkan (packageChangedAt/By) saat tiket DONE.
+  fromPackageId      String?   @db.Uuid
+  fromPackageName    String?
+  toPackageId        String?   @db.Uuid
+  toPackageName      String?
+  packageChangedAt   DateTime?
+  packageChangedById String?   @db.Uuid
+  serviceItemId      String?   @db.Uuid
+  modemReturnNotes   String?
+  modemReturnStatus  String?
+
+  ticket           Ticket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  fromPackage      ServicePackage?  @relation("SpecialReportFromPackage", fields: [fromPackageId], references: [id], onDelete: SetNull)
+  toPackage        ServicePackage?  @relation("SpecialReportToPackage", fields: [toPackageId], references: [id], onDelete: SetNull)
+  packageChangedBy User?            @relation("SpecialReportPackageChanger", fields: [packageChangedById], references: [id], onDelete: SetNull)
+  serviceItem      ServiceItem?     @relation(fields: [serviceItemId], references: [id], onDelete: SetNull)
 }
 
 // ======================================================
@@ -568,6 +619,7 @@ model InventoryItem {
   balances     InventoryBalance[]
   transactions InventoryTransaction[]
   ticketUsages TicketMaterialUsage[]
+  ticketReturns TicketMaterialReturn[]
 
   createdAt    DateTime                @default(now())
   updatedAt    DateTime                @updatedAt
@@ -587,16 +639,22 @@ model StockLocation {
   name                 String
   description          String?
   isActive             Boolean               @default(true)
+  type                 StockLocationType     @default(KANTOR)
+  resellerId           String?               @db.Uuid
 
+  reseller             Reseller?             @relation(fields: [resellerId], references: [id], onDelete: SetNull)
   balances             InventoryBalance[]
   transactionsFrom     InventoryTransaction[] @relation("TransactionFromLocation")
   transactionsTo       InventoryTransaction[] @relation("TransactionToLocation")
   ticketMaterialUsages TicketMaterialUsage[]
+  ticketMaterialReturns TicketMaterialReturn[] @relation("TicketMaterialReturnToLocation")
 
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
 
   @@index([name])
+  @@index([type])
+  @@index([resellerId])
 }
 
 // ======================================================
@@ -636,7 +694,7 @@ model InventoryTransaction {
   toLocationId    String?                  @db.Uuid
 
   ticketId        String?                  @db.Uuid
-  ticketUsageId   String?                  @unique @db.Uuid
+  ticketUsageId   String?                  @db.Uuid
 
   referenceNumber String?
   notes           String?
@@ -650,9 +708,11 @@ model InventoryTransaction {
   ticket          Ticket?                  @relation(fields: [ticketId], references: [id])
   ticketUsage     TicketMaterialUsage?     @relation(fields: [ticketUsageId], references: [id])
   createdBy       User?                    @relation(fields: [createdById], references: [id])
+  materialReturn  TicketMaterialReturn?    @relation("TicketMaterialReturnTransaction")
 
   @@index([itemId, createdAt])
   @@index([ticketId])
+  @@index([ticketUsageId])
   @@index([type])
   @@index([createdById])
 }
@@ -664,24 +724,106 @@ model InventoryTransaction {
 model TicketMaterialUsage {
   id                    String                @id @default(uuid()) @db.Uuid
   ticketId              String                @db.Uuid
-  itemId                String                @db.Uuid
-  locationId            String                @db.Uuid
+  source                MaterialSource        @default(GUDANG_KANTOR)
+
+  itemId                String?               @db.Uuid
+  locationId            String?               @db.Uuid
+  partnerId             String?               @db.Uuid
+  resellerId            String?               @db.Uuid
+  createdById           String?               @db.Uuid
+
+  partnerName           String?
+  resellerName          String?
+  materialName          String?
+  unit                  String?
 
   quantity              Decimal               @db.Decimal(14, 3)
   notes                 String?
   deductedAt            DateTime?
 
   ticket                Ticket                @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  item                  InventoryItem         @relation(fields: [itemId], references: [id])
-  location              StockLocation         @relation(fields: [locationId], references: [id])
-  inventoryTransaction  InventoryTransaction?
+  item                  InventoryItem?        @relation(fields: [itemId], references: [id])
+  location              StockLocation?        @relation(fields: [locationId], references: [id])
+  partner               Partner?              @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  reseller              Reseller?             @relation(fields: [resellerId], references: [id], onDelete: SetNull)
+  createdBy             User?                 @relation("TicketMaterialUsageCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  inventoryTransactions InventoryTransaction[]
+  materialReturns       TicketMaterialReturn[] @relation("TicketMaterialReturnSourceUsage")
+
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 
   @@index([ticketId])
+  @@index([ticketId, source])
   @@index([itemId, locationId])
+  @@index([partnerId])
+  @@index([resellerId])
+  @@index([createdById])
 }
 
 // ======================================================
-// 20. FINANCE REPORT / ARSIP KEUANGAN BULANAN
+// 19b. TICKET MATERIAL RETURN / PENGEMBALIAN MATERIAL
+// Material dari tiket yang dikembalikan teknisi ke gudang kantor,
+// misalnya modem lama hasil pergantian. Pengembalian menambah saldo
+// stok gudang tujuan dan tercatat sebagai transaksi STOK_MASUK.
+// SN modem yang dikembalikan disimpan pada notes.
+// ======================================================
+
+model TicketMaterialReturn {
+  id                     String    @id @default(uuid()) @db.Uuid
+  ticketId               String    @db.Uuid
+  itemId                 String    @db.Uuid
+  toLocationId           String    @db.Uuid
+  sourceUsageId          String?   @db.Uuid
+  quantity               Decimal   @db.Decimal(14, 3)
+  serialNumbers          Json?
+  conditionNotes         String?
+  returnReason           String?
+  idempotencyKey         String?   @unique
+  inventoryTransactionId String?   @unique @db.Uuid
+  processedAt            DateTime?
+  processedById          String?   @db.Uuid
+
+  ticket               Ticket                @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  item                 InventoryItem         @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  toLocation           StockLocation         @relation("TicketMaterialReturnToLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+  sourceUsage          TicketMaterialUsage?  @relation("TicketMaterialReturnSourceUsage", fields: [sourceUsageId], references: [id], onDelete: SetNull)
+  inventoryTransaction InventoryTransaction? @relation("TicketMaterialReturnTransaction", fields: [inventoryTransactionId], references: [id], onDelete: SetNull)
+  processedBy          User?                 @relation("TicketMaterialReturnProcessor", fields: [processedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ticketId])
+  @@index([itemId])
+  @@index([toLocationId])
+  @@index([sourceUsageId])
+}
+
+// ======================================================
+// 20. TICKET EVIDENCE / FOTO BUKTI TIKET
+// Foto diambil langsung dari kamera dengan frame koordinat
+// dan jam yang tertempel pada gambar. Bersifat opsional.
+// ======================================================
+
+model TicketEvidence {
+  id           String   @id @default(uuid()) @db.Uuid
+  ticketId     String   @db.Uuid
+  fileName     String
+  mimeType     String
+  fileSize     Int
+  storagePath  String
+  uploadedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  ticket     Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  uploadedBy User?  @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+}
+
+// ======================================================
+// 21. FINANCE REPORT / ARSIP KEUANGAN BULANAN
 // Hanya Admin yang boleh mengelola melalui backend.
 // Tidak ada tabel pembayaran pelanggan.
 // ======================================================
@@ -758,4 +900,5 @@ model AuditLog {
 
   @@index([userId, createdAt])
   @@index([entity, entityId])
+  @@index([createdAt])
 }

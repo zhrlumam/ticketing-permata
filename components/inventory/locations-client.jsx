@@ -26,7 +26,11 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-export function LocationsClient({ initialLocations, canManageInventory }) {
+export function LocationsClient({
+  initialLocations,
+  resellerOptions = [],
+  canManageInventory,
+}) {
   const toast = useToast();
   const [locations, setLocations] = useState(initialLocations);
   const [search, setSearch] = useState("");
@@ -61,7 +65,10 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
       (loc) =>
         loc.name.toLowerCase().includes(q) ||
         (loc.code && loc.code.toLowerCase().includes(q)) ||
-        (loc.description && loc.description.toLowerCase().includes(q))
+        (loc.description && loc.description.toLowerCase().includes(q)) ||
+        (loc.resellerName &&
+          loc.resellerName.toLowerCase().includes(q)) ||
+        (loc.typeLabel && loc.typeLabel.toLowerCase().includes(q))
     );
   }, [locations, search]);
 
@@ -75,7 +82,7 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
       <PageHeader
         eyebrow="Inventory"
         title="Gudang Stock"
-        description="Kelola titik penyimpanan stok material seperti Kantor, MGR, Server, Gudang Mitra, dan Teknisi."
+        description="Kelola titik penyimpanan stok material seperti Kantor, MGR, Server, Gudang Mitra, dan Teknisi. Gudang reseller tidak memiliki saldo stok."
         actions={
           canManageInventory ? (
             <Button type="button" onClick={() => setCreateOpen(true)}>
@@ -160,9 +167,21 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
                     </p>
                   ) : null}
                   <div className="flex items-center justify-between pt-1">
-                    <Badge variant="outline">
-                      {loc.balancesCount} material tersimpan
-                    </Badge>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge
+                        variant={loc.type === "RESELLER" ? "secondary" : "outline"}
+                      >
+                        {loc.typeLabel || (loc.type === "RESELLER" ? "Reseller" : "Kantor")}
+                        {loc.type === "RESELLER" && loc.resellerName
+                          ? `: ${loc.resellerName}`
+                          : ""}
+                      </Badge>
+                      <Badge variant="outline">
+                        {loc.type === "RESELLER"
+                          ? "Tanpa saldo stok"
+                          : `${loc.balancesCount} material tersimpan`}
+                      </Badge>
+                    </div>
                     {canManageInventory ? (
                       <Button
                         type="button"
@@ -185,6 +204,7 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
                   <TableRow>
                     <TableHead>Kode</TableHead>
                     <TableHead>Nama Gudang</TableHead>
+                    <TableHead>Jenis Gudang</TableHead>
                     <TableHead>Deskripsi</TableHead>
                     <TableHead>Material Tercatat</TableHead>
                     <TableHead>Status</TableHead>
@@ -202,13 +222,34 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
                       <TableCell className="font-semibold text-foreground">
                         {loc.name}
                       </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            loc.type === "RESELLER" ? "secondary" : "outline"
+                          }
+                        >
+                          {loc.typeLabel ||
+                            (loc.type === "RESELLER" ? "Reseller" : "Kantor")}
+                        </Badge>
+                        {loc.type === "RESELLER" && loc.resellerName ? (
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            {loc.resellerName}
+                          </p>
+                        ) : null}
+                      </TableCell>
                       <TableCell className="max-w-md truncate text-xs text-muted-foreground">
                         {loc.description || "-"}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline">
-                          {loc.balancesCount} material
-                        </Badge>
+                        {loc.type === "RESELLER" ? (
+                          <span className="text-xs text-muted-foreground">
+                            Tanpa saldo stok
+                          </span>
+                        ) : (
+                          <Badge variant="outline">
+                            {loc.balancesCount} material
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell>
                         <StatusBadge isActive={loc.isActive} />
@@ -241,6 +282,7 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
             open={createOpen}
             onOpenChange={setCreateOpen}
             mode="create"
+            resellerOptions={resellerOptions}
             onSuccess={(_created, msg) => refresh(msg)}
           />
           <StockLocationDialog
@@ -250,6 +292,7 @@ export function LocationsClient({ initialLocations, canManageInventory }) {
             }}
             mode="edit"
             location={editTarget}
+            resellerOptions={resellerOptions}
             onSuccess={(_updated, msg) => refresh(msg)}
           />
         </>

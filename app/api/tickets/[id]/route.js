@@ -7,7 +7,12 @@ import {
 } from "@/lib/api-response";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
-import { getTicketDetail, updateTicketNotes, updateTicket } from "@/lib/ticket-service";
+import {
+  forceDeleteTicket,
+  getTicketDetail,
+  updateTicketNotes,
+  updateTicket,
+} from "@/lib/ticket-service";
 import {
   createTicketSchema,
   updateTicketNotesSchema,
@@ -130,5 +135,39 @@ export async function PUT(request, context) {
     });
   } catch (err) {
     return handleApiError(err, "Gagal memperbarui tiket.");
+  }
+}
+
+export async function DELETE(request, context) {
+  const { user: actor, error } = await authorizeApi(
+    PERMISSIONS.TICKETS_VIEW_ALL
+  );
+  if (error) {
+    return error;
+  }
+
+  const { id } = await context.params;
+  const parsedId = uuidParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error);
+  }
+
+  try {
+    const result = await forceDeleteTicket({
+      actor,
+      ticketId: parsedId.data,
+      meta: getRequestMeta(request),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message:
+        result.restoredMaterialCount > 0
+          ? `Tiket ${result.ticketNumber} berhasil dihapus paksa dan ${result.restoredMaterialCount} material dikembalikan ke stok.`
+          : `Tiket ${result.ticketNumber} berhasil dihapus paksa.`,
+      data: result,
+    });
+  } catch (err) {
+    return handleApiError(err, "Gagal menghapus paksa tiket.");
   }
 }

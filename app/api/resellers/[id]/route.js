@@ -73,10 +73,14 @@ export async function DELETE(request, context) {
     return validationErrorResponse(parsedId.error);
   }
 
+  const force =
+    new URL(request.url).searchParams.get("force") === "true";
+
   try {
     const deleted = await deleteResellerWithAudit({
       actor,
       resellerId: parsedId.data,
+      force,
       meta: getRequestMeta(request),
     });
 

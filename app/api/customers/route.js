@@ -27,6 +27,8 @@ export async function GET(request) {
     search: sp.get("search") ?? undefined,
     page: sp.get("page") ?? undefined,
     limit: sp.get("limit") ?? undefined,
+    sortBy: sp.get("sortBy") ?? undefined,
+    sortOrder: sp.get("sortOrder") ?? undefined,
   });
 
   if (!parsedQuery.success) {

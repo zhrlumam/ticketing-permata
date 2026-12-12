@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Eye,
   Loader2,
   Map,
@@ -12,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Store,
+  Trash2,
   Upload,
   UserCheck,
   Users,
@@ -19,7 +23,12 @@ import {
 } from "lucide-react";
 import { CustomerFormDialog } from "@/components/customers/customer-dialogs";
 import { CustomerImportDialog } from "@/components/customers/customer-import-dialog";
-import { Pagination, SearchInput } from "@/components/shared/data-controls";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  FilterDropdown,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import {
@@ -60,6 +69,9 @@ export function CustomersClient({
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(initialData.pagination?.limit ?? 10);
+  const [sortBy, setSortBy] = useState("name");
+  const [sortOrder, setSortOrder] = useState("asc");
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -67,6 +79,9 @@ export function CustomersClient({
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const isFirstRender = useRef(true);
 
@@ -78,14 +93,23 @@ export function CustomersClient({
   }, [search]);
 
   const fetchCustomers = useCallback(
-    async ({ targetPage, targetSearch, signal }) => {
+    async ({
+      targetPage,
+      targetLimit,
+      targetSearch,
+      targetSortBy,
+      targetSortOrder,
+      signal,
+    }) => {
       setLoading(true);
       setErrorMessage("");
 
       try {
         const params = new URLSearchParams({
           page: String(targetPage),
-          limit: "10",
+          limit: String(targetLimit),
+          sortBy: targetSortBy || "name",
+          sortOrder: targetSortOrder || "asc",
         });
         if (targetSearch) {
           params.set("search", targetSearch);
@@ -123,12 +147,25 @@ export function CustomersClient({
     const controller = new AbortController();
     fetchCustomers({
       targetPage: page,
+      targetLimit: limit,
       targetSearch: debouncedSearch,
+      targetSortBy: sortBy,
+      targetSortOrder: sortOrder,
       signal: controller.signal,
     });
 
     return () => controller.abort();
-  }, [page, debouncedSearch, fetchCustomers]);
+  }, [page, limit, debouncedSearch, sortBy, sortOrder, fetchCustomers]);
+
+  function handleSort(column) {
+    if (sortBy === column) {
+      setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(column);
+      setSortOrder(column === "package" ? "desc" : "asc");
+    }
+    setPage(1);
+  }
 
   function refreshCurrentList(message) {
     if (message) {
@@ -136,7 +173,10 @@ export function CustomersClient({
     }
     fetchCustomers({
       targetPage: page,
+      targetLimit: limit,
       targetSearch: debouncedSearch,
+      targetSortBy: sortBy,
+      targetSortOrder: sortOrder,
     });
   }
 
@@ -194,33 +234,59 @@ export function CustomersClient({
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex-1 sm:max-w-md">
-            <SearchInput
-              value={search}
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Show</span>
+            <FilterDropdown
+              value={String(limit)}
               onChange={(e) => {
-                setSearch(e.target.value);
+                setLimit(Number(e.target.value));
                 setPage(1);
               }}
-              onClear={() => {
-                setSearch("");
-                setPage(1);
-              }}
-              placeholder="Cari nama, nomor WhatsApp, reseller, atau area..."
-              ariaLabel="Cari pelanggan"
+              ariaLabel="Jumlah data per halaman"
+              disabled={loading}
+              className="w-20"
+              options={[
+                { value: "10", label: "10" },
+                { value: "20", label: "20" },
+                { value: "40", label: "40" },
+                { value: "50", label: "50" },
+                { value: "100", label: "100" },
+              ]}
             />
+            <span>entries</span>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="default"
-            onClick={() => refreshCurrentList()}
-            disabled={loading}
-            className="w-full sm:w-auto"
-          >
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            Muat Ulang
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Search:</span>
+              <SearchInput
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                onClear={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                placeholder="Cari nama, nomor WhatsApp, reseller, atau area..."
+                ariaLabel="Cari pelanggan"
+                className="w-full sm:w-72"
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              onClick={() => refreshCurrentList()}
+              disabled={loading}
+              className="w-full sm:w-auto"
+            >
+              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+              Muat Ulang
+            </Button>
+          </div>
         </div>
 
         {errorMessage ? (
@@ -327,15 +393,31 @@ export function CustomersClient({
                       Detail
                     </Link>
                     {canManageCustomers ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditTarget(customer)}
-                      >
-                        <Pencil className="size-3.5" />
-                        Edit
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditTarget(customer)}
+                        >
+                          <Pencil className="size-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Hapus pelanggan ${customer.name}`}
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => {
+                            setDeleteError("");
+                            setDeleteTarget(customer);
+                          }}
+                        >
+                          <Trash2 className="size-3.5" />
+                          Hapus
+                        </Button>
+                      </>
                     ) : null}
                   </div>
                 </div>
@@ -343,23 +425,57 @@ export function CustomersClient({
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block">
-              <Table>
+            <div className="hidden md:block [&>div]:overflow-x-hidden">
+              <Table className="w-full table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Nama Pelanggan</TableHead>
+                    <TableHead>
+                      <button
+                        type="button"
+                        onClick={() => handleSort("name")}
+                        className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground transition-colors hover:text-primary"
+                      >
+                        <span>Nama Pelanggan</span>
+                        {sortBy === "name" ? (
+                          sortOrder === "asc" ? (
+                            <ArrowUp className="size-3.5 text-primary" />
+                          ) : (
+                            <ArrowDown className="size-3.5 text-primary" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="size-3.5 text-muted-foreground" />
+                        )}
+                      </button>
+                    </TableHead>
                     <TableHead>Reseller</TableHead>
                     <TableHead>Area</TableHead>
-                    <TableHead>Paket</TableHead>
-                    <TableHead>Nomor WhatsApp</TableHead>
-                    <TableHead>Alamat</TableHead>
-                    <TableHead className="text-right">Aksi</TableHead>
+                    <TableHead>
+                      <button
+                        type="button"
+                        onClick={() => handleSort("package")}
+                        className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground transition-colors hover:text-primary"
+                      >
+                        <span>Paket</span>
+                        {sortBy === "package" ? (
+                          sortOrder === "asc" ? (
+                            <ArrowUp className="size-3.5 text-primary" />
+                          ) : (
+                            <ArrowDown className="size-3.5 text-primary" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="size-3.5 text-muted-foreground" />
+                        )}
+                      </button>
+                    </TableHead>
+                    <TableHead className="w-[15%]">Nomor WhatsApp</TableHead>
+                    <TableHead className="w-[18%]">Alamat</TableHead>
+                    <TableHead className="w-[180px] text-right">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {customers.map((customer) => (
                     <TableRow key={customer.id}>
-                      <TableCell>
+                      <TableCell className="whitespace-normal break-words">
                         <Link
                           href={`/dashboard/customers/${customer.id}`}
                           className="font-semibold text-foreground transition-colors hover:text-primary"
@@ -403,7 +519,7 @@ export function CustomersClient({
                       <TableCell className="text-xs text-foreground">
                         {customer.phone || "-"}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
+                      <TableCell className="truncate text-xs text-muted-foreground">
                         {customer.address || "-"}
                       </TableCell>
                       <TableCell className="text-right">
@@ -419,15 +535,31 @@ export function CustomersClient({
                             Detail
                           </Link>
                           {canManageCustomers ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              onClick={() => setEditTarget(customer)}
-                            >
-                              <Pencil className="size-3.5" />
-                              Edit
-                            </Button>
+                            <>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => setEditTarget(customer)}
+                              >
+                                <Pencil className="size-3.5" />
+                                Edit
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                aria-label={`Hapus pelanggan ${customer.name}`}
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => {
+                                  setDeleteError("");
+                                  setDeleteTarget(customer);
+                                }}
+                              >
+                                <Trash2 className="size-3.5" />
+                                Hapus
+                              </Button>
+                            </>
                           ) : null}
                         </div>
                       </TableCell>
@@ -444,6 +576,7 @@ export function CustomersClient({
           totalPages={pagination.totalPages}
           totalItems={pagination.total}
           currentCount={customers.length}
+          limit={limit}
           itemLabel="pelanggan"
           loading={loading}
           onPageChange={setPage}
@@ -477,6 +610,47 @@ export function CustomersClient({
             resellers={resellers}
             onSuccess={(_updated, msg) => refreshCurrentList(msg)}
           />
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(open) => {
+              if (!open) setDeleteTarget(null);
+            }}
+            title="Hapus Pelanggan?"
+            description={
+              deleteTarget
+                ? `Pelanggan "${deleteTarget.name}" akan dihapus permanen dari data pelanggan.`
+                : ""
+            }
+            confirmLabel="Hapus"
+            variant="destructive"
+            loading={deleteLoading}
+            errorMessage={deleteError}
+            onConfirm={async () => {
+              if (!deleteTarget) return;
+              setDeleteLoading(true);
+              setDeleteError("");
+              try {
+                const res = await fetch(`/api/customers/${deleteTarget.id}`, {
+                  method: "DELETE",
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success) {
+                  throw new Error(json.message || "Gagal menghapus pelanggan.");
+                }
+                const deletedId = deleteTarget.id;
+                setCustomers((prev) =>
+                  prev.filter((item) => item.id !== deletedId)
+                );
+                setDeleteTarget(null);
+                refreshCurrentList(json.message);
+              } catch (err) {
+                setDeleteError(err.message || "Gagal menghapus pelanggan.");
+              } finally {
+                setDeleteLoading(false);
+              }
+            }}
+          />
         </>
       ) : null}
 
@@ -487,7 +661,13 @@ export function CustomersClient({
           onSuccess={(msg) => {
             toast.success(msg);
             setPage(1);
-            fetchCustomers({ targetPage: 1, targetSearch: debouncedSearch });
+            fetchCustomers({
+              targetPage: 1,
+              targetLimit: limit,
+              targetSearch: debouncedSearch,
+              targetSortBy: sortBy,
+              targetSortOrder: sortOrder,
+            });
           }}
         />
       ) : null}

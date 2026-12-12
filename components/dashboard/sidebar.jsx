@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandIdentity } from "@/components/shared/brand-identity";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -222,7 +223,7 @@ export function SidebarContent({
       {/* Navigation */}
       <nav
         aria-label="Navigasi dashboard"
-        className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+        className="scrollbar-hide flex-1 space-y-5 overflow-y-auto px-3 py-4"
       >
         {navGroups.map((group) => (
           <div key={group.id}>
@@ -260,9 +261,11 @@ export function SidebarContent({
             collapsed && "justify-center"
           )}
         >
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xs font-bold text-primary">
-            {user.name.slice(0, 2).toUpperCase()}
-          </div>
+          <UserAvatar
+            name={user.name}
+            avatarUrl={user.avatarUrl}
+            className="size-8 rounded-xl"
+          />
           {!collapsed ? (
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-foreground">

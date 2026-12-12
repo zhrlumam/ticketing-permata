@@ -49,6 +49,7 @@ async function DashboardLayoutGuard({ children }) {
     id: user.id,
     name: user.name,
     email: user.email,
+    avatarUrl: user.avatarUrl || null,
     roleName: user.roleName,
   };
 

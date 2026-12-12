@@ -32,13 +32,14 @@ async function MaterialUsageReportContent({ searchParams }) {
     ? requestedPeriod
     : getCurrentPeriodKey();
   const type = firstValue(params?.type) || "all";
+  const source = firstValue(params?.source) || "all";
   const search = String(firstValue(params?.search) || "").trim().slice(0, 100);
   const page = Math.max(Number(firstValue(params?.page)) || 1, 1);
 
   const [periodOptions, data, summary] = await Promise.all([
     getTicketPeriods(),
-    listMaterialUsageReport({ periodKey, type, search, page }),
-    getMaterialUsageSummary({ periodKey, type, search }),
+    listMaterialUsageReport({ periodKey, type, search, source, page }),
+    getMaterialUsageSummary({ periodKey, type, search, source }),
   ]);
 
   return (

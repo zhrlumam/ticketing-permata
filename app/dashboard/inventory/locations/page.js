@@ -3,6 +3,7 @@ import { LocationsClient } from "@/components/inventory/locations-client";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { listStockLocations } from "@/lib/inventory-service";
 import { hasPermission, requirePermission } from "@/lib/permissions";
+import { listResellerOptions } from "@/lib/reseller-service";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 
 export const metadata = {
@@ -12,11 +13,15 @@ export const metadata = {
 async function LocationsContent() {
   const actor = await requirePermission(PERMISSIONS.INVENTORY_VIEW);
   const canManageInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE);
-  const initialLocations = await listStockLocations();
+  const [initialLocations, resellerOptions] = await Promise.all([
+    listStockLocations(),
+    listResellerOptions(),
+  ]);
 
   return (
     <LocationsClient
       initialLocations={initialLocations}
+      resellerOptions={resellerOptions}
       canManageInventory={canManageInventory}
     />
   );

@@ -386,7 +386,7 @@ export function InventoryItemsClient({
                         {item.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {item.category?.name || "-"} · Satuan: {item.unit}
+                        {item.categoryName || item.category?.name || "-"} · Satuan: {item.unit}
                       </p>
                     </div>
                     <StatusBadge isActive={item.isActive} />
@@ -403,7 +403,7 @@ export function InventoryItemsClient({
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {item.balances.map((b) => (
                           <Badge key={b.id} variant="outline" className="text-[10px]">
-                            {b.location?.name}: {b.quantity} {item.unit}
+                            {b.locationName || b.location?.name}: {b.quantity} {item.unit}
                           </Badge>
                         ))}
                       </div>
@@ -484,7 +484,7 @@ export function InventoryItemsClient({
                         </p>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {item.category?.name || "-"}
+                        {item.categoryName || item.category?.name || "-"}
                       </TableCell>
                       <TableCell>
                         {item.balances.length === 0 ? (
@@ -503,7 +503,7 @@ export function InventoryItemsClient({
                                   variant={low ? "warning" : "outline"}
                                   className="text-[11px]"
                                 >
-                                  {b.location?.name}: {b.quantity} {item.unit}
+                                  {b.locationName || b.location?.name}: {b.quantity} {item.unit}
                                 </Badge>
                               );
                             })}

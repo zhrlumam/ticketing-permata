@@ -184,4 +184,11 @@
   .surface-interactive {
     @apply rounded-[14px] border border-border bg-card transition-colors duration-150 hover:border-primary/40;
   }
+  .scrollbar-hide {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
 }

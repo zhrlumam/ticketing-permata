@@ -113,11 +113,15 @@ export function Pagination({
   totalPages,
   totalItems,
   currentCount,
+  limit,
   itemLabel = "data",
   loading = false,
   onPageChange,
   className,
 }) {
+  const startEntry = totalItems === 0 || currentCount === 0 ? 0 : (page - 1) * (limit || 0) + 1;
+  const endEntry = totalItems === 0 || currentCount === 0 ? 0 : startEntry + currentCount - 1;
+
   return (
     <div
       className={cn(
@@ -125,12 +129,30 @@ export function Pagination({
         className
       )}
     >
-      <span>
-        <strong className="font-semibold text-foreground">{currentCount}</strong>{" "}
-        dari{" "}
-        <strong className="font-semibold text-foreground">{totalItems}</strong>{" "}
-        {itemLabel}
-      </span>
+      {limit ? (
+        <span>
+          Showing{" "}
+          <strong className="font-semibold text-foreground">
+            {startEntry.toLocaleString("en-US")}
+          </strong>{" "}
+          to{" "}
+          <strong className="font-semibold text-foreground">
+            {endEntry.toLocaleString("en-US")}
+          </strong>{" "}
+          of{" "}
+          <strong className="font-semibold text-foreground">
+            {totalItems.toLocaleString("en-US")}
+          </strong>{" "}
+          entries
+        </span>
+      ) : (
+        <span>
+          <strong className="font-semibold text-foreground">{currentCount}</strong>{" "}
+          dari{" "}
+          <strong className="font-semibold text-foreground">{totalItems}</strong>{" "}
+          {itemLabel}
+        </span>
+      )}
 
       <div className="flex items-center gap-1.5">
         <Button

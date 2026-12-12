@@ -16,10 +16,10 @@ export function DialogContent({ className, children, maxWidth = "max-w-lg" }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-[2px] transition-opacity" />
-      <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-3 sm:items-center sm:p-4">
+      <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-4">
         <DialogPrimitive.Popup
           className={cn(
-            "relative w-full rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-[0_16px_40px_rgba(15,23,42,0.14)] outline-none sm:p-6",
+            "relative my-auto max-h-[calc(100dvh-24px)] w-full overflow-y-auto rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-[0_16px_40px_rgba(15,23,42,0.14)] outline-none sm:p-6",
             maxWidth,
             className
           )}

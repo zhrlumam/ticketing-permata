@@ -30,19 +30,21 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
-function buildPageHref({ periodKey, type, search }, page) {
+function buildPageHref({ periodKey, type, search, source }, page) {
   const params = new URLSearchParams();
   params.set("period", periodKey);
   if (type && type !== "all") params.set("type", type);
+  if (source && source !== "all") params.set("source", source);
   if (search) params.set("search", search);
   params.set("page", String(page));
   return `/dashboard/reports/material-usage?${params.toString()}`;
 }
 
-function buildExportHref({ periodKey, type, search }) {
+function buildExportHref({ periodKey, type, search, source }) {
   const params = new URLSearchParams();
   params.set("period", periodKey);
   if (type && type !== "all") params.set("type", type);
+  if (source && source !== "all") params.set("source", source);
   if (search) params.set("search", search);
   return `/api/reports/material-usage/export?${params.toString()}`;
 }
@@ -53,8 +55,8 @@ export function MaterialUsageReport({
   periodLabel,
   periodOptions,
 }) {
-  const { items, pagination, periodKey, type, search } = data;
-  const exportHref = buildExportHref({ periodKey, type, search });
+  const { items, pagination, periodKey, type, search, source } = data;
+  const exportHref = buildExportHref({ periodKey, type, search, source });
 
   return (
     <div className="space-y-5">
@@ -81,6 +83,7 @@ export function MaterialUsageReport({
           periodKey={periodKey}
           type={type}
           search={search}
+          source={source}
         />
 
         <CardContent className="space-y-4 p-4 sm:p-5">
@@ -146,6 +149,12 @@ export function MaterialUsageReport({
                 <Badge variant="warning">
                   {summary.pendingCount} belum dikurangi
                 </Badge>
+                <Badge variant="outline">
+                  Kantor: {summary.officeCount || 0} baris
+                </Badge>
+                <Badge variant="secondary">
+                  Reseller: {summary.resellerCount || 0} baris
+                </Badge>
               </div>
             </div>
           </div>
@@ -158,7 +167,11 @@ export function MaterialUsageReport({
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {summary.topMaterials.map((item) => (
                   <Badge key={item.itemId} variant="secondary">
-                    {item.name}: {item.total} {item.unit}
+                    {item.name}
+                    {item.resellerName ? ` (${item.resellerName})` : ""}
+                    {item.source === "RESELLER" ? " · Reseller" : ""}
+                    {item.source === "GUDANG_KANTOR" ? " · Kantor" : ""}:{" "}
+                    {item.total} {item.unit}
                   </Badge>
                 ))}
               </div>
@@ -236,26 +249,37 @@ export function MaterialUsageReport({
                             {item.itemCode || "-"}
                           </span>
                           {item.itemName}
-                          {item.categoryName ? (
+                          {item.resellerName ? (
+                            <span className="ml-1 text-muted-foreground">
+                              · {item.resellerName}
+                            </span>
+                          ) : item.categoryName ? (
                             <span className="ml-1 text-muted-foreground">
                               · {item.categoryName}
                             </span>
                           ) : null}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {item.locationName}
+                          {item.locationName ||
+                            (item.source === "RESELLER"
+                              ? "Gudang Reseller"
+                              : "-")}
                         </TableCell>
                         <TableCell className="whitespace-nowrap font-stat text-xs font-semibold text-foreground">
                           {item.quantity} {item.itemUnit}
                         </TableCell>
                         <TableCell>
-                          <Badge
-                            variant={item.isDeducted ? "success" : "warning"}
-                          >
-                            {item.isDeducted
-                              ? "Sudah dikurangi"
-                              : "Belum dikurangi"}
-                          </Badge>
+                          {item.source === "RESELLER" ? (
+                            <Badge variant="secondary">Material Reseller</Badge>
+                          ) : (
+                            <Badge
+                              variant={item.isDeducted ? "success" : "warning"}
+                            >
+                              {item.isDeducted
+                                ? "Sudah dikurangi"
+                                : "Belum dikurangi"}
+                            </Badge>
+                          )}
                         </TableCell>
                         <TableCell className="max-w-48 truncate text-xs text-muted-foreground">
                           {item.notes || "-"}
@@ -279,11 +303,17 @@ export function MaterialUsageReport({
                       <Badge variant="secondary">
                         {item.ticketTypeLabel}
                       </Badge>
-                      <Badge
-                        variant={item.isDeducted ? "success" : "warning"}
-                      >
-                        {item.isDeducted ? "Sudah dikurangi" : "Belum dikurangi"}
-                      </Badge>
+                      {item.source === "RESELLER" ? (
+                        <Badge variant="secondary">Material Reseller</Badge>
+                      ) : (
+                        <Badge
+                          variant={item.isDeducted ? "success" : "warning"}
+                        >
+                          {item.isDeducted
+                            ? "Sudah dikurangi"
+                            : "Belum dikurangi"}
+                        </Badge>
+                      )}
                     </div>
 
                     <p className="truncate text-sm font-medium text-foreground">
@@ -298,9 +328,17 @@ export function MaterialUsageReport({
                         {item.itemName}
                       </p>
                       <p className="mt-0.5 text-muted-foreground">
-                        {item.quantity} {item.itemUnit} · {item.locationName}
+                        {item.quantity} {item.itemUnit} ·{" "}
+                        {item.locationName ||
+                          (item.source === "RESELLER"
+                            ? "Gudang Reseller"
+                            : "-")}
                       </p>
-                      {item.categoryName ? (
+                      {item.resellerName ? (
+                        <p className="mt-0.5 text-muted-foreground">
+                          Reseller: {item.resellerName}
+                        </p>
+                      ) : item.categoryName ? (
                         <p className="mt-0.5 text-muted-foreground">
                           Kategori: {item.categoryName}
                         </p>
@@ -334,7 +372,7 @@ export function MaterialUsageReport({
               <div className="flex items-center gap-1.5">
                 <Link
                   href={buildPageHref(
-                    { periodKey, type, search },
+                    { periodKey, type, search, source },
                     Math.max(1, pagination.page - 1)
                   )}
                   aria-disabled={pagination.page <= 1}
@@ -347,7 +385,7 @@ export function MaterialUsageReport({
                 </Link>
                 <Link
                   href={buildPageHref(
-                    { periodKey, type, search },
+                    { periodKey, type, search, source },
                     Math.min(pagination.totalPages, pagination.page + 1)
                   )}
                   aria-disabled={pagination.page >= pagination.totalPages}

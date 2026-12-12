@@ -26,6 +26,7 @@ export async function GET(request) {
     ? requestedPeriod
     : getCurrentPeriodKey();
   const type = params.get("type") || "all";
+  const source = params.get("source") || "all";
   const search = (params.get("search") || "").trim().slice(0, 100);
 
   try {
@@ -33,6 +34,7 @@ export async function GET(request) {
       periodKey,
       type,
       search,
+      source,
     });
 
     const workbook = new ExcelJS.Workbook();
@@ -53,6 +55,8 @@ export async function GET(request) {
       { header: "Nama Material", key: "itemName", width: 28 },
       { header: "Kategori", key: "categoryName", width: 18 },
       { header: "Gudang", key: "locationName", width: 20 },
+      { header: "Sumber", key: "sourceLabel", width: 18 },
+      { header: "Reseller", key: "resellerName", width: 20 },
       { header: "Jumlah", key: "quantity", width: 12 },
       { header: "Satuan", key: "itemUnit", width: 10 },
       { header: "Status Stok", key: "status", width: 18 },
@@ -81,11 +85,20 @@ export async function GET(request) {
             : "Belum diambil",
         itemCode: row.itemCode || "-",
         itemName: row.itemName,
-        categoryName: row.categoryName || "-",
-        locationName: row.locationName,
+        categoryName:
+          row.categoryName ||
+          (row.resellerName ? `Reseller: ${row.resellerName}` : "-"),
+        locationName: row.locationName || "-",
+        sourceLabel: row.sourceLabel || "-",
+        resellerName: row.resellerName || "-",
         quantity: row.quantity,
         itemUnit: row.itemUnit,
-        status: row.isDeducted ? "Sudah dikurangi" : "Belum dikurangi",
+        status:
+          row.source === "RESELLER"
+            ? "Material Reseller"
+            : row.isDeducted
+              ? "Sudah dikurangi"
+              : "Belum dikurangi",
         notes: row.notes || "-",
       });
     }
@@ -93,7 +106,7 @@ export async function GET(request) {
     worksheet.views = [{ state: "frozen", ySplit: 1 }];
     worksheet.autoFilter = {
       from: "A1",
-      to: "N1",
+      to: "P1",
     };
 
     const buffer = await workbook.xlsx.writeBuffer();

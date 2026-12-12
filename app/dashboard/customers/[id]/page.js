@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   MapPin,
+  Package,
   Phone,
   Store,
   Ticket,
   Wifi,
 } from "lucide-react";
+import { CopyTextButton } from "@/components/customers/copy-text-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { DetailSkeleton } from "@/components/shared/skeletons";
 import { EmptyState } from "@/components/shared/states";
@@ -39,6 +41,17 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
+function formatWaHref(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return null;
+  const normalized = digits.startsWith("0")
+    ? `62${digits.slice(1)}`
+    : digits.startsWith("62")
+      ? digits
+      : `62${digits}`;
+  return `https://wa.me/${normalized}`;
+}
+
 async function CustomerDetailContent({ params }) {
   const actor = await requirePermission(PERMISSIONS.CUSTOMERS_VIEW);
   const { id } = await params;
@@ -54,6 +67,10 @@ async function CustomerDetailContent({ params }) {
   }
 
   const canViewTickets = hasPermission(actor, PERMISSIONS.TICKETS_VIEW);
+  const waHref = formatWaHref(customer.phone);
+  const materialHistory = customer.materialHistory || [];
+  const materialHistoryCount =
+    customer.materialHistoryCount ?? materialHistory.length;
 
   return (
     <div className="space-y-5">
@@ -141,8 +158,13 @@ async function CustomerDetailContent({ params }) {
                 <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Nama Pelanggan
                 </dt>
-                <dd className="mt-0.5 font-semibold text-foreground">
-                  {customer.name}
+                <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-foreground">
+                  <span>{customer.name}</span>
+                  <CopyTextButton
+                    value={customer.name}
+                    label="Salin nama pelanggan"
+                    successMessage="Nama pelanggan disalin."
+                  />
                 </dd>
               </div>
               <div>
@@ -151,7 +173,18 @@ async function CustomerDetailContent({ params }) {
                   Nomor WhatsApp
                 </dt>
                 <dd className="mt-0.5 font-medium text-foreground">
-                  {customer.phone || "-"}
+                  {waHref ? (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                    >
+                      {customer.phone}
+                    </a>
+                  ) : (
+                    customer.phone || "-"
+                  )}
                 </dd>
               </div>
               <div>
@@ -289,6 +322,88 @@ async function CustomerDetailContent({ params }) {
                     </li>
                   ))}
                 </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Riwayat Material ({materialHistoryCount})</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 sm:p-0">
+              {materialHistory.length === 0 ? (
+                <EmptyState
+                  icon={Package}
+                  title="Belum ada riwayat material"
+                  description="Material yang pernah dipakai pada tiket pelanggan ini akan tampil di sini."
+                  className="py-8"
+                />
+              ) : (
+                <>
+                  <ul className="divide-y divide-border">
+                    {materialHistory.map((usage) => (
+                      <li
+                        key={usage.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-foreground">
+                            {usage.item?.code ? (
+                              <span className="font-stat mr-1.5 text-primary">
+                                {usage.item.code}
+                              </span>
+                            ) : null}
+                            {usage.item?.name || usage.materialName || "Material"}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {usage.ticket ? (
+                              canViewTickets ? (
+                                <Link
+                                  href={`/dashboard/tickets/${usage.ticket.id}`}
+                                  className="font-stat font-semibold text-primary hover:underline"
+                                >
+                                  {usage.ticket.ticketNumber}
+                                </Link>
+                              ) : (
+                                <span className="font-stat font-semibold text-primary">
+                                  {usage.ticket.ticketNumber}
+                                </span>
+                              )
+                            ) : null}
+                            {usage.ticket
+                              ? ` · ${TICKET_TYPE_LABELS[usage.ticket.type] || usage.ticket.type}`
+                              : ""}
+                            {` · ${usage.sourceLabel}: ${
+                              usage.source === "RESELLER"
+                                ? usage.reseller?.name || usage.location?.name || "-"
+                                : usage.location?.name || "-"
+                            }`}
+                            {usage.notes ? ` · ${usage.notes}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="text-right">
+                            <p className="font-stat text-xs font-semibold text-foreground">
+                              {usage.quantity} {usage.item?.unit || ""}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              {DATE_FORMATTER.format(new Date(usage.createdAt))}
+                            </p>
+                          </div>
+                          {usage.ticket ? (
+                            <StatusBadge status={usage.ticket.status} />
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  {materialHistoryCount > materialHistory.length ? (
+                    <p className="border-t border-border px-4 py-3 text-[11px] text-muted-foreground sm:px-5">
+                      Menampilkan {materialHistory.length} pemakaian terbaru
+                      dari {materialHistoryCount} pemakaian material.
+                    </p>
+                  ) : null}
+                </>
               )}
             </CardContent>
           </Card>

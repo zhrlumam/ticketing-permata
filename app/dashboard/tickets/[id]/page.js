@@ -38,20 +38,35 @@ async function TicketDetailContent({ params }) {
     throw err;
   }
 
-  const activeAssignment = ticket.assignments.find(
-    (assignment) => assignment.status !== "DIBATALKAN"
+  const isAssignedToMe = ticket.assignments.some(
+    (assignment) =>
+      assignment.technicianId === user.id &&
+      assignment.status !== "DIBATALKAN"
   );
-  const isAssignedToMe = activeAssignment?.technicianId === user.id;
   const canManageMaterial =
     ticket.status === "PROSES" &&
     isAssignedToMe &&
     hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
+  const canCorrectMaterial =
+    ticket.status === "DONE" &&
+    user.roleName === ROLES.SUPER_ADMIN &&
+    hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
   const canMutateInventory =
     ticket.status === "DONE" &&
     hasPermission(user, PERMISSIONS.INVENTORY_MUTATE);
+  const isSuperAdmin = user.roleName === ROLES.SUPER_ADMIN;
+  const canCaptureEvidence =
+    isSuperAdmin || (isAssignedToMe && ticket.status === "PROSES");
+  const canAssignTechnicians =
+    ticket.status !== "DONE" &&
+    (isSuperAdmin ||
+      hasPermission(user, PERMISSIONS.TICKETS_UPDATE) ||
+      (isAssignedToMe && ticket.status === "PROSES"));
 
   const [materialOptions, correctionOptions] = await Promise.all([
-    canManageMaterial ? getTicketMaterialOptions() : Promise.resolve(null),
+    canManageMaterial || canCorrectMaterial
+      ? getTicketMaterialOptions()
+      : Promise.resolve(null),
     canMutateInventory ? getInventoryFormOptions() : Promise.resolve(null),
   ]);
 
@@ -64,6 +79,10 @@ async function TicketDetailContent({ params }) {
       canUpdate={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
       isTechnician={user.roleName === ROLES.TEKNISI}
       canManageMaterial={canManageMaterial}
+      canCorrectMaterial={canCorrectMaterial}
+      canCaptureEvidence={canCaptureEvidence}
+      canAssignTechnicians={canAssignTechnicians}
+      isSuperAdmin={isSuperAdmin}
       materialOptions={materialOptions}
       canMutateInventory={canMutateInventory}
       correctionOptions={correctionOptions}

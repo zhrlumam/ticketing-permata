@@ -33,6 +33,8 @@ export async function GET(request) {
     dateTo: sp.get("dateTo") ?? undefined,
     page: sp.get("page") ?? undefined,
     limit: sp.get("limit") ?? undefined,
+    sortBy: sp.get("sortBy") ?? undefined,
+    sortOrder: sp.get("sortOrder") ?? undefined,
   });
 
   if (!parsedQuery.success) {

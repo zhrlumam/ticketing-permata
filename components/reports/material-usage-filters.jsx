@@ -8,6 +8,7 @@ export function MaterialUsageFilters({
   periodKey,
   type,
   search,
+  source = "all",
 }) {
   return (
     <form
@@ -55,6 +56,25 @@ export function MaterialUsageFilters({
               {option.label}
             </option>
           ))}
+        </select>
+      </div>
+
+      <div className="w-full space-y-1 sm:w-auto sm:min-w-44">
+        <label
+          htmlFor="report-source"
+          className="block text-[11px] font-semibold text-foreground"
+        >
+          Sumber Material
+        </label>
+        <select
+          id="report-source"
+          name="source"
+          defaultValue={source}
+          className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+        >
+          <option value="all">Semua Sumber</option>
+          <option value="GUDANG_KANTOR">Gudang Kantor</option>
+          <option value="RESELLER">Gudang Reseller</option>
         </select>
       </div>
 

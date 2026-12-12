@@ -68,6 +68,7 @@ export function ConfirmDialog({
           <Button
             type="button"
             variant="outline"
+            className="flex-1 justify-center sm:flex-none"
             onClick={() => onOpenChange(false)}
             disabled={loading}
           >
@@ -76,6 +77,7 @@ export function ConfirmDialog({
           <Button
             type="button"
             variant={buttonVariant}
+            className="flex-1 justify-center sm:flex-none"
             onClick={onConfirm}
             disabled={loading || confirmDisabled}
           >

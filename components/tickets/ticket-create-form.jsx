@@ -50,6 +50,7 @@ const TYPE_FIELDS = {
     "customerAddress",
     "mapUrl",
     "packageName",
+    "toPackageId",
     "status",
     "technician",
     "noc",
@@ -148,8 +149,9 @@ function buildInitialMaterialRows(ticket) {
   if (ticket?.materialUsages?.length) {
     return ticket.materialUsages.map((usage) => ({
       key: usage.id,
-      itemId: usage.itemId,
-      locationId: usage.locationId,
+      source: usage.source || "GUDANG_KANTOR",
+      itemId: usage.itemId || "",
+      locationId: usage.locationId || "",
       quantity: usage.quantity != null ? String(usage.quantity) : "",
       notes: usage.notes || "",
     }));
@@ -158,7 +160,7 @@ function buildInitialMaterialRows(ticket) {
   return [createEmptyMaterialRow()];
 }
 
-function prepareMaterialRows(rows) {
+function prepareMaterialRows(rows, materialItems = []) {
   const nonEmptyRows = rows.filter(
     (row) => row.itemId || row.locationId || row.quantity || row.notes
   );
@@ -168,13 +170,7 @@ function prepareMaterialRows(rows) {
   for (let index = 0; index < nonEmptyRows.length; index += 1) {
     const row = nonEmptyRows[index];
     const rowNumber = index + 1;
-
-    if (!row.itemId) {
-      return { error: `Material baris ${rowNumber} wajib dipilih.` };
-    }
-    if (!row.locationId) {
-      return { error: `Gudang stock baris ${rowNumber} wajib dipilih.` };
-    }
+    const isReseller = row.source === "RESELLER";
 
     const quantity = Number(row.quantity);
     if (!Number.isFinite(quantity) || quantity <= 0) {
@@ -183,20 +179,59 @@ function prepareMaterialRows(rows) {
       };
     }
 
-    const key = `${row.itemId}:${row.locationId}`;
+    if (!row.itemId) {
+      return { error: `Material baris ${rowNumber} wajib dipilih.` };
+    }
+    if (!row.locationId) {
+      return {
+        error: `${
+          isReseller ? "Gudang reseller" : "Gudang kantor"
+        } baris ${rowNumber} wajib dipilih.`,
+      };
+    }
+
+    const key = `${isReseller ? "RESELLER" : "GUDANG_KANTOR"}:${row.itemId}:${row.locationId}`;
     if (seenKeys.has(key)) {
       return {
         error:
-          "Material dan gudang stock yang sama tidak boleh dicatat dua kali.",
+          "Material dan gudang sumber yang sama tidak boleh dicatat dua kali.",
       };
     }
     seenKeys.add(key);
 
+    const selectedItem = materialItems.find((item) => item.id === row.itemId);
+    const isModemItem =
+      selectedItem?.name?.toLowerCase().includes("modem") ||
+      selectedItem?.categoryName?.toLowerCase().includes("modem");
+    let payloadNotes = row.notes?.trim() || null;
+
+    if (isModemItem) {
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        return {
+          error: `Jumlah material modem baris ${rowNumber} harus bilangan bulat (unit).`,
+        };
+      }
+
+      const serials = String(row.notes || "")
+        .split(/[,\n]/)
+        .map((serial) => serial.trim())
+        .filter(Boolean);
+
+      if (serials.length !== quantity) {
+        return {
+          error: `SN modem baris ${rowNumber} wajib diisi untuk setiap unit (${quantity} unit, SN terisi ${serials.length}).`,
+        };
+      }
+
+      payloadNotes = serials.join(", ");
+    }
+
     prepared.push({
+      source: isReseller ? "RESELLER" : "GUDANG_KANTOR",
       itemId: row.itemId,
       locationId: row.locationId,
       quantity: String(row.quantity).trim(),
-      notes: row.notes?.trim() || null,
+      notes: payloadNotes,
     });
   }
 
@@ -209,6 +244,7 @@ export function buildInitialValues(ticket) {
       ticketDate: getTodayInputValue(),
       customerId: "",
       packageId: "",
+      toPackageId: "",
       customerName: "",
       customerPhone: "",
       customerAddress: "",
@@ -253,6 +289,7 @@ export function buildInitialValues(ticket) {
     customerId: ticket.customerId || ticket.customer?.id || "",
     packageId:
       ticket.packageId || ticket.servicePackage?.id || "",
+    toPackageId: ticket.specialReport?.toPackageId || "",
     customerName: ticket.customerName || ticket.customer?.name || "",
     customerPhone: ticket.customerPhone || ticket.customer?.phone || "",
     customerAddress: ticket.customerAddress || ticket.customer?.address || "",
@@ -464,6 +501,18 @@ export function TicketCreateForm({
             longitude: "",
             latitude: "",
           };
+        }
+      }
+
+      if (name === "layanan" && type === "LAPORAN_KHUSUS") {
+        const normalizedLayanan = String(value || "")
+          .trim()
+          .toLowerCase();
+        const isPackageChange =
+          normalizedLayanan === "upgrade" || normalizedLayanan === "downgrade";
+
+        if (!isPackageChange) {
+          return { ...prev, layanan: value, toPackageId: "" };
         }
       }
 
@@ -1252,6 +1301,58 @@ export function TicketCreateForm({
       );
     }
 
+    if (name === "toPackageId") {
+      const normalizedLayanan = String(values.layanan || "")
+        .trim()
+        .toLowerCase();
+      const isPackageChange =
+        type === "LAPORAN_KHUSUS" &&
+        (normalizedLayanan === "upgrade" || normalizedLayanan === "downgrade");
+
+      if (!isPackageChange) {
+        return null;
+      }
+
+      const actionLabel =
+        normalizedLayanan === "upgrade" ? "Upgrade" : "Downgrade";
+
+      return (
+        <FormField
+          key={name}
+          label={label}
+          htmlFor={name}
+          required
+          hint={`Pilih paket tujuan ${actionLabel} (target berapa Mbps). Paket pada data pelanggan akan berubah otomatis setelah tiket DONE.`}
+        >
+          <select
+            id={name}
+            name={name}
+            value={value}
+            onChange={(event) => setValue(name, event.target.value)}
+            required
+            disabled={submitting || packages.length === 0}
+            className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
+          >
+            <option value="">
+              {packages.length === 0 ? "Belum ada paket" : "Pilih paket tujuan"}
+            </option>
+            {packages.map((pkg) => {
+              const labelText =
+                pkg.speedMbps &&
+                !String(pkg.name).includes(String(pkg.speedMbps))
+                  ? `${pkg.name} (${pkg.speedMbps} Mbps)`
+                  : pkg.name;
+              return (
+                <option key={pkg.id} value={pkg.id}>
+                  {labelText}
+                </option>
+              );
+            })}
+          </select>
+        </FormField>
+      );
+    }
+
     if (name === "packageName") {
       if (type === "INSTALASI") {
         return (
@@ -1369,6 +1470,35 @@ export function TicketCreateForm({
       );
     }
 
+    if (name === "salesName" && type === "INSTALASI") {
+      const isNewInstallation =
+        String(values.layanan || "").trim().toLowerCase() ===
+        "instalasi baru";
+
+      return (
+        <FormField
+          key={name}
+          label={label}
+          htmlFor={name}
+          required={isNewInstallation}
+          hint={
+            isNewInstallation
+              ? "Wajib diisi untuk Instalasi Baru. Nama sales akan tampil di detail tiket."
+              : "Nama sales (teks bebas)."
+          }
+        >
+          <Input
+            id={name}
+            name={name}
+            value={value}
+            onChange={(event) => setValue(name, event.target.value)}
+            required={isNewInstallation}
+            placeholder="Nama sales"
+          />
+        </FormField>
+      );
+    }
+
     if (name === "salesPartnerId" || name === "executorPartnerId") {
       const isExecutor = name === "executorPartnerId";
 
@@ -1471,13 +1601,14 @@ export function TicketCreateForm({
     }
 
     const canSubmitMaterial =
-      type === "TERMINASI" &&
-      canUseMaterial &&
-      !(isEdit && ticket.status === "DONE");
+      canUseMaterial && !(isEdit && ticket.status === "DONE");
 
     let materialUsages;
     if (canSubmitMaterial) {
-      const preparedMaterial = prepareMaterialRows(materialRows);
+      const preparedMaterial = prepareMaterialRows(
+        materialRows,
+        materialOptions?.items || []
+      );
       if (preparedMaterial.error) {
         setErrorMessage(preparedMaterial.error);
         return;
@@ -1498,6 +1629,17 @@ export function TicketCreateForm({
         payloadValues.customerPhone = normalizeWhatsappNumber(
           payloadValues.customerPhone
         );
+      }
+      if (type === "LAPORAN_KHUSUS") {
+        const normalizedLayanan = String(payloadValues.layanan || "")
+          .trim()
+          .toLowerCase();
+        if (
+          normalizedLayanan !== "upgrade" &&
+          normalizedLayanan !== "downgrade"
+        ) {
+          payloadValues.toPackageId = null;
+        }
       }
 
       const response = await fetch(endpoint, {
@@ -1641,7 +1783,7 @@ export function TicketCreateForm({
               {TYPE_FIELDS[type].map(renderField)}
             </div>
 
-            {type === "TERMINASI" && canUseMaterial ? (
+            {canUseMaterial ? (
               isEdit && ticket.status === "DONE" ? (
                 <div className="mt-4 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
                   Material tiket ini sudah dikurangi saat tiket DONE. Riwayat

@@ -42,3 +42,6 @@ yarn-error.log*
 next-env.d.ts
 
 /lib/generated/prisma
+
+# ticket evidence photo uploads (disimpan di server, bukan di repo)
+storage/

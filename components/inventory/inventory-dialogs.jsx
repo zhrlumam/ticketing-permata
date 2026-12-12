@@ -198,12 +198,14 @@ export function InventoryCategoryDialog({
   );
 }
 
-function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
+function LocationDialogInner({ mode, location, resellerOptions = [], onOpenChange, onSuccess }) {
   const isEdit = mode === "edit" && Boolean(location);
   const [form, setForm] = useState(() => ({
     code: location?.code || "",
     name: location?.name || "",
     description: location?.description || "",
+    type: location?.type || "KANTOR",
+    resellerId: location?.resellerId || "",
     isActive: location?.isActive ?? true,
   }));
   const [submitting, setSubmitting] = useState(false);
@@ -225,7 +227,11 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
       const response = await fetch(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          resellerId:
+            form.type === "RESELLER" ? form.resellerId || null : null,
+        }),
       });
       const payload = await response.json();
 
@@ -256,7 +262,7 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
               {isEdit ? "Edit Gudang Stock" : "Tambah Gudang Stock"}
             </DialogTitle>
             <DialogDescription>
-              Tentukan gudang penyimpanan stok seperti Kantor, MGR, Server, Gudang Mitra, atau Teknisi.
+              Tentukan gudang penyimpanan stok seperti Kantor, MGR, Server, Gudang Mitra, atau Teknisi. Gudang reseller tidak memiliki saldo stok dan hanya dipakai sebagai sumber pencatatan material reseller.
             </DialogDescription>
           </div>
         </div>
@@ -304,6 +310,67 @@ function LocationDialogInner({ mode, location, onOpenChange, onSuccess }) {
             />
           </FormField>
         </div>
+
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <FormField
+            htmlFor="loc-type"
+            label="Jenis Gudang"
+            required
+            error={fieldErrors.type}
+          >
+            <select
+              id="loc-type"
+              value={form.type}
+              onChange={(e) =>
+                setForm((p) => ({
+                  ...p,
+                  type: e.target.value,
+                  resellerId:
+                    e.target.value === "RESELLER" ? p.resellerId : "",
+                }))
+              }
+              disabled={submitting}
+              className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <option value="KANTOR">Kantor</option>
+              <option value="RESELLER">Reseller</option>
+            </select>
+          </FormField>
+
+          {form.type === "RESELLER" ? (
+            <FormField
+              htmlFor="loc-reseller"
+              label="Reseller"
+              required
+              error={fieldErrors.resellerId}
+            >
+              <select
+                id="loc-reseller"
+                value={form.resellerId}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, resellerId: e.target.value }))
+                }
+                disabled={submitting}
+                className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">Pilih reseller...</option>
+                {resellerOptions.map((reseller) => (
+                  <option key={reseller.id} value={reseller.id}>
+                    {reseller.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          ) : null}
+        </div>
+
+        {form.type === "RESELLER" ? (
+          <p className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+            Gudang reseller tidak memiliki saldo stok dan tidak dapat dipakai
+            untuk stok awal maupun mutasi. Material dari gudang ini hanya
+            dicatat sebagai pemakaian reseller pada tiket.
+          </p>
+        ) : null}
 
         <FormField
           htmlFor="loc-desc"
@@ -368,6 +435,7 @@ export function StockLocationDialog({
   onOpenChange,
   mode = "create",
   location = null,
+  resellerOptions = [],
   onSuccess,
 }) {
   return (
@@ -377,6 +445,7 @@ export function StockLocationDialog({
           key={location?.id || mode}
           mode={mode}
           location={location}
+          resellerOptions={resellerOptions}
           onOpenChange={onOpenChange}
           onSuccess={onSuccess}
         />
