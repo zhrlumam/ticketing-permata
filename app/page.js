@@ -1,15 +1,16 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  Bell,
+  ArrowUpRight,
+  BarChart3,
   CheckCircle2,
   Clock,
-  FileSpreadsheet,
   Inbox,
+  LayoutDashboard,
+  Network,
   Package,
   Ticket,
   UserCheck,
-  Users,
 } from "lucide-react";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
@@ -21,44 +22,50 @@ const FEATURES = [
   {
     title: "Manajemen Tiket",
     description:
-      "Tiket Laporan Khusus, Instalasi, Maintenance, dan Terminasi dengan riwayat status.",
+      "Tiket Laporan Khusus, Instalasi, Maintenance, dan Terminasi dengan alur BARU, PROSES, DONE. Tiket diambil secara mandiri oleh Helpdesk, NOC, atau Teknisi.",
     icon: Ticket,
     tone: "bg-brand-soft text-primary",
+    href: "/dashboard/tickets",
   },
   {
-    title: "Teknisi & Mitra",
+    title: "Dashboard Operasional",
     description:
-      "Penugasan teknisi lapangan serta pengelolaan mitra sales dan pelaksana.",
-    icon: Users,
+      "Antrian tiket baru dan aktivitas terbaru yang tampil berbeda untuk Helpdesk, Teknisi, NOC, serta Direktur Operasional dan Direktur Keuangan.",
+    icon: LayoutDashboard,
     tone: "bg-purple-soft text-purple",
+    href: "/dashboard",
   },
   {
-    title: "Data Pelanggan",
+    title: "Pelanggan, Reseller & Area",
     description:
-      "Pencatatan identitas, alamat, koordinat, paket internet, dan layanan aktif.",
+      "Data pelanggan — NIK, alamat, MAP, paket, dan import dari Excel — beserta master Reseller dan kode Area.",
     icon: UserCheck,
     tone: "bg-brand-soft text-primary",
+    href: "/dashboard/customers",
+  },
+  {
+    title: "Paket, Layanan & Tipe ODP",
+    description:
+      "Master Paket Internet, daftar layanan/kendala untuk tiap jenis tiket, dan Tipe ODP yang digunakan pada tiket Terminasi.",
+    icon: Network,
+    tone: "bg-purple-soft text-purple",
+    href: "/dashboard/packages",
   },
   {
     title: "Material & Stok",
     description:
-      "Pencatatan barang, gudang stock, mutasi, dan pemakaian material tiket.",
+      "Data material, kategori, satuan, dan Gudang Stock, mutasi stok, serta pemakaian dan pengembalian material pada tiket. Stok berkurang otomatis saat tiket DONE.",
     icon: Package,
-    tone: "bg-purple-soft text-purple",
-  },
-  {
-    title: "Notifikasi",
-    description:
-      "Pembaruan real-time untuk tiket baru, progres kerja, dan penyelesaian.",
-    icon: Bell,
     tone: "bg-brand-soft text-primary",
+    href: "/dashboard/inventory",
   },
   {
-    title: "Laporan Operasional",
+    title: "Laporan Material & Performa",
     description:
-      "Rekap bulanan berdasarkan jenis tiket, status, teknisi, dan mitra.",
-    icon: FileSpreadsheet,
+      "Laporan pemakaian material per periode operasional dengan export Excel, ditambah Performa Tiket untuk Teknisi dan Helpdesk.",
+    icon: BarChart3,
     tone: "bg-purple-soft text-purple",
+    href: "/dashboard/reports/material-usage",
   },
 ];
 
@@ -98,14 +105,14 @@ export default function LandingPage() {
         {/* Hero */}
         <section
           id="beranda"
-          className="border-b border-border bg-card py-10 sm:py-16"
+          className="scroll-mt-14 border-b border-border bg-card py-10 sm:scroll-mt-16 sm:py-16"
         >
           <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-7">
               <p className="text-xs font-semibold uppercase tracking-wider text-purple">
                 PermataOps · Operational Management System
               </p>
-              <h1 className="font-heading mt-1.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[2.25rem] lg:leading-[1.2]">
+              <h1 className="font-heading mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[2.25rem] lg:leading-[1.2]">
                 Kelola tiket, teknisi, dan stok lapangan dalam satu ruang kerja.
               </h1>
 
@@ -114,7 +121,7 @@ export default function LandingPage() {
                 rapi dan terstruktur.
               </p>
 
-              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
                 <Link
                   href="/login"
                   className={cn(
@@ -154,110 +161,126 @@ export default function LandingPage() {
                   </span>
                 </div>
 
-                <div className="divide-y divide-border">
+                <ol className="divide-y divide-border">
                   {WORKFLOW_ROWS.map((row) => {
                     const Icon = row.icon;
                     return (
-                      <div
+                      <li
                         key={row.step}
                         className="flex items-start gap-3 px-4 py-3.5 sm:px-5"
                       >
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+                        <span
+                          aria-hidden="true"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary"
+                        >
                           <Icon className="size-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-semibold text-foreground">
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-foreground">
                               {row.label}
-                            </p>
+                            </span>
                             <span
                               className={cn(
-                                "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                                "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
                                 row.badgeClass
                               )}
                             >
                               {row.badge}
                             </span>
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
                             {row.note}
-                          </p>
-                        </div>
-                      </div>
+                          </span>
+                        </span>
+                      </li>
                     );
                   })}
-                </div>
+                </ol>
               </div>
             </div>
           </div>
         </section>
 
         {/* Fitur Utama */}
-        <section id="fitur" className="py-10 sm:py-16">
+        <section
+          id="fitur"
+          className="scroll-mt-14 py-10 sm:scroll-mt-16 sm:py-16"
+        >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-xl">
               <p className="text-xs font-semibold uppercase tracking-wider text-purple">
                 Modul Sistem
               </p>
-              <h2 className="font-heading mt-1.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                Fitur Utama Operasional
+              <h2 className="font-heading mt-2 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                Modul Utama PermataOps
               </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Enam modul berikut adalah menu yang benar-benar tersedia di
+                dalam sistem. Pilih kartu untuk masuk — Anda akan diarahkan
+                langsung ke modul tersebut. Menu yang tampil di dashboard
+                menyesuaikan role dan permission akun Anda.
+              </p>
             </div>
 
-            <div className="mt-6 surface-card grid divide-y divide-border overflow-hidden sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
-              {FEATURES.map((feature, index) => {
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+              {FEATURES.map((feature) => {
                 const Icon = feature.icon;
                 return (
-                  <div
-                    key={feature.title}
-                    className={cn(
-                      "flex items-start gap-3.5 p-5",
-                      index >= 2 && "sm:border-t sm:border-border",
-                      index === 2 && "lg:border-t-0",
-                      index % 2 === 1 && "sm:border-l sm:border-border",
-                      index % 3 !== 0 && "lg:border-l lg:border-border",
-                      index % 2 === 1 && index % 3 === 0 && "lg:border-l-0"
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-xl",
-                        feature.tone
-                      )}
+                  <li key={feature.title}>
+                    <Link
+                      href={feature.href}
+                      aria-label={`${feature.title} — masuk untuk membuka modul ini`}
+                      className="surface-interactive group flex h-full items-start gap-3.5 p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     >
-                      <Icon className="size-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="font-heading text-sm font-semibold text-foreground">
-                        {feature.title}
-                      </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {feature.description}
-                      </p>
-                    </div>
-                  </div>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                          feature.tone
+                        )}
+                      >
+                        <Icon className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-heading text-sm font-semibold text-foreground group-hover:text-primary">
+                            {feature.title}
+                          </span>
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                          />
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                          {feature.description}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
         </section>
 
         {/* Tentang */}
         <section
           id="tentang"
-          className="border-t border-border bg-card py-10 sm:py-14"
+          className="scroll-mt-14 border-t border-border bg-card py-10 sm:scroll-mt-16 sm:py-14"
         >
           <div className="mx-auto flex max-w-6xl flex-col justify-between gap-5 px-4 sm:flex-row sm:items-center sm:px-6">
             <div className="max-w-xl">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Akses Terkendali
               </p>
-              <h2 className="font-heading mt-1 text-xl font-semibold tracking-tight text-foreground">
+              <h2 className="font-heading mt-2 text-xl font-semibold tracking-tight text-foreground">
                 Siap Digunakan Seluruh Tim
               </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                Hak akses terpisah untuk Helpdesk, Teknisi, Admin, Manajer
-                Operasional, dan Super Admin dengan audit log tercatat.
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                Hak akses terpisah untuk Helpdesk, Teknisi, NOC, Direktur
+                Operasional, Direktur Keuangan, dan Super Admin dengan audit
+                log tercatat.
               </p>
             </div>
 
@@ -278,27 +301,36 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-background py-6">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6">
-          <BrandWordmark size="sm" showTagline={false} />
+      <footer className="border-t border-border bg-background py-4 sm:py-5">
+        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-2 px-4 sm:flex-row sm:items-center sm:px-6">
+          <Link
+            href="#beranda"
+            aria-label="PermataOps — kembali ke beranda"
+            className="inline-flex min-h-11 items-center self-start rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
+          >
+            <BrandWordmark size="sm" showTagline={false} />
+          </Link>
 
-          <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-muted-foreground">
+          <nav
+            aria-label="Navigasi footer"
+            className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs font-medium text-muted-foreground sm:gap-x-2"
+          >
             {LANDING_NAV_LINKS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
-                className="transition-colors hover:text-primary"
+                className="inline-flex min-h-11 items-center rounded-lg px-2.5 outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {item.label}
               </a>
             ))}
             <Link
               href="/login"
-              className="font-semibold text-primary hover:underline"
+              className="inline-flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-primary outline-none transition-colors hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-ring"
             >
               Masuk
             </Link>
-          </div>
+          </nav>
         </div>
       </footer>
     </div>

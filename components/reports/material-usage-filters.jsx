@@ -9,6 +9,7 @@ export function MaterialUsageFilters({
   type,
   search,
   source = "all",
+  limit,
 }) {
   return (
     <form
@@ -16,6 +17,7 @@ export function MaterialUsageFilters({
       action="/dashboard/reports/material-usage"
       className="flex flex-col gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-end sm:px-5"
     >
+      {limit ? <input type="hidden" name="limit" value={limit} /> : null}
       <div className="w-full space-y-1 sm:w-auto sm:min-w-44">
         <label
           htmlFor="report-period"

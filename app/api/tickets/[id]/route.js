@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-response";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
+import { revalidateReportPages } from "@/lib/report-revalidation";
 import {
   forceDeleteTicket,
   getTicketDetail,
@@ -127,6 +128,7 @@ export async function PUT(request, context) {
       data: parsedBody.data,
       meta: getRequestMeta(request),
     });
+    revalidateReportPages();
 
     return NextResponse.json({
       success: true,
@@ -158,6 +160,7 @@ export async function DELETE(request, context) {
       ticketId: parsedId.data,
       meta: getRequestMeta(request),
     });
+    revalidateReportPages();
 
     return NextResponse.json({
       success: true,

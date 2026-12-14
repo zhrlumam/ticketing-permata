@@ -112,6 +112,22 @@ export function LoginForm({ callbackUrl = "/dashboard" }) {
           </div>
         </div>
 
+        <div>
+          <label
+            htmlFor="rememberMe"
+            className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-normal text-muted-foreground select-none"
+          >
+            <input
+              id="rememberMe"
+              name="rememberMe"
+              type="checkbox"
+              disabled={isPending}
+              className="size-3.5 shrink-0 cursor-pointer rounded-[4px] border-input accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            Remember Me
+          </label>
+        </div>
+
         <Button
           type="submit"
           size="lg"

@@ -6,6 +6,7 @@ import {
 } from "@/lib/api-response";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
+import { revalidateReportPages } from "@/lib/report-revalidation";
 import { takeTicket } from "@/lib/ticket-service";
 import { uuidParamSchema } from "@/lib/validations/user";
 
@@ -27,6 +28,7 @@ export async function POST(request, context) {
       ticketId: parsedId.data,
       meta: getRequestMeta(request),
     });
+    revalidateReportPages();
 
     return NextResponse.json({
       success: true,

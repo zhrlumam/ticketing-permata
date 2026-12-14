@@ -271,8 +271,8 @@ function TypeDetail({ ticket }) {
           label="RESELLER"
           value={ticket.customer?.reseller?.name}
         />
-        <DetailRow label="SN MODEM BARU" value={detail.snModemBaru} />
         <DetailRow label="SN MODEM LAMA" value={detail.snModemLama} />
+        <DetailRow label="SN MODEM BARU" value={detail.snModemBaru} />
         <DetailRow label="NOC" value={nocValue} />
         <DetailRow label="HELPDESK" value={csValue} className="sm:col-span-2" />
         <DetailRow

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  ArrowRight,
   Boxes,
   Download,
   Inbox,
@@ -9,6 +8,7 @@ import {
   Ticket,
 } from "lucide-react";
 import { MaterialUsageFilters } from "@/components/reports/material-usage-filters";
+import { TablePagination } from "@/components/reports/table-pagination";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { EmptyState } from "@/components/shared/states";
@@ -30,12 +30,13 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
-function buildPageHref({ periodKey, type, search, source }, page) {
+function buildPageHref({ periodKey, type, search, source }, page, limit) {
   const params = new URLSearchParams();
   params.set("period", periodKey);
   if (type && type !== "all") params.set("type", type);
   if (source && source !== "all") params.set("source", source);
   if (search) params.set("search", search);
+  params.set("limit", String(limit));
   params.set("page", String(page));
   return `/dashboard/reports/material-usage?${params.toString()}`;
 }
@@ -49,9 +50,161 @@ function buildExportHref({ periodKey, type, search, source }) {
   return `/api/reports/material-usage/export?${params.toString()}`;
 }
 
+function ResellerMaterialSection({ summary }) {
+  const { resellers, materials, resellerColumns, totals } = summary;
+
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle>Rekap Material per Reseller</CardTitle>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Material yang dipakai dari gudang reseller, sebagai dasar evaluasi
+            sharing fee mitra. Jumlah bersih setelah retur.
+          </p>
+        </div>
+        <Badge variant="outline">{totals.resellerCount} reseller</Badge>
+      </CardHeader>
+
+      <CardContent className="p-0 sm:p-0">
+        {resellers.length === 0 ? (
+          <EmptyState
+            icon={Boxes}
+            title="Belum ada material reseller"
+            description="Belum ada pemakaian material dari gudang reseller pada periode dan filter ini."
+            className="py-10"
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto border-b border-border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reseller</TableHead>
+                    <TableHead className="text-right">Tiket</TableHead>
+                    <TableHead className="text-right">Pemakaian</TableHead>
+                    <TableHead>Material yang Dipakai</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {resellers.map((reseller) => (
+                    <TableRow key={reseller.key}>
+                      <TableCell className="whitespace-nowrap text-xs font-semibold text-foreground">
+                        {reseller.name}
+                      </TableCell>
+                      <TableCell className="text-right font-stat text-xs">
+                        {reseller.ticketCount}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-stat text-xs text-muted-foreground">
+                        {reseller.lineCount} baris
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {reseller.items.map((item) => (
+                            <Badge key={item.key} variant="outline">
+                              {item.name} · {item.quantityLabel} {item.unit}
+                              {item.returnedTotal > 0
+                                ? ` (retur ${item.returnedLabel})`
+                                : ""}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="p-4 sm:p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Matriks Material × Reseller
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Angka bersih setelah dikurangi retur yang terhubung ke
+                pemakaian reseller tersebut.
+              </p>
+              <div className="mt-2 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Material</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      {resellerColumns.map((column) => (
+                        <TableHead
+                          key={column.key}
+                          className="whitespace-nowrap text-right"
+                        >
+                          {column.name}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {materials.map((material) => (
+                      <TableRow key={material.key}>
+                        <TableCell className="text-xs text-foreground">
+                          <span className="font-stat mr-1 text-primary">
+                            {material.code || "-"}
+                          </span>
+                          {material.name}
+                          <span className="ml-1 text-muted-foreground">
+                            ({material.unit})
+                          </span>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
+                          {material.totalLabel}
+                        </TableCell>
+                        {resellerColumns.map((column) => (
+                          <TableCell
+                            key={column.key}
+                            className="text-right font-stat text-xs"
+                          >
+                            {material.byReseller[column.key] ?? "-"}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                    <TableRow className="bg-muted/40 font-semibold hover:bg-muted/40">
+                      <TableCell className="text-xs">Total</TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-stat text-xs">
+                        {totals.totalByUnit
+                          .map((entry) => `${entry.totalLabel} ${entry.unit}`)
+                          .join(" · ") || "-"}
+                      </TableCell>
+                      {resellerColumns.map((column) => {
+                        const reseller = resellers.find(
+                          (item) => item.key === column.key
+                        );
+                        return (
+                          <TableCell
+                            key={column.key}
+                            className="whitespace-nowrap text-right font-stat text-xs"
+                          >
+                            {reseller?.totalByUnit
+                              .map(
+                                (entry) => `${entry.totalLabel} ${entry.unit}`
+                              )
+                              .join(" · ") || "-"}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function MaterialUsageReport({
   data,
   summary,
+  resellerSummary,
   periodLabel,
   periodOptions,
 }) {
@@ -84,6 +237,7 @@ export function MaterialUsageReport({
           type={type}
           search={search}
           source={source}
+          limit={pagination.limit}
         />
 
         <CardContent className="space-y-4 p-4 sm:p-5">
@@ -156,6 +310,12 @@ export function MaterialUsageReport({
                   Reseller: {summary.resellerCount || 0} baris
                 </Badge>
               </div>
+              {summary.resellerCount > 0 ? (
+                <p className="mt-1.5 text-[10px] text-muted-foreground">
+                  Material reseller tetap tercatat di laporan tanpa memotong
+                  stok gudang kantor.
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -179,6 +339,8 @@ export function MaterialUsageReport({
           ) : null}
         </CardContent>
       </Card>
+
+      <ResellerMaterialSection summary={resellerSummary} />
 
       <Card className="overflow-hidden">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
@@ -364,41 +526,16 @@ export function MaterialUsageReport({
             </>
           )}
 
-          {pagination.totalPages > 1 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 sm:px-5">
-              <p className="text-[11px] text-muted-foreground">
-                Halaman {pagination.page} dari {pagination.totalPages}
-              </p>
-              <div className="flex items-center gap-1.5">
-                <Link
-                  href={buildPageHref(
-                    { periodKey, type, search, source },
-                    Math.max(1, pagination.page - 1)
-                  )}
-                  aria-disabled={pagination.page <= 1}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "xs" }),
-                    pagination.page <= 1 && "pointer-events-none opacity-50"
-                  )}
-                >
-                  Sebelumnya
-                </Link>
-                <Link
-                  href={buildPageHref(
-                    { periodKey, type, search, source },
-                    Math.min(pagination.totalPages, pagination.page + 1)
-                  )}
-                  aria-disabled={pagination.page >= pagination.totalPages}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "xs" }),
-                    pagination.page >= pagination.totalPages &&
-                      "pointer-events-none opacity-50"
-                  )}
-                >
-                  Berikutnya
-                  <ArrowRight className="size-3" />
-                </Link>
-              </div>
+          {pagination.total > 0 ? (
+            <div className="border-t border-border px-4 py-3 sm:px-5">
+              <TablePagination
+                total={pagination.total}
+                page={pagination.page}
+                pageSize={pagination.limit}
+                totalPages={pagination.totalPages}
+                hrefBase="/dashboard/reports/material-usage"
+                hrefParams={{ period: periodKey, type, source, search }}
+              />
             </div>
           ) : null}
         </CardContent>

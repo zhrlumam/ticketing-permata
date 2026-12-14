@@ -568,7 +568,7 @@ export function ServiceItemsClient({
                   );
                 }
                 const deletedId = deleteTarget.id;
-                setServiceItems((prev) =>
+                setItems((prev) =>
                   prev.filter((item) => item.id !== deletedId)
                 );
                 setDeleteTarget(null);

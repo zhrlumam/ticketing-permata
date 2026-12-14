@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-response";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
+import { revalidateReportPages } from "@/lib/report-revalidation";
 import { removeTicketMaterial, updateTicketMaterial } from "@/lib/ticket-service";
 import {
   removeTicketMaterialSchema,
@@ -66,6 +67,7 @@ export async function PATCH(request, context) {
       reason,
       meta: getRequestMeta(request),
     });
+    revalidateReportPages();
 
     return NextResponse.json({
       success: true,
@@ -110,6 +112,7 @@ export async function DELETE(request, context) {
       reason,
       meta: getRequestMeta(request),
     });
+    revalidateReportPages();
 
     return NextResponse.json({
       success: true,

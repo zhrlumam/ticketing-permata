@@ -1,0 +1,888 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import {
+  AlertTriangle,
+  ClipboardList,
+  Download,
+  Network,
+  Package,
+  Ticket,
+} from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
+import { TablePagination } from "@/components/reports/table-pagination";
+import { StatCard } from "@/components/shared/stat-card";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+
+const TABS = [
+  { id: "instalasi", label: "Instalasi Baru", icon: Package },
+  { id: "laporan-khusus", label: "Laporan Khusus", icon: ClipboardList },
+  { id: "gangguan", label: "Gangguan", icon: AlertTriangle },
+  { id: "terminasi", label: "Terminasi", icon: Network },
+];
+
+const NUMBER_FORMATTER = new Intl.NumberFormat("id-ID");
+
+function formatNumber(value) {
+  return NUMBER_FORMATTER.format(value ?? 0);
+}
+
+function buildExportHref(periodKey) {
+  const params = new URLSearchParams();
+  params.set("period", periodKey);
+  return `/api/reports/operational/export?${params.toString()}`;
+}
+
+function TotalRow({ children }) {
+  return (
+    <TableRow className="bg-muted/40 font-semibold hover:bg-muted/40">
+      {children}
+    </TableRow>
+  );
+}
+
+function PaginatedTable({ header, rows, renderRow, totalRow, tableClassName }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalPages = Math.max(Math.ceil(rows.length / pageSize), 1);
+  const effectivePage = Math.min(page, totalPages);
+  const start = (effectivePage - 1) * pageSize;
+  const pagedRows = rows.slice(start, start + pageSize);
+
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <Table className={tableClassName}>
+          <TableHeader>{header}</TableHeader>
+          <TableBody>
+            {pagedRows.map((row, index) => renderRow(row, start + index))}
+            {totalRow}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="border-t border-border px-4 py-3 sm:px-5">
+        <TablePagination
+          total={rows.length}
+          page={effectivePage}
+          pageSize={pageSize}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+function TableCard({ title, description, badge, className, children }) {
+  return (
+    <Card className={cn("overflow-hidden", className)}>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle>{title}</CardTitle>
+          {description ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+          ) : null}
+        </div>
+        {badge ? <Badge variant="outline">{badge}</Badge> : null}
+      </CardHeader>
+      <CardContent className="p-0 sm:p-0">{children}</CardContent>
+    </Card>
+  );
+}
+
+const PERCENT_FORMATTER = new Intl.NumberFormat("id-ID", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const PIE_COLORS = [
+  { fill: "fill-chart-1", bg: "bg-chart-1" },
+  { fill: "fill-chart-2", bg: "bg-chart-2" },
+  { fill: "fill-chart-3", bg: "bg-chart-3" },
+  { fill: "fill-chart-4", bg: "bg-chart-4" },
+  { fill: "fill-chart-5", bg: "bg-chart-5" },
+];
+
+function MitraPieChart({ data }) {
+  const SIZE = 220;
+  const CENTER = SIZE / 2;
+  const RADIUS = 104;
+  const total = data.mitraTotal.instalasiBaru;
+  const rows = data.mitra.filter((row) => row.instalasiBaru > 0);
+
+  const slices = [];
+  if (total > 0) {
+    let angle = -Math.PI / 2;
+    rows.forEach((row, index) => {
+      const sweep = (row.instalasiBaru / total) * Math.PI * 2;
+      const start = angle;
+      const end = angle + sweep;
+      angle = end;
+
+      const [x1, y1] = [
+        (CENTER + RADIUS * Math.cos(start)).toFixed(2),
+        (CENTER + RADIUS * Math.sin(start)).toFixed(2),
+      ];
+      const [x2, y2] = [
+        (CENTER + RADIUS * Math.cos(end)).toFixed(2),
+        (CENTER + RADIUS * Math.sin(end)).toFixed(2),
+      ];
+
+      slices.push({
+        ...row,
+        color: PIE_COLORS[index % PIE_COLORS.length],
+        share: (row.instalasiBaru / total) * 100,
+        isFullCircle: rows.length === 1,
+        labelX: (CENTER + RADIUS * 0.62 * Math.cos((start + end) / 2)).toFixed(2),
+        labelY: (CENTER + RADIUS * 0.62 * Math.sin((start + end) / 2)).toFixed(2),
+        path: `M ${CENTER} ${CENTER} L ${x1} ${y1} A ${RADIUS} ${RADIUS} 0 ${
+          sweep > Math.PI ? 1 : 0
+        } 1 ${x2} ${y2} Z`,
+      });
+    });
+  }
+
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle>Rekap per Mitra</CardTitle>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Mitra adalah data reseller. Persentase dihitung dari tiket
+            Instalasi Baru dibanding total pelanggan mitra.
+          </p>
+        </div>
+        <Badge variant="outline">
+          {formatNumber(total)} Instalasi Baru
+        </Badge>
+      </CardHeader>
+      <CardContent className="p-0 sm:p-0">
+        <div className="grid gap-5 px-4 pb-5 pt-2 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-center">
+          <div className="mx-auto flex size-52 items-center justify-center rounded-full bg-muted/30">
+            <svg
+              viewBox={`0 0 ${SIZE} ${SIZE}`}
+              className="size-44"
+              role="img"
+              aria-label="Grafik pai jumlah instalasi baru per mitra"
+            >
+              {slices.length === 0 ? (
+                <circle
+                  cx={CENTER}
+                  cy={CENTER}
+                  r={RADIUS}
+                  className="fill-background stroke-border"
+                  strokeWidth="1.5"
+                />
+              ) : slices[0].isFullCircle ? (
+                <g>
+                  <circle
+                    cx={CENTER}
+                    cy={CENTER}
+                    r={RADIUS}
+                    className={slices[0].color.fill}
+                  >
+                    <title>
+                      {`${slices[0].name}: ${formatNumber(slices[0].instalasiBaru)} Instalasi Baru (100,00%) · ${formatNumber(slices[0].customers)} pelanggan (${slices[0].percentageLabel})`}
+                    </title>
+                  </circle>
+                  <text
+                    x={CENTER}
+                    y={CENTER}
+                    textAnchor="middle"
+                    dy="0.35em"
+                    fontSize="18"
+                    fontWeight="600"
+                    className="fill-white font-stat"
+                  >
+                    {PERCENT_FORMATTER.format(100)}%
+                  </text>
+                </g>
+              ) : (
+                slices.map((slice) => (
+                  <g key={slice.id}>
+                    <path
+                      d={slice.path}
+                      className={cn(slice.color.fill, "stroke-background")}
+                      strokeWidth="2"
+                    >
+                      <title>
+                        {`${slice.name}: ${formatNumber(slice.instalasiBaru)} Instalasi Baru (${PERCENT_FORMATTER.format(slice.share)}%) · ${formatNumber(slice.customers)} pelanggan (${slice.percentageLabel})`}
+                      </title>
+                    </path>
+                    {slice.share >= 8 ? (
+                      <text
+                        x={slice.labelX}
+                        y={slice.labelY}
+                        textAnchor="middle"
+                        dy="0.35em"
+                        fontSize="10"
+                        fontWeight="600"
+                        className="fill-white font-stat"
+                      >
+                        {PERCENT_FORMATTER.format(slice.share)}%
+                      </text>
+                    ) : null}
+                  </g>
+                ))
+              )}
+            </svg>
+          </div>
+
+          {slices.length === 0 ? (
+            <div className="text-center sm:text-left">
+              <p className="text-xs font-medium text-foreground">
+                Belum ada Instalasi Baru
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Belum ada tiket instalasi berstatus selesai pada periode ini.
+              </p>
+            </div>
+          ) : (
+            <div className="max-w-xl">
+              <ul className="divide-y divide-border/70">
+                {slices.map((slice) => (
+                  <li
+                    key={slice.id}
+                    className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <span
+                      className={cn(
+                        "size-2.5 shrink-0 rounded-sm",
+                        slice.color.bg
+                      )}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {slice.name}
+                      </p>
+                      <p className="font-stat text-[10px] text-muted-foreground">
+                        {formatNumber(slice.customers)} pelanggan ·{" "}
+                        {slice.percentageLabel} dari pelanggan mitra
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-stat text-xs font-semibold text-foreground">
+                        {formatNumber(slice.instalasiBaru)} tiket
+                      </p>
+                      <p className="font-stat text-[10px] text-muted-foreground">
+                        {PERCENT_FORMATTER.format(slice.share)}%
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 border-t border-border/70 pt-2.5 text-[10px] text-muted-foreground">
+                {rows.length} dari {data.mitra.length} mitra memiliki
+                Instalasi Baru · total {formatNumber(data.mitraTotal.customers)}{" "}
+                pelanggan
+              </p>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function InstalasiSection({ data }) {
+  return (
+    <div className="space-y-4">
+      <TableCard
+        title="Rekap per Sales"
+        description="Jumlah tiket instalasi berdasarkan sales yang diinput manual pada tiket."
+        badge={`${formatNumber(data.salesTotal)} tiket`}
+      >
+        <PaginatedTable
+          rows={data.sales}
+          header={
+            <TableRow>
+              <TableHead className="w-12">No</TableHead>
+              <TableHead>Sales</TableHead>
+              <TableHead className="text-right">Jumlah</TableHead>
+            </TableRow>
+          }
+          renderRow={(row, index) => (
+            <TableRow key={row.name}>
+              <TableCell className="text-xs text-muted-foreground">
+                {index + 1}
+              </TableCell>
+              <TableCell className="text-xs text-foreground">{row.name}</TableCell>
+              <TableCell className="text-right font-stat text-xs font-semibold">
+                {formatNumber(row.count)}
+              </TableCell>
+            </TableRow>
+          )}
+          totalRow={
+            <TotalRow>
+              <TableCell />
+              <TableCell className="text-xs">Total</TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(data.salesTotal)}
+              </TableCell>
+            </TotalRow>
+          }
+        />
+      </TableCard>
+
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <TableCard
+          title="Rekap per Paket"
+          description="Jumlah tiket instalasi berdasarkan paket internet."
+          badge={`${formatNumber(data.packageTotal)} tiket`}
+        >
+          <PaginatedTable
+            rows={data.packages}
+            header={
+              <TableRow>
+                <TableHead className="w-12">No</TableHead>
+                <TableHead>Paket</TableHead>
+                <TableHead className="text-right">Jumlah</TableHead>
+              </TableRow>
+            }
+            renderRow={(row, index) => (
+              <TableRow key={row.name}>
+                <TableCell className="text-xs text-muted-foreground">
+                  {index + 1}
+                </TableCell>
+                <TableCell className="text-xs text-foreground">{row.name}</TableCell>
+                <TableCell className="text-right font-stat text-xs font-semibold">
+                  {formatNumber(row.count)}
+                </TableCell>
+              </TableRow>
+            )}
+            totalRow={
+              <TotalRow>
+                <TableCell />
+                <TableCell className="text-xs">Total</TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {formatNumber(data.packageTotal)}
+                </TableCell>
+              </TotalRow>
+            }
+          />
+        </TableCard>
+
+        <TableCard
+          title="Status Pelanggan Baru"
+          description="Jumlah tiket instalasi berdasarkan layanan."
+          badge={`${formatNumber(data.statusTotal)} tiket`}
+        >
+          <PaginatedTable
+            rows={data.statuses}
+            header={
+              <TableRow>
+                <TableHead>Status Pelanggan Baru</TableHead>
+                <TableHead className="text-right">Jumlah</TableHead>
+              </TableRow>
+            }
+            renderRow={(row) => (
+              <TableRow key={row.name}>
+                <TableCell className="text-xs text-foreground">{row.name}</TableCell>
+                <TableCell className="text-right font-stat text-xs font-semibold">
+                  {formatNumber(row.count)}
+                </TableCell>
+              </TableRow>
+            )}
+            totalRow={
+              <TotalRow>
+                <TableCell className="text-xs">Total</TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {formatNumber(data.statusTotal)}
+                </TableCell>
+              </TotalRow>
+            }
+          />
+        </TableCard>
+      </div>
+
+      <MitraPieChart data={data} />
+    </div>
+  );
+}
+
+function LaporanKhususSection({ data }) {
+  return (
+    <div className="space-y-4">
+      <TableCard
+        title="Rekap per Jenis"
+        description="Jumlah Laporan Khusus berdasarkan jenis layanan."
+        badge={`${formatNumber(data.total)} laporan`}
+      >
+        <PaginatedTable
+          rows={data.types}
+          header={
+            <TableRow>
+              <TableHead className="w-12">No</TableHead>
+              <TableHead>Jenis</TableHead>
+              <TableHead className="text-right">Jumlah</TableHead>
+            </TableRow>
+          }
+          renderRow={(row, index) => (
+            <TableRow key={row.name}>
+              <TableCell className="text-xs text-muted-foreground">
+                {index + 1}
+              </TableCell>
+              <TableCell className="text-xs text-foreground">{row.name}</TableCell>
+              <TableCell className="text-right font-stat text-xs font-semibold">
+                {formatNumber(row.count)}
+              </TableCell>
+            </TableRow>
+          )}
+          totalRow={
+            <TotalRow>
+              <TableCell />
+              <TableCell className="text-xs">Total</TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(data.total)}
+              </TableCell>
+            </TotalRow>
+          }
+        />
+      </TableCard>
+
+      <TableCard
+        title="Rekap per Mitra"
+        description="Sebaran jenis Laporan Khusus pada setiap mitra reseller."
+        badge={`${formatNumber(data.total)} laporan`}
+      >
+        <PaginatedTable
+          tableClassName="min-w-max"
+          rows={data.mitra}
+          header={
+            <TableRow>
+              <TableHead className="w-12">No</TableHead>
+              <TableHead>Mitra</TableHead>
+              <TableHead className="text-right">Jumlah Laporan Khusus</TableHead>
+              {data.types.map((type) => (
+                <TableHead key={type.name} className="text-right">
+                  {type.name}
+                </TableHead>
+              ))}
+            </TableRow>
+          }
+          renderRow={(row, index) => (
+            <TableRow key={row.id}>
+              <TableCell className="text-xs text-muted-foreground">
+                {index + 1}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-xs text-foreground">
+                {row.name}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs font-semibold">
+                {formatNumber(row.total)}
+              </TableCell>
+              {data.types.map((type) => (
+                <TableCell
+                  key={type.name}
+                  className="text-right font-stat text-xs"
+                >
+                  {formatNumber(row.counts[type.name] || 0)}
+                </TableCell>
+              ))}
+            </TableRow>
+          )}
+          totalRow={
+            <TotalRow>
+              <TableCell />
+              <TableCell className="text-xs">Total</TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(data.mitraTotal.total)}
+              </TableCell>
+              {data.types.map((type) => (
+                <TableCell
+                  key={type.name}
+                  className="text-right font-stat text-xs"
+                >
+                  {formatNumber(data.mitraTotal.counts[type.name] || 0)}
+                </TableCell>
+              ))}
+            </TotalRow>
+          }
+        />
+      </TableCard>
+    </div>
+  );
+}
+
+function GangguanSection({ data }) {
+  return (
+    <div className="space-y-4">
+      <TableCard
+        title="Rekap Gangguan per Mitra"
+        description="Jumlah gangguan pada setiap mitra reseller."
+        badge={`${formatNumber(data.total)} gangguan`}
+      >
+        <PaginatedTable
+          tableClassName="min-w-max"
+          rows={data.types}
+          header={
+            <TableRow>
+              <TableHead className="w-12">No</TableHead>
+              <TableHead>Gangguan</TableHead>
+              <TableHead className="text-right">Jumlah</TableHead>
+              {data.mitraColumns.map((column) => (
+                <TableHead key={column.id} className="text-right">
+                  {column.name === "Tanpa Mitra"
+                    ? column.name
+                    : `Mitra ${column.name}`}
+                </TableHead>
+              ))}
+            </TableRow>
+          }
+          renderRow={(row, index) => (
+            <TableRow key={row.name}>
+              <TableCell className="text-xs text-muted-foreground">
+                {index + 1}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-xs text-foreground">
+                {row.name}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs font-semibold">
+                {formatNumber(row.count)}
+              </TableCell>
+              {row.byMitra.map((count, columnIndex) => (
+                <TableCell
+                  key={`${row.name}-${data.mitraColumns[columnIndex].id}`}
+                  className="text-right font-stat text-xs"
+                >
+                  {formatNumber(count)}
+                </TableCell>
+              ))}
+            </TableRow>
+          )}
+          totalRow={
+            <TotalRow>
+              <TableCell />
+              <TableCell className="text-xs">Total</TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(data.total)}
+              </TableCell>
+              {data.mitraColumns.map((column, index) => (
+                <TableCell
+                  key={column.id}
+                  className="text-right font-stat text-xs"
+                >
+                  {formatNumber(
+                    data.types.reduce(
+                      (sum, row) => sum + (row.byMitra[index] || 0),
+                      0
+                    )
+                  )}
+                </TableCell>
+              ))}
+            </TotalRow>
+          }
+        />
+      </TableCard>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <TableCard
+          title="Gangguan per Mitra"
+          description="Persentase dihitung dari jumlah gangguan dibanding total pelanggan mitra."
+        >
+          <PaginatedTable
+            rows={data.mitra}
+            header={
+              <TableRow>
+                <TableHead className="w-12">No</TableHead>
+                <TableHead>Mitra</TableHead>
+                <TableHead className="text-right">Gangguan</TableHead>
+                <TableHead className="text-right">Pelanggan</TableHead>
+                <TableHead className="text-right">Persentase</TableHead>
+              </TableRow>
+            }
+            renderRow={(row, index) => (
+              <TableRow key={row.id}>
+                <TableCell className="text-xs text-muted-foreground">
+                  {index + 1}
+                </TableCell>
+                <TableCell className="text-xs text-foreground">{row.name}</TableCell>
+                <TableCell className="text-right font-stat text-xs font-semibold">
+                  {formatNumber(row.gangguan)}
+                </TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {formatNumber(row.customers)}
+                </TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {row.percentageLabel}
+                </TableCell>
+              </TableRow>
+            )}
+            totalRow={
+              <TotalRow>
+                <TableCell />
+                <TableCell className="text-xs">Total</TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {formatNumber(data.mitraTotal.gangguan)}
+                </TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {formatNumber(data.mitraTotal.customers)}
+                </TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {data.mitraTotal.percentageLabel}
+                </TableCell>
+              </TotalRow>
+            }
+          />
+        </TableCard>
+
+        <TableCard
+          title="Kategori Gangguan"
+          description="Jumlah gangguan berdasarkan kategori tingkat dampak."
+          badge={`${formatNumber(data.categoryTotal)} gangguan`}
+        >
+          <PaginatedTable
+            rows={data.categories}
+            header={
+              <TableRow>
+                <TableHead>Kategori Gangguan</TableHead>
+                <TableHead className="text-right">Jumlah</TableHead>
+              </TableRow>
+            }
+            renderRow={(row) => (
+              <TableRow key={row.key}>
+                <TableCell className="text-xs text-foreground">{row.name}</TableCell>
+                <TableCell className="text-right font-stat text-xs font-semibold">
+                  {formatNumber(row.count)}
+                </TableCell>
+              </TableRow>
+            )}
+            totalRow={
+              <TotalRow>
+                <TableCell className="text-xs">Total</TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {formatNumber(data.categoryTotal)}
+                </TableCell>
+              </TotalRow>
+            }
+          />
+        </TableCard>
+      </div>
+    </div>
+  );
+}
+
+function TerminasiSection({ data }) {
+  return (
+    <TableCard
+      title="Rekap Terminasi per Tipe ODP"
+      description="Jumlah tiket terminasi berdasarkan tipe ODP."
+      badge={`${formatNumber(data.total)} terminasi`}
+    >
+      <PaginatedTable
+        rows={data.odpTypes}
+        header={
+          <TableRow>
+            <TableHead className="w-12">No</TableHead>
+            <TableHead>Terminasi</TableHead>
+            <TableHead className="text-right">Jumlah</TableHead>
+          </TableRow>
+        }
+        renderRow={(row, index) => (
+          <TableRow key={row.name}>
+            <TableCell className="text-xs text-muted-foreground">
+              {index + 1}
+            </TableCell>
+            <TableCell className="text-xs text-foreground">{row.name}</TableCell>
+            <TableCell className="text-right font-stat text-xs font-semibold">
+              {formatNumber(row.count)}
+            </TableCell>
+          </TableRow>
+        )}
+        totalRow={
+          <TotalRow>
+            <TableCell />
+            <TableCell className="text-xs">Total</TableCell>
+            <TableCell className="text-right font-stat text-xs">
+              {formatNumber(data.total)}
+            </TableCell>
+          </TotalRow>
+        }
+      />
+    </TableCard>
+  );
+}
+
+export function OperationalReport({ report, periodOptions, canExport }) {
+  const [activeTab, setActiveTab] = useState("instalasi");
+  const exportHref = buildExportHref(report.periodKey);
+
+  const tabCounts = {
+    instalasi: report.instalasi.totalTickets,
+    "laporan-khusus": report.laporanKhusus.total,
+    gangguan: report.gangguan.total,
+    terminasi: report.terminasi.total,
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Laporan"
+        title="Laporan Operasional"
+        description={`Rekap periode operasional ${report.periodLabel}. Hanya tiket berstatus selesai (DONE) yang dihitung.`}
+        actions={
+          canExport ? (
+            <a
+              href={exportHref}
+              className={cn(
+                buttonVariants({ variant: "default", size: "default" })
+              )}
+            >
+              <Download className="size-4" />
+              Export Excel
+            </a>
+          ) : null
+        }
+      />
+
+      <Card className="overflow-hidden">
+        <form
+          method="get"
+          action="/dashboard/reports/operational"
+          className="flex flex-col gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-end sm:px-5"
+        >
+          <div className="w-full space-y-1 sm:w-auto sm:min-w-52">
+            <label
+              htmlFor="operational-period"
+              className="block text-[11px] font-semibold text-foreground"
+            >
+              Periode Operasional
+            </label>
+            <select
+              id="operational-period"
+              name="period"
+              defaultValue={report.periodKey}
+              className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+            >
+              {periodOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <button
+              type="submit"
+              className={cn(
+                buttonVariants({ variant: "default", size: "default" })
+              )}
+            >
+              Terapkan
+            </button>
+            <Link
+              href="/dashboard/reports/operational"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "default" })
+              )}
+            >
+              Reset
+            </Link>
+          </div>
+        </form>
+
+        <CardContent className="space-y-4 p-4 sm:p-5">
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              title="Total Tiket Selesai"
+              value={formatNumber(report.summary.totalTickets)}
+              subtitle="Seluruh jenis tiket DONE"
+              icon={Ticket}
+              tone="primary"
+            />
+            <StatCard
+              title="Instalasi Baru"
+              value={formatNumber(report.summary.instalasiBaru)}
+              subtitle={`${formatNumber(report.summary.mitraCount)} mitra reseller`}
+              icon={Package}
+              tone="sky"
+            />
+            <StatCard
+              title="Laporan Khusus"
+              value={formatNumber(report.summary.laporanKhusus)}
+              subtitle="Seluruh jenis laporan khusus"
+              icon={ClipboardList}
+              tone="purple"
+            />
+            <StatCard
+              title="Gangguan"
+              value={formatNumber(report.summary.gangguan)}
+              subtitle="Tiket maintenance selesai"
+              icon={AlertTriangle}
+              tone="warning"
+            />
+          </section>
+
+          <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-muted/30 p-1">
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  aria-pressed={active}
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition",
+                    active
+                      ? "bg-card text-primary shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                  {tab.label}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 font-stat text-[10px]",
+                      active
+                        ? "bg-brand-soft text-primary"
+                        : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {formatNumber(tabCounts[tab.id])}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {activeTab === "instalasi" ? (
+            <InstalasiSection data={report.instalasi} />
+          ) : null}
+          {activeTab === "laporan-khusus" ? (
+            <LaporanKhususSection data={report.laporanKhusus} />
+          ) : null}
+          {activeTab === "gangguan" ? (
+            <GangguanSection data={report.gangguan} />
+          ) : null}
+          {activeTab === "terminasi" ? (
+            <TerminasiSection data={report.terminasi} />
+          ) : null}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

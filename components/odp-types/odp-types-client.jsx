@@ -360,7 +360,7 @@ export function OdpTypesClient({
                   );
                 }
                 const deletedId = deleteTarget.id;
-                setOdpTypes((prev) =>
+                setItems((prev) =>
                   prev.filter((item) => item.id !== deletedId)
                 );
                 setDeleteTarget(null);

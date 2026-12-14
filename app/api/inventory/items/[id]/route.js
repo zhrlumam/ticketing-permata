@@ -8,6 +8,7 @@ import {
 import { updateInventoryItemWithAudit } from "@/lib/inventory-service";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
+import { revalidateReportPages } from "@/lib/report-revalidation";
 import { updateInventoryItemSchema } from "@/lib/validations/inventory";
 import { uuidParamSchema } from "@/lib/validations/user";
 
@@ -43,6 +44,7 @@ export async function PATCH(request, context) {
       data: parsed.data,
       meta: getRequestMeta(request),
     });
+    revalidateReportPages();
 
     return NextResponse.json({
       success: true,

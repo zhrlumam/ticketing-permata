@@ -3,6 +3,7 @@ import { MaterialUsageReport } from "@/components/reports/material-usage-report"
 import { PageSkeleton } from "@/components/shared/skeletons";
 import {
   getMaterialUsageSummary,
+  getResellerMaterialSummary,
   listMaterialUsageReport,
 } from "@/lib/material-report-service";
 import { requirePermission } from "@/lib/permissions";
@@ -34,18 +35,24 @@ async function MaterialUsageReportContent({ searchParams }) {
   const type = firstValue(params?.type) || "all";
   const source = firstValue(params?.source) || "all";
   const search = String(firstValue(params?.search) || "").trim().slice(0, 100);
+  const requestedLimit = Number(firstValue(params?.limit));
+  const limit = [5, 10, 25, 50, 100].includes(requestedLimit)
+    ? requestedLimit
+    : 10;
   const page = Math.max(Number(firstValue(params?.page)) || 1, 1);
 
-  const [periodOptions, data, summary] = await Promise.all([
+  const [periodOptions, data, summary, resellerSummary] = await Promise.all([
     getTicketPeriods(),
-    listMaterialUsageReport({ periodKey, type, search, source, page }),
+    listMaterialUsageReport({ periodKey, type, search, source, page, limit }),
     getMaterialUsageSummary({ periodKey, type, search, source }),
+    getResellerMaterialSummary({ periodKey, type, search }),
   ]);
 
   return (
     <MaterialUsageReport
       data={data}
       summary={summary}
+      resellerSummary={resellerSummary}
       periodLabel={getPeriodLabel(periodKey)}
       periodOptions={periodOptions}
     />

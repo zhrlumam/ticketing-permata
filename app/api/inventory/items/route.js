@@ -11,6 +11,7 @@ import {
 } from "@/lib/inventory-service";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
+import { revalidateReportPages } from "@/lib/report-revalidation";
 import {
   createInventoryItemSchema,
   inventoryItemsQuerySchema,
@@ -74,6 +75,7 @@ export async function POST(request) {
       data: parsed.data,
       meta: getRequestMeta(request),
     });
+    revalidateReportPages();
 
     return NextResponse.json(
       {
