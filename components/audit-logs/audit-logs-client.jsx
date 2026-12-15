@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  CalendarRange,
   ClipboardList,
   ExternalLink,
   History,
@@ -50,10 +51,33 @@ function formatDateTime(value) {
   return DATE_TIME_FORMATTER.format(new Date(value));
 }
 
+// ::1 / 127.0.0.1 berarti request berasal dari perangkat yang sama
+// dengan server (localhost saat development), bukan IP publik.
+function formatIpAddress(value) {
+  if (!value) return "-";
+  const ip = String(value).trim();
+  if (ip === "::1" || ip === "127.0.0.1" || ip === "::ffff:127.0.0.1") {
+    return "Lokal (perangkat ini)";
+  }
+  return ip;
+}
+
 function actionBadgeVariant(action) {
   const normalized = String(action || "").toUpperCase();
-  if (normalized.includes("DELETED")) return "destructive";
-  if (normalized.includes("CREATED") || normalized.includes("ADDED")) {
+  if (
+    normalized.includes("DELETED") ||
+    normalized.includes("SUSPICIOUS") ||
+    normalized.includes("FAILED") ||
+    normalized.includes("DENIED") ||
+    normalized.includes("ERROR")
+  ) {
+    return "destructive";
+  }
+  if (
+    normalized.includes("CREATED") ||
+    normalized.includes("ADDED") ||
+    normalized.includes("SUCCEEDED")
+  ) {
     return "success";
   }
   if (
@@ -95,13 +119,89 @@ const selectClass =
 const inputClass =
   "h-10 w-full rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15";
 
-export function AuditLogsClient({ data, filterOptions }) {
+export function AuditLogsClient({ data, filterOptions, canDeleteAuditLogs = false }) {
   const router = useRouter();
   const { items, pagination, summary, filters } = data;
   const [selectedLog, setSelectedLog] = useState(null);
 
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteFrom, setDeleteFrom] = useState(filters.from || "");
+  const [deleteTo, setDeleteTo] = useState(filters.to || "");
+  const [countState, setCountState] = useState({ key: "", count: null });
+  const [counting, setCounting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [notice, setNotice] = useState(null);
+
+  const deleteRangeValid =
+    Boolean(deleteFrom && deleteTo) && deleteFrom <= deleteTo;
+  const deleteRangeKey = `${deleteFrom}|${deleteTo}`;
+  const deleteCount = countState.key === deleteRangeKey ? countState.count : null;
+
+  useEffect(() => {
+    if (!deleteOpen) return;
+    if (!deleteRangeValid) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setCounting(true);
+      try {
+        const params = new URLSearchParams({
+          from: deleteFrom,
+          to: deleteTo,
+          page: "1",
+          limit: "1",
+        });
+        const response = await fetch(`/api/audit-logs?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (response.ok && payload.success) {
+          setCountState({ key: deleteRangeKey, count: payload.pagination?.total ?? 0 });
+        }
+      } catch {
+        // Gagal menghitung: tombol hapus tetap nonaktif.
+      } finally {
+        setCounting(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [deleteOpen, deleteFrom, deleteTo, deleteRangeValid, deleteRangeKey]);
+
+  async function handleDeleteByRange() {
+    if (!deleteRangeValid) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const params = new URLSearchParams({ from: deleteFrom, to: deleteTo });
+      const response = await fetch(`/api/audit-logs?${params.toString()}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success === false) {
+        setDeleteError(payload.message || "Gagal menghapus audit log.");
+        return;
+      }
+      setDeleteOpen(false);
+      setNotice({
+        ok: true,
+        text: payload.message || "Audit log berhasil dihapus.",
+      });
+      router.refresh();
+    } catch {
+      setDeleteError("Terjadi kesalahan jaringan saat menghapus audit log.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function buildPageHref(page) {
     const params = new URLSearchParams();
+    if (pagination.limit) params.set("limit", String(pagination.limit));
     if (filters.from) params.set("from", filters.from);
     if (filters.to) params.set("to", filters.to);
     if (filters.userId) params.set("userId", filters.userId);
@@ -129,7 +229,36 @@ export function AuditLogsClient({ data, filterOptions }) {
         eyebrow="Sistem"
         title="Audit Log Sistem"
         description="Riwayat aktivitas administratif sistem: siapa melakukan apa, kapan, dan perubahan apa yang terjadi."
+        actions={
+          canDeleteAuditLogs ? (
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setDeleteError("");
+                setDeleteOpen(true);
+              }}
+            >
+              <CalendarRange className="size-4" />
+              Hapus per Tanggal
+            </Button>
+          ) : null
+        }
       />
+
+      {notice ? (
+        <p
+          role="status"
+          className={cn(
+            "rounded-xl border px-4 py-3 text-xs",
+            notice.ok
+              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+              : "border-red-300 bg-red-50 text-red-800"
+          )}
+        >
+          {notice.text}
+        </p>
+      ) : null}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -249,6 +378,24 @@ export function AuditLogsClient({ data, filterOptions }) {
               </select>
             </div>
             <div className="space-y-1">
+              <label htmlFor="audit-limit" className="block text-[11px] font-semibold text-foreground">
+                Show entries
+              </label>
+              <select
+                id="audit-limit"
+                name="limit"
+                defaultValue={String(pagination.limit || 15)}
+                aria-label="Jumlah data per halaman"
+                className={selectClass}
+              >
+                {[10, 15, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size} entries
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
               <label htmlFor="audit-search" className="block text-[11px] font-semibold text-foreground">
                 Pencarian
               </label>
@@ -347,7 +494,7 @@ export function AuditLogsClient({ data, filterOptions }) {
                           )}
                         </TableCell>
                         <TableCell className="font-stat text-xs text-muted-foreground">
-                          {log.ipAddress || "-"}
+                          {formatIpAddress(log.ipAddress)}
                         </TableCell>
                         <TableCell className="text-right">
                           <Button
@@ -400,7 +547,7 @@ export function AuditLogsClient({ data, filterOptions }) {
                     </p>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-stat text-[11px] text-muted-foreground">
-                        {log.ipAddress || "-"}
+                        {formatIpAddress(log.ipAddress)}
                       </span>
                       <Button
                         type="button"
@@ -487,7 +634,7 @@ export function AuditLogsClient({ data, filterOptions }) {
                   <div>
                     <dt className="font-medium uppercase tracking-wide text-muted-foreground">Alamat IP</dt>
                     <dd className="mt-0.5 font-stat text-foreground">
-                      {selectedLog.ipAddress || "-"}
+                      {formatIpAddress(selectedLog.ipAddress)}
                     </dd>
                   </div>
                   <div className="min-w-0">
@@ -585,6 +732,110 @@ export function AuditLogsClient({ data, filterOptions }) {
               </DialogFooter>
             </>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          if (!open && !deleting) {
+            setDeleteOpen(false);
+            setDeleteError("");
+          }
+        }}
+      >
+        <DialogContent maxWidth="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trash2 className="size-5 text-red-600" />
+              Hapus Audit Log per Tanggal
+            </DialogTitle>
+            <DialogDescription>
+              Semua audit log pada rentang tanggal berikut akan dihapus
+              permanen agar log tidak menumpuk.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label htmlFor="audit-delete-from" className="block text-[11px] font-semibold">
+                Dari Tanggal
+              </label>
+              <input
+                id="audit-delete-from"
+                type="date"
+                value={deleteFrom}
+                onChange={(e) => setDeleteFrom(e.target.value)}
+                disabled={deleting}
+                className={inputClass}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="audit-delete-to" className="block text-[11px] font-semibold">
+                Sampai Tanggal
+              </label>
+              <input
+                id="audit-delete-to"
+                type="date"
+                value={deleteTo}
+                onChange={(e) => setDeleteTo(e.target.value)}
+                disabled={deleting}
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          {deleteFrom && deleteTo && deleteFrom > deleteTo ? (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              Tanggal mulai tidak boleh setelah tanggal akhir.
+            </p>
+          ) : null}
+
+          <p className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+            {counting
+              ? "Menghitung audit log pada rentang tersebut..."
+              : deleteCount === null
+                ? "Pilih rentang tanggal untuk melihat jumlah audit log yang akan dihapus."
+                : deleteCount === 0
+                  ? "Tidak ada audit log pada rentang tanggal tersebut."
+                  : `Akan menghapus ${deleteCount.toLocaleString("id-ID")} audit log pada rentang ini. Tindakan ini permanen dan tidak dapat dibatalkan.`}
+          </p>
+
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Penghapusan ini sendiri akan tercatat sebagai satu baris baru di
+            audit log agar pembersihan tetap dapat ditelusuri.
+          </p>
+
+          {deleteError ? (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              {deleteError}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeleteOpen(false);
+                setDeleteError("");
+              }}
+              disabled={deleting}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteByRange}
+              disabled={
+                deleting || counting || !deleteRangeValid || !deleteCount
+              }
+            >
+              <Trash2 className="size-4" />
+              {deleting ? "Menghapus..." : "Ya, Hapus Log"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

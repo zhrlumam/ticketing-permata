@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { handleApiError } from "@/lib/api-response";
 import { getOperationalReport } from "@/lib/operational-report-service";
+import { prisma } from "@/lib/prisma";
+import { getRequestMeta, recordAuditLog } from "@/lib/audit";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import {
@@ -102,7 +104,7 @@ function numberedRows(rows) {
 }
 
 export async function GET(request) {
-  const { error } = await authorizeApi(
+  const { user, error } = await authorizeApi(
     PERMISSIONS.REPORTS_OPERATIONAL_EXPORT
   );
   if (error) {
@@ -348,6 +350,22 @@ export async function GET(request) {
     };
 
     const buffer = await workbook.xlsx.writeBuffer();
+
+    try {
+      const meta = getRequestMeta(request);
+      await recordAuditLog(prisma, {
+        userId: user.id,
+        action: "OPERATIONAL_REPORT_EXPORTED",
+        entity: "OperationalReport",
+        entityId: periodKey,
+        newData: { periodKey, periodLabel: report.periodLabel },
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
+    } catch (auditError) {
+      console.error("Gagal mencatat audit export laporan operasional:", auditError);
+    }
+
     const filename = `laporan-operasional-${periodKey}.xlsx`;
 
     return new NextResponse(buffer, {

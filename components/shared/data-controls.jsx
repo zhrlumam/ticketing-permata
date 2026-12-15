@@ -41,6 +41,41 @@ export function SearchInput({
   );
 }
 
+export const ENTRY_PAGE_SIZE_OPTIONS = [
+  { value: "10", label: "10" },
+  { value: "20", label: "20" },
+  { value: "40", label: "40" },
+  { value: "50", label: "50" },
+  { value: "100", label: "100" },
+];
+
+/**
+ * Pemilih jumlah entri per halaman bergaya DataTables:
+ * "Show [10] entries" — dipakai di semua tabel besar agar konsisten.
+ */
+export function EntriesSelector({
+  value,
+  onChange,
+  disabled = false,
+  options = ENTRY_PAGE_SIZE_OPTIONS,
+  className,
+}) {
+  return (
+    <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}>
+      <span>Show</span>
+      <FilterDropdown
+        value={String(value)}
+        onChange={(e) => onChange(Number(e.target.value))}
+        ariaLabel="Jumlah data per halaman"
+        disabled={disabled}
+        className="w-20"
+        options={options}
+      />
+      <span>entries</span>
+    </div>
+  );
+}
+
 /**
  * Select filter dropdown standar agar seluruh bar filter seragam.
  */

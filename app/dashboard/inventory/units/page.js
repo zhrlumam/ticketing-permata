@@ -12,12 +12,14 @@ export const metadata = {
 async function UnitsContent() {
   const actor = await requirePermission(PERMISSIONS.INVENTORY_VIEW);
   const canManageInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE);
+  const canDeleteInventory = hasPermission(actor, PERMISSIONS.INVENTORY_DELETE);
   const initialUnits = await listMaterialUnits();
 
   return (
     <UnitsClient
       initialUnits={initialUnits}
       canManageInventory={canManageInventory}
+      canDeleteInventory={canDeleteInventory}
     />
   );
 }

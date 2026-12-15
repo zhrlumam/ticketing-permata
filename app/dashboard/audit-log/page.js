@@ -5,7 +5,7 @@ import {
   getAuditLogFilterOptions,
   listAuditLogs,
 } from "@/lib/audit-log-service";
-import { requirePermission } from "@/lib/permissions";
+import { hasPermission, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { auditLogsQuerySchema } from "@/lib/validations/audit-log";
 
@@ -19,7 +19,8 @@ function firstValue(value) {
 }
 
 async function AuditLogsContent({ searchParams }) {
-  await requirePermission(PERMISSIONS.AUDIT_LOGS_VIEW);
+  const actor = await requirePermission(PERMISSIONS.AUDIT_LOGS_VIEW);
+  const canDeleteAuditLogs = hasPermission(actor, PERMISSIONS.AUDIT_LOGS_DELETE);
 
   const params = (await searchParams) || {};
   const parsed = auditLogsQuerySchema.safeParse({
@@ -42,7 +43,13 @@ async function AuditLogsContent({ searchParams }) {
     getAuditLogFilterOptions(),
   ]);
 
-  return <AuditLogsClient data={data} filterOptions={filterOptions} />;
+  return (
+    <AuditLogsClient
+      data={data}
+      filterOptions={filterOptions}
+      canDeleteAuditLogs={canDeleteAuditLogs}
+    />
+  );
 }
 
 export default function AuditLogsPage({ searchParams }) {

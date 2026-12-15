@@ -61,7 +61,7 @@ export async function PATCH(request, context) {
 
 export async function DELETE(request, context) {
   const { user: actor, error } = await authorizeApi(
-    PERMISSIONS.INVENTORY_MANAGE
+    PERMISSIONS.INVENTORY_DELETE
   );
   if (error) {
     return error;

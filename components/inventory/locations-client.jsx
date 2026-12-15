@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { MapPin, Pencil, Plus, RefreshCw } from "lucide-react";
+import { MapPin, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { StockLocationDialog } from "@/components/inventory/inventory-dialogs";
 import { InventorySubNav } from "@/components/inventory/inventory-nav";
-import { SearchInput } from "@/components/shared/data-controls";
+import {
+  EntriesSelector,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import {
   EmptyState,
@@ -14,6 +18,14 @@ import {
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -30,15 +42,21 @@ export function LocationsClient({
   initialLocations,
   resellerOptions = [],
   canManageInventory,
+  canDeleteInventory = false,
 }) {
   const toast = useToast();
   const [locations, setLocations] = useState(initialLocations);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingLocation, setDeletingLocation] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const fetchLocations = useCallback(async () => {
     setLoading(true);
@@ -72,9 +90,35 @@ export function LocationsClient({
     );
   }, [locations, search]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * limit, safePage * limit);
+
   function refresh(msg) {
     if (msg) toast.success(msg);
     fetchLocations();
+  }
+
+  async function handleDeleteLocation() {
+    if (!deleteTarget) return;
+    setDeletingLocation(true);
+    setDeleteError("");
+    try {
+      const response = await fetch(`/api/inventory/locations/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) {
+        setDeleteError(payload.message || "Gagal menghapus gudang stock.");
+        return;
+      }
+      setDeleteTarget(null);
+      refresh(payload.message || "Gudang stock berhasil dihapus.");
+    } catch {
+      setDeleteError("Terjadi kesalahan saat menghapus gudang stock.");
+    } finally {
+      setDeletingLocation(false);
+    }
   }
 
   return (
@@ -100,23 +144,39 @@ export function LocationsClient({
           <div className="flex-1 sm:max-w-md">
             <SearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch("")}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch("");
+                setPage(1);
+              }}
               placeholder="Cari kode atau nama gudang stock..."
               ariaLabel="Cari gudang stock"
             />
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => refresh()}
-            disabled={loading}
-            className="w-full sm:w-auto"
-          >
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            Muat Ulang
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <EntriesSelector
+              value={limit}
+              disabled={loading}
+              onChange={(value) => {
+                setLimit(value);
+                setPage(1);
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => refresh()}
+              disabled={loading}
+              className="w-full sm:w-auto"
+            >
+              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+              Muat Ulang
+            </Button>
+          </div>
         </div>
 
         {errorMessage ? (
@@ -148,7 +208,7 @@ export function LocationsClient({
         ) : (
           <>
             <div className="divide-y divide-border md:hidden">
-              {filtered.map((loc) => (
+              {paged.map((loc) => (
                 <div key={loc.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -182,16 +242,34 @@ export function LocationsClient({
                           : `${loc.balancesCount} material tersimpan`}
                       </Badge>
                     </div>
-                    {canManageInventory ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditTarget(loc)}
-                      >
-                        <Pencil className="size-3.5" />
-                        Edit
-                      </Button>
+                    {canManageInventory || canDeleteInventory ? (
+                      <div className="flex gap-2">
+                        {canManageInventory ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditTarget(loc)}
+                          >
+                            <Pencil className="size-3.5" />
+                            Edit
+                          </Button>
+                        ) : null}
+                        {canDeleteInventory ? (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => {
+                              setDeleteError("");
+                              setDeleteTarget(loc);
+                            }}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Hapus
+                          </Button>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
                 </div>
@@ -208,13 +286,13 @@ export function LocationsClient({
                     <TableHead>Deskripsi</TableHead>
                     <TableHead>Material Tercatat</TableHead>
                     <TableHead>Status</TableHead>
-                    {canManageInventory ? (
+                    {canManageInventory || canDeleteInventory ? (
                       <TableHead className="text-right">Aksi</TableHead>
                     ) : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((loc) => (
+                  {paged.map((loc) => (
                     <TableRow key={loc.id}>
                       <TableCell className="font-stat text-xs font-semibold text-primary">
                         {loc.code || "-"}
@@ -254,17 +332,36 @@ export function LocationsClient({
                       <TableCell>
                         <StatusBadge isActive={loc.isActive} />
                       </TableCell>
-                      {canManageInventory ? (
+                      {canManageInventory || canDeleteInventory ? (
                         <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            onClick={() => setEditTarget(loc)}
-                          >
-                            <Pencil className="size-3.5" />
-                            Edit
-                          </Button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {canManageInventory ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => setEditTarget(loc)}
+                              >
+                                <Pencil className="size-3.5" />
+                                Edit
+                              </Button>
+                            ) : null}
+                            {canDeleteInventory ? (
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="xs"
+                                onClick={() => {
+                                  setDeleteError("");
+                                  setDeleteTarget(loc);
+                                }}
+                                title="Hapus Gudang Stock"
+                              >
+                                <Trash2 className="size-3.5" />
+                                Hapus
+                              </Button>
+                            ) : null}
+                          </div>
                         </TableCell>
                       ) : null}
                     </TableRow>
@@ -274,6 +371,19 @@ export function LocationsClient({
             </div>
           </>
         )}
+
+        {filtered.length > 0 ? (
+          <Pagination
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            currentCount={paged.length}
+            limit={limit}
+            itemLabel="gudang"
+            loading={loading}
+            onPageChange={setPage}
+          />
+        ) : null}
       </Card>
 
       {canManageInventory ? (
@@ -297,6 +407,76 @@ export function LocationsClient({
           />
         </>
       ) : null}
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingLocation) {
+            setDeleteTarget(null);
+            setDeleteError("");
+          }
+        }}
+      >
+        <DialogContent maxWidth="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trash2 className="size-5 text-red-600" />
+              Hapus Gudang Stock?
+            </DialogTitle>
+            <DialogDescription>
+              Gudang berikut akan dihapus permanen dari data inventaris.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteTarget ? (
+            <dl className="space-y-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Gudang</dt>
+                <dd className="font-semibold">{deleteTarget.name}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Kode</dt>
+                <dd className="font-stat font-semibold">{deleteTarget.code || "-"}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Material Tercatat</dt>
+                <dd className="font-stat font-semibold">{deleteTarget.balancesCount} material</dd>
+              </div>
+            </dl>
+          ) : null}
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Gudang yang masih memiliki saldo, riwayat transaksi, atau pemakaian
+            pada tiket tidak dapat dihapus — gunakan Edit untuk menonaktifkannya.
+            Tindakan ini tercatat di audit log.
+          </p>
+          {deleteError ? (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              {deleteError}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeleteTarget(null);
+                setDeleteError("");
+              }}
+              disabled={deletingLocation}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteLocation}
+              disabled={deletingLocation}
+            >
+              <Trash2 className="size-4" />
+              {deletingLocation ? "Menghapus..." : "Ya, Hapus Gudang"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

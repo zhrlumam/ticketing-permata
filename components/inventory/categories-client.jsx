@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { FolderTree, Pencil, Plus, RefreshCw } from "lucide-react";
+import { FolderTree, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { InventoryCategoryDialog } from "@/components/inventory/inventory-dialogs";
 import { InventorySubNav } from "@/components/inventory/inventory-nav";
-import { SearchInput } from "@/components/shared/data-controls";
+import {
+  EntriesSelector,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import {
   EmptyState,
@@ -13,6 +17,14 @@ import {
 } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -25,15 +37,24 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-export function CategoriesClient({ initialCategories, canManageInventory }) {
+export function CategoriesClient({
+  initialCategories,
+  canManageInventory,
+  canDeleteInventory = false,
+}) {
   const toast = useToast();
   const [categories, setCategories] = useState(initialCategories);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingCategory, setDeletingCategory] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const fetchCategories = useCallback(async () => {
     setLoading(true);
@@ -63,9 +84,35 @@ export function CategoriesClient({ initialCategories, canManageInventory }) {
     );
   }, [categories, search]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * limit, safePage * limit);
+
   function refresh(msg) {
     if (msg) toast.success(msg);
     fetchCategories();
+  }
+
+  async function handleDeleteCategory() {
+    if (!deleteTarget) return;
+    setDeletingCategory(true);
+    setDeleteError("");
+    try {
+      const response = await fetch(`/api/inventory/categories/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) {
+        setDeleteError(payload.message || "Gagal menghapus kategori material.");
+        return;
+      }
+      setDeleteTarget(null);
+      refresh(payload.message || "Kategori material berhasil dihapus.");
+    } catch {
+      setDeleteError("Terjadi kesalahan saat menghapus kategori material.");
+    } finally {
+      setDeletingCategory(false);
+    }
   }
 
   return (
@@ -91,23 +138,39 @@ export function CategoriesClient({ initialCategories, canManageInventory }) {
           <div className="flex-1 sm:max-w-md">
             <SearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch("")}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch("");
+                setPage(1);
+              }}
               placeholder="Cari nama atau deskripsi kategori..."
               ariaLabel="Cari kategori material"
             />
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => refresh()}
-            disabled={loading}
-            className="w-full sm:w-auto"
-          >
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            Muat Ulang
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <EntriesSelector
+              value={limit}
+              disabled={loading}
+              onChange={(value) => {
+                setLimit(value);
+                setPage(1);
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => refresh()}
+              disabled={loading}
+              className="w-full sm:w-auto"
+            >
+              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+              Muat Ulang
+            </Button>
+          </div>
         </div>
 
         {errorMessage ? (
@@ -139,7 +202,7 @@ export function CategoriesClient({ initialCategories, canManageInventory }) {
         ) : (
           <>
             <div className="divide-y divide-border md:hidden">
-              {filtered.map((cat) => (
+              {paged.map((cat) => (
                 <div key={cat.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold text-foreground">
@@ -152,17 +215,33 @@ export function CategoriesClient({ initialCategories, canManageInventory }) {
                       {cat.description}
                     </p>
                   ) : null}
-                  {canManageInventory ? (
-                    <div className="flex justify-end">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditTarget(cat)}
-                      >
-                        <Pencil className="size-3.5" />
-                        Edit
-                      </Button>
+                  {canManageInventory || canDeleteInventory ? (
+                    <div className="flex justify-end gap-2">
+                      {canManageInventory ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditTarget(cat)}
+                        >
+                          <Pencil className="size-3.5" />
+                          Edit
+                        </Button>
+                      ) : null}
+                      {canDeleteInventory ? (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => {
+                            setDeleteError("");
+                            setDeleteTarget(cat);
+                          }}
+                        >
+                          <Trash2 className="size-3.5" />
+                          Hapus
+                        </Button>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -176,13 +255,13 @@ export function CategoriesClient({ initialCategories, canManageInventory }) {
                     <TableHead>Nama Kategori</TableHead>
                     <TableHead>Deskripsi</TableHead>
                     <TableHead>Jumlah Material</TableHead>
-                    {canManageInventory ? (
+                    {canManageInventory || canDeleteInventory ? (
                       <TableHead className="text-right">Aksi</TableHead>
                     ) : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((cat) => (
+                  {paged.map((cat) => (
                     <TableRow key={cat.id}>
                       <TableCell className="font-semibold text-foreground">
                         {cat.name}
@@ -193,17 +272,36 @@ export function CategoriesClient({ initialCategories, canManageInventory }) {
                       <TableCell>
                         <Badge variant="secondary">{cat.itemsCount} item</Badge>
                       </TableCell>
-                      {canManageInventory ? (
+                      {canManageInventory || canDeleteInventory ? (
                         <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            onClick={() => setEditTarget(cat)}
-                          >
-                            <Pencil className="size-3.5" />
-                            Edit
-                          </Button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {canManageInventory ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => setEditTarget(cat)}
+                              >
+                                <Pencil className="size-3.5" />
+                                Edit
+                              </Button>
+                            ) : null}
+                            {canDeleteInventory ? (
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="xs"
+                                onClick={() => {
+                                  setDeleteError("");
+                                  setDeleteTarget(cat);
+                                }}
+                                title="Hapus Kategori"
+                              >
+                                <Trash2 className="size-3.5" />
+                                Hapus
+                              </Button>
+                            ) : null}
+                          </div>
                         </TableCell>
                       ) : null}
                     </TableRow>
@@ -213,6 +311,19 @@ export function CategoriesClient({ initialCategories, canManageInventory }) {
             </div>
           </>
         )}
+
+        {filtered.length > 0 ? (
+          <Pagination
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            currentCount={paged.length}
+            limit={limit}
+            itemLabel="kategori"
+            loading={loading}
+            onPageChange={setPage}
+          />
+        ) : null}
       </Card>
 
       {canManageInventory ? (
@@ -234,6 +345,71 @@ export function CategoriesClient({ initialCategories, canManageInventory }) {
           />
         </>
       ) : null}
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingCategory) {
+            setDeleteTarget(null);
+            setDeleteError("");
+          }
+        }}
+      >
+        <DialogContent maxWidth="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trash2 className="size-5 text-red-600" />
+              Hapus Kategori Material?
+            </DialogTitle>
+            <DialogDescription>
+              Kategori berikut akan dihapus permanen dari data inventaris.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteTarget ? (
+            <dl className="space-y-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Kategori</dt>
+                <dd className="font-semibold">{deleteTarget.name}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jumlah Material</dt>
+                <dd className="font-stat font-semibold">{deleteTarget.itemsCount} item</dd>
+              </div>
+            </dl>
+          ) : null}
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Kategori yang masih digunakan material tidak dapat dihapus.
+            Tindakan ini tercatat di audit log.
+          </p>
+          {deleteError ? (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              {deleteError}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeleteTarget(null);
+                setDeleteError("");
+              }}
+              disabled={deletingCategory}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteCategory}
+              disabled={deletingCategory}
+            >
+              <Trash2 className="size-4" />
+              {deletingCategory ? "Menghapus..." : "Ya, Hapus Kategori"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

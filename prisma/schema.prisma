@@ -120,6 +120,7 @@ model User {
   ticketActivities TicketActivity[]
   notifications    Notification[]
   uploadedReports       FinanceReport[]
+  periodRecapSubmissions PeriodRecapSubmission[] @relation("PeriodRecapSubmitter")
   auditLogs             AuditLog[]
   inventoryTransactions InventoryTransaction[]
   noMaterialNotes       Ticket[]           @relation("TicketNoMaterialNoteBy")
@@ -850,6 +851,39 @@ model FinanceReport {
   @@unique([month, year])
   @@index([year, month])
   @@index([uploadedById])
+}
+
+// ======================================================
+// 21a. PERIOD RECAP SUBMISSION / REKAP PERIODE TERKIRIM
+// Snapshot rekap yang disubmit Helpdesk kepada Direktur
+// Keuangan. Setelah tersimpan, isinya tidak berubah
+// meskipun data tiket aslinya kemudian diubah.
+// ======================================================
+
+model PeriodRecapSubmission {
+  id        String     @id @default(uuid()) @db.Uuid
+  periodKey String
+  type      TicketType
+  dateFrom  String
+  dateTo    String
+  statuses  Json
+  search    String?
+
+  total           Int
+  counts          Json
+  materialSummary Json
+  entries         Json
+  text            String   @db.Text
+  recipients      Int      @default(0)
+
+  submittedById String @db.Uuid
+  submittedBy   User   @relation("PeriodRecapSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([periodKey, type, createdAt])
+  @@index([submittedById])
 }
 
 // ======================================================

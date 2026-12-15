@@ -13,6 +13,7 @@ export const metadata = {
 async function LocationsContent() {
   const actor = await requirePermission(PERMISSIONS.INVENTORY_VIEW);
   const canManageInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE);
+  const canDeleteInventory = hasPermission(actor, PERMISSIONS.INVENTORY_DELETE);
   const [initialLocations, resellerOptions] = await Promise.all([
     listStockLocations(),
     listResellerOptions(),
@@ -23,6 +24,7 @@ async function LocationsContent() {
       initialLocations={initialLocations}
       resellerOptions={resellerOptions}
       canManageInventory={canManageInventory}
+      canDeleteInventory={canDeleteInventory}
     />
   );
 }

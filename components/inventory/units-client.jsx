@@ -12,7 +12,11 @@ import {
 } from "lucide-react";
 import { InventorySubNav } from "@/components/inventory/inventory-nav";
 import { MaterialUnitDialog } from "@/components/inventory/inventory-dialogs";
-import { SearchInput } from "@/components/shared/data-controls";
+import {
+  EntriesSelector,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import {
@@ -23,6 +27,14 @@ import {
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -35,13 +47,21 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-export function UnitsClient({ initialUnits, canManageInventory }) {
+export function UnitsClient({
+  initialUnits,
+  canManageInventory,
+  canDeleteInventory = false,
+}) {
   const toast = useToast();
   const [units, setUnits] = useState(initialUnits);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [deletingId, setDeletingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
@@ -74,6 +94,10 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
     );
   }, [units, search]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * limit, safePage * limit);
+
   const activeCount = units.filter((unit) => unit.isActive).length;
 
   function refresh(msg) {
@@ -81,41 +105,42 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
     fetchUnits();
   }
 
-  async function handleDelete(unit) {
-    const confirmed = window.confirm(
-      `Hapus satuan "${unit.name}"? Tindakan ini tidak dapat dibatalkan.`
-    );
-    if (!confirmed) return;
-
-    setDeletingId(unit.id);
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setDeletingId(deleteTarget.id);
+    setDeleteError("");
     try {
-      const response = await fetch(`/api/inventory/units/${unit.id}`, {
+      const response = await fetch(`/api/inventory/units/${deleteTarget.id}`, {
         method: "DELETE",
       });
-      const payload = await response.json();
+      const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) {
-        toast.error(payload.message || "Gagal menghapus satuan material.");
+        setDeleteError(payload.message || "Gagal menghapus satuan material.");
         return;
       }
+      setDeleteTarget(null);
       toast.success(payload.message || "Satuan material berhasil dihapus.");
       fetchUnits();
     } catch {
-      toast.error("Terjadi kesalahan jaringan saat menghapus satuan.");
+      setDeleteError("Terjadi kesalahan jaringan saat menghapus satuan.");
     } finally {
       setDeletingId(null);
     }
   }
 
   function renderDeleteButton(unit, size = "xs") {
-    if (!canManageInventory) return null;
+    if (!canDeleteInventory) return null;
     const isUsed = unit.itemsCount > 0;
 
     return (
       <Button
         type="button"
-        variant="outline"
+        variant="destructive"
         size={size}
-        onClick={() => handleDelete(unit)}
+        onClick={() => {
+          setDeleteError("");
+          setDeleteTarget(unit);
+        }}
         disabled={isUsed || deletingId === unit.id}
         title={
           isUsed
@@ -174,23 +199,39 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
           <div className="flex-1 sm:max-w-md">
             <SearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch("")}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch("");
+                setPage(1);
+              }}
               placeholder="Cari nama atau keterangan satuan..."
               ariaLabel="Cari satuan material"
             />
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => refresh()}
-            disabled={loading}
-            className="w-full sm:w-auto"
-          >
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            Muat Ulang
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <EntriesSelector
+              value={limit}
+              disabled={loading}
+              onChange={(value) => {
+                setLimit(value);
+                setPage(1);
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => refresh()}
+              disabled={loading}
+              className="w-full sm:w-auto"
+            >
+              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+              Muat Ulang
+            </Button>
+          </div>
         </div>
 
         {errorMessage ? (
@@ -228,7 +269,7 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
         ) : (
           <>
             <div className="divide-y divide-border md:hidden">
-              {filtered.map((unit) => (
+              {paged.map((unit) => (
                 <div key={unit.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -247,17 +288,19 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
                     <Badge variant="outline">
                       {unit.itemsCount} material
                     </Badge>
-                    {canManageInventory ? (
+                    {canManageInventory || canDeleteInventory ? (
                       <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setEditTarget(unit)}
-                        >
-                          <Pencil className="size-3.5" />
-                          Edit
-                        </Button>
+                        {canManageInventory ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditTarget(unit)}
+                          >
+                            <Pencil className="size-3.5" />
+                            Edit
+                          </Button>
+                        ) : null}
                         {renderDeleteButton(unit, "sm")}
                       </div>
                     ) : null}
@@ -274,13 +317,13 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
                     <TableHead>Keterangan</TableHead>
                     <TableHead>Material</TableHead>
                     <TableHead>Status</TableHead>
-                    {canManageInventory ? (
+                    {canManageInventory || canDeleteInventory ? (
                       <TableHead className="text-right">Aksi</TableHead>
                     ) : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((unit) => (
+                  {paged.map((unit) => (
                     <TableRow key={unit.id}>
                       <TableCell className="font-stat font-semibold text-foreground">
                         {unit.name}
@@ -296,18 +339,20 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
                       <TableCell>
                         <StatusBadge isActive={unit.isActive} />
                       </TableCell>
-                      {canManageInventory ? (
+                      {canManageInventory || canDeleteInventory ? (
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              onClick={() => setEditTarget(unit)}
-                            >
-                              <Pencil className="size-3.5" />
-                              Edit
-                            </Button>
+                            {canManageInventory ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => setEditTarget(unit)}
+                              >
+                                <Pencil className="size-3.5" />
+                                Edit
+                              </Button>
+                            ) : null}
                             {renderDeleteButton(unit)}
                           </div>
                         </TableCell>
@@ -319,6 +364,19 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
             </div>
           </>
         )}
+
+        {filtered.length > 0 ? (
+          <Pagination
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            currentCount={paged.length}
+            limit={limit}
+            itemLabel="satuan"
+            loading={loading}
+            onPageChange={setPage}
+          />
+        ) : null}
       </Card>
 
       {canManageInventory ? (
@@ -340,6 +398,71 @@ export function UnitsClient({ initialUnits, canManageInventory }) {
           />
         </>
       ) : null}
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingId) {
+            setDeleteTarget(null);
+            setDeleteError("");
+          }
+        }}
+      >
+        <DialogContent maxWidth="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trash2 className="size-5 text-red-600" />
+              Hapus Satuan Material?
+            </DialogTitle>
+            <DialogDescription>
+              Satuan berikut akan dihapus permanen dari data inventaris.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteTarget ? (
+            <dl className="space-y-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Satuan</dt>
+                <dd className="font-stat font-semibold">{deleteTarget.name}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Dipakai Oleh</dt>
+                <dd className="font-stat font-semibold">{deleteTarget.itemsCount} material</dd>
+              </div>
+            </dl>
+          ) : null}
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Satuan yang masih digunakan material tidak dapat dihapus.
+            Tindakan ini tercatat di audit log.
+          </p>
+          {deleteError ? (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              {deleteError}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeleteTarget(null);
+                setDeleteError("");
+              }}
+              disabled={Boolean(deletingId)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={Boolean(deletingId)}
+            >
+              <Trash2 className="size-4" />
+              {deletingId ? "Menghapus..." : "Ya, Hapus Satuan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

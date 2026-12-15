@@ -6,6 +6,8 @@ import {
   getResellerMaterialSummary,
 } from "@/lib/material-report-service";
 import { authorizeApi } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
+import { getRequestMeta, recordAuditLog } from "@/lib/audit";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import {
   getCurrentPeriodKey,
@@ -132,7 +134,7 @@ function buildResellerSheets(workbook, summary, periodLabel) {
 }
 
 export async function GET(request) {
-  const { error } = await authorizeApi(
+  const { user, error } = await authorizeApi(
     PERMISSIONS.REPORTS_MATERIAL_EXPORT
   );
   if (error) {
@@ -234,6 +236,22 @@ export async function GET(request) {
     buildResellerSheets(workbook, resellerSummary, periodLabel);
 
     const buffer = await workbook.xlsx.writeBuffer();
+
+    try {
+      const meta = getRequestMeta(request);
+      await recordAuditLog(prisma, {
+        userId: user.id,
+        action: "MATERIAL_USAGE_EXPORTED",
+        entity: "MaterialUsageReport",
+        entityId: periodKey,
+        newData: { periodKey, periodLabel, type, source, search: search || null, rows: rows.length },
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
+    } catch (auditError) {
+      console.error("Gagal mencatat audit export laporan material:", auditError);
+    }
+
     const filename = `laporan-material-${periodKey}.xlsx`;
 
     return new NextResponse(buffer, {

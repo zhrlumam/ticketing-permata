@@ -15,6 +15,7 @@ export const metadata = {
 async function InventoryItemsContent() {
   const actor = await requirePermission(PERMISSIONS.INVENTORY_VIEW);
   const canManageInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE);
+  const canDeleteInventory = hasPermission(actor, PERMISSIONS.INVENTORY_DELETE);
   const canMutateInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MUTATE);
 
   const [initialData, formOptions] = await Promise.all([
@@ -27,6 +28,7 @@ async function InventoryItemsContent() {
       initialData={initialData}
       formOptions={formOptions}
       canManageInventory={canManageInventory}
+      canDeleteInventory={canDeleteInventory}
       canMutateInventory={canMutateInventory}
     />
   );

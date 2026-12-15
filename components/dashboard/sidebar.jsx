@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   BarChart3,
   ChevronDown,
+  ClipboardList,
   ChevronLeft,
   ChevronRight,
   LayoutDashboard,
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS = {
   BarChart3,
+  ClipboardList,
   LayoutDashboard,
   ListChecks,
   MapPin,

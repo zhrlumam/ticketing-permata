@@ -12,12 +12,14 @@ export const metadata = {
 async function CategoriesContent() {
   const actor = await requirePermission(PERMISSIONS.INVENTORY_VIEW);
   const canManageInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE);
+  const canDeleteInventory = hasPermission(actor, PERMISSIONS.INVENTORY_DELETE);
   const initialCategories = await listInventoryCategories();
 
   return (
     <CategoriesClient
       initialCategories={initialCategories}
       canManageInventory={canManageInventory}
+      canDeleteInventory={canDeleteInventory}
     />
   );
 }

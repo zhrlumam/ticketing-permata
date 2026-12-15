@@ -1,4 +1,5 @@
 import { Open_Sans, Poppins } from "next/font/google";
+import { ClientErrorReporter } from "@/components/shared/client-error-reporter";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -31,7 +32,10 @@ export default function RootLayout({ children }) {
       data-scroll-behavior="smooth"
       className={`${poppins.variable} ${openSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full flex flex-col font-sans">
+        <ClientErrorReporter />
+        {children}
+      </body>
     </html>
   );
 }

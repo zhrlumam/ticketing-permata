@@ -21,6 +21,7 @@ import {
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { TicketCreateForm } from "@/components/tickets/ticket-create-form";
 import {
+  EntriesSelector,
   FilterDropdown,
   Pagination,
   SearchInput,
@@ -165,6 +166,7 @@ export function TicketsClient({
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(initialData.pagination?.limit ?? 10);
   const [sortBy, setSortBy] = useState("ticketDate");
   const [sortOrder, setSortOrder] = useState("desc");
 
@@ -200,15 +202,16 @@ export function TicketsClient({
       targetPeriod,
       targetSortBy,
       targetSortOrder,
+      targetLimit = limit,
       signal,
-    }) => {
+    } = {}) => {
       setLoading(true);
       setErrorMessage("");
 
       try {
         const params = new URLSearchParams({
           page: String(targetPage),
-          limit: "10",
+          limit: String(targetLimit),
           type: targetType,
           status: targetStatus,
           scope: targetScope,
@@ -241,7 +244,7 @@ export function TicketsClient({
         setLoading(false);
       }
     },
-    []
+    [limit]
   );
 
   useEffect(() => {
@@ -260,11 +263,12 @@ export function TicketsClient({
       targetPeriod: period,
       targetSortBy: sortBy,
       targetSortOrder: sortOrder,
+      targetLimit: limit,
       signal: controller.signal,
     });
 
     return () => controller.abort();
-  }, [page, debouncedSearch, type, status, scope, period, sortBy, sortOrder, fetchTickets]);
+  }, [page, debouncedSearch, type, status, scope, period, sortBy, sortOrder, limit, fetchTickets]);
 
   function handleSort(column) {
     if (sortBy === column) {
@@ -364,6 +368,7 @@ export function TicketsClient({
       totalPages={pagination.totalPages}
       totalItems={pagination.total}
       currentCount={tickets.length}
+      limit={pagination.limit ?? limit}
       itemLabel="tiket"
       loading={loading}
       onPageChange={setPage}
@@ -472,6 +477,22 @@ export function TicketsClient({
       </section>
 
       <div className="surface-card p-3 sm:p-4">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <EntriesSelector
+            value={limit}
+            disabled={loading}
+            options={[
+              { value: "10", label: "10" },
+              { value: "20", label: "20" },
+              { value: "40", label: "40" },
+              { value: "50", label: "50" },
+            ]}
+            onChange={(value) => {
+              setLimit(value);
+              setPage(1);
+            }}
+          />
+        </div>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <SearchInput
             value={search}

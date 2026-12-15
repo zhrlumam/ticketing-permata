@@ -12,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   ShieldAlert,
+  Trash2,
 } from "lucide-react";
 import {
   InventoryItemDialog,
@@ -20,6 +21,7 @@ import {
 } from "@/components/inventory/inventory-dialogs";
 import { InventorySubNav } from "@/components/inventory/inventory-nav";
 import {
+  EntriesSelector,
   FilterDropdown,
   Pagination,
   SearchInput,
@@ -35,6 +37,14 @@ import {
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -51,6 +61,7 @@ export function InventoryItemsClient({
   initialData,
   formOptions: initialFormOptions,
   canManageInventory,
+  canDeleteInventory = false,
   canMutateInventory,
 }) {
   const toast = useToast();
@@ -66,12 +77,16 @@ export function InventoryItemsClient({
   const [locationId, setLocationId] = useState("all");
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(initialData.pagination?.limit ?? 10);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingItem, setDeletingItem] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [safetyTarget, setSafetyTarget] = useState(null);
   const [mutationTargetItemId, setMutationTargetItemId] = useState(null);
 
@@ -91,15 +106,16 @@ export function InventoryItemsClient({
       targetCategoryId,
       targetLocationId,
       targetStatus,
+      targetLimit = limit,
       signal,
-    }) => {
+    } = {}) => {
       setLoading(true);
       setErrorMessage("");
 
       try {
         const params = new URLSearchParams({
           page: String(targetPage),
-          limit: "10",
+          limit: String(targetLimit),
           categoryId: targetCategoryId || "all",
           locationId: targetLocationId || "all",
           status: targetStatus || "all",
@@ -129,7 +145,7 @@ export function InventoryItemsClient({
         setLoading(false);
       }
     },
-    []
+    [limit]
   );
 
   const refreshMaterialOptions = useCallback(async () => {
@@ -162,11 +178,41 @@ export function InventoryItemsClient({
       targetCategoryId: categoryId,
       targetLocationId: locationId,
       targetStatus: status,
+      targetLimit: limit,
       signal: controller.signal,
     });
 
     return () => controller.abort();
-  }, [page, debouncedSearch, categoryId, locationId, status, fetchItems]);
+  }, [page, debouncedSearch, categoryId, locationId, status, limit, fetchItems]);
+
+  async function handleDeleteItem() {
+    if (!deleteTarget) return;
+    setDeletingItem(true);
+    setDeleteError("");
+    try {
+      const response = await fetch(`/api/inventory/items/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) {
+        setDeleteError(payload.message || "Gagal menghapus material.");
+        return;
+      }
+      const wasOnlyItemOnPage = items.length === 1 && page > 1;
+      setDeleteTarget(null);
+      if (wasOnlyItemOnPage) {
+        toast.success(payload.message || "Material berhasil dihapus.");
+        setPage((prev) => Math.max(prev - 1, 1));
+        refreshMaterialOptions();
+      } else {
+        refreshAll(payload.message || "Material berhasil dihapus.");
+      }
+    } catch {
+      setDeleteError("Terjadi kesalahan saat menghapus material.");
+    } finally {
+      setDeletingItem(false);
+    }
+  }
 
   function refreshAll(msg) {
     if (msg) toast.success(msg);
@@ -267,6 +313,22 @@ export function InventoryItemsClient({
       </section>
 
       <Card className="overflow-hidden">
+        <div className="mb-2.5 flex items-center px-4 pt-4 sm:px-6">
+          <EntriesSelector
+            value={limit}
+            disabled={loading}
+            options={[
+              { value: "10", label: "10" },
+              { value: "20", label: "20" },
+              { value: "40", label: "40" },
+              { value: "50", label: "50" },
+            ]}
+            onChange={(value) => {
+              setLimit(value);
+              setPage(1);
+            }}
+          />
+        </div>
         <div className="grid gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
           <SearchInput
             value={search}
@@ -448,6 +510,20 @@ export function InventoryItemsClient({
                         </Button>
                       </>
                     ) : null}
+                    {canDeleteInventory ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => {
+                          setDeleteError("");
+                          setDeleteTarget(item);
+                        }}
+                      >
+                        <Trash2 className="size-3.5" />
+                        Hapus
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -464,7 +540,7 @@ export function InventoryItemsClient({
                     <TableHead>Stok per Gudang</TableHead>
                     <TableHead>Total</TableHead>
                     <TableHead>Status</TableHead>
-                    {canManageInventory || canMutateInventory ? (
+                    {canManageInventory || canMutateInventory || canDeleteInventory ? (
                       <TableHead className="text-right">Aksi</TableHead>
                     ) : null}
                   </TableRow>
@@ -516,7 +592,7 @@ export function InventoryItemsClient({
                       <TableCell>
                         <StatusBadge isActive={item.isActive} />
                       </TableCell>
-                      {canManageInventory || canMutateInventory ? (
+                      {canManageInventory || canMutateInventory || canDeleteInventory ? (
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             {canMutateInventory ? (
@@ -552,6 +628,21 @@ export function InventoryItemsClient({
                                 </Button>
                               </>
                             ) : null}
+                            {canDeleteInventory ? (
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="xs"
+                                onClick={() => {
+                                  setDeleteError("");
+                                  setDeleteTarget(item);
+                                }}
+                                title="Hapus Material"
+                              >
+                                <Trash2 className="size-3.5" />
+                                Hapus
+                              </Button>
+                            ) : null}
                           </div>
                         </TableCell>
                       ) : null}
@@ -568,6 +659,7 @@ export function InventoryItemsClient({
           totalPages={pagination.totalPages}
           totalItems={pagination.total}
           currentCount={items.length}
+          limit={pagination.limit ?? limit}
           itemLabel="material"
           loading={loading}
           onPageChange={setPage}
@@ -626,6 +718,82 @@ export function InventoryItemsClient({
           onSuccess={(_trx, msg) => refreshAll(msg)}
         />
       ) : null}
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingItem) {
+            setDeleteTarget(null);
+            setDeleteError("");
+          }
+        }}
+      >
+        <DialogContent maxWidth="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trash2 className="size-5 text-red-600" />
+              Hapus Material?
+            </DialogTitle>
+            <DialogDescription>
+              Material berikut akan dihapus permanen dari data inventaris.
+            </DialogDescription>
+          </DialogHeader>
+
+          {deleteTarget ? (
+            <dl className="space-y-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Material</dt>
+                <dd className="font-semibold">{deleteTarget.name}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Kode</dt>
+                <dd className="font-stat font-semibold">{deleteTarget.code || "-"}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Total Stok Saat Ini</dt>
+                <dd className="font-stat font-semibold">
+                  {deleteTarget.totalStock} {deleteTarget.unit}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Material yang sudah memiliki riwayat transaksi atau pemakaian pada tiket
+            tidak dapat dihapus — gunakan Edit untuk menonaktifkannya.
+            Tindakan ini tercatat di audit log.
+          </p>
+
+          {deleteError ? (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              {deleteError}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeleteTarget(null);
+                setDeleteError("");
+              }}
+              disabled={deletingItem}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteItem}
+              disabled={deletingItem}
+            >
+              <Trash2 className="size-4" />
+              {deletingItem ? "Menghapus..." : "Ya, Hapus Material"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

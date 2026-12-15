@@ -11,6 +11,7 @@ import {
 import { InventoryMutationDialog } from "@/components/inventory/inventory-dialogs";
 import { InventorySubNav } from "@/components/inventory/inventory-nav";
 import {
+  EntriesSelector,
   FilterDropdown,
   Pagination,
   SearchInput,
@@ -75,6 +76,7 @@ export function MutationsClient({
   const [itemId, setItemId] = useState("all");
   const [locationId, setLocationId] = useState("all");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(initialData.pagination?.limit ?? 15);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -96,15 +98,16 @@ export function MutationsClient({
       targetType,
       targetItemId,
       targetLocationId,
+      targetLimit = limit,
       signal,
-    }) => {
+    } = {}) => {
       setLoading(true);
       setErrorMessage("");
 
       try {
         const params = new URLSearchParams({
           page: String(targetPage),
-          limit: "15",
+          limit: String(targetLimit),
           type: targetType || "all",
           itemId: targetItemId || "all",
           locationId: targetLocationId || "all",
@@ -135,7 +138,7 @@ export function MutationsClient({
         setLoading(false);
       }
     },
-    []
+    [limit]
   );
 
   const refreshMaterialOptions = useCallback(async () => {
@@ -168,11 +171,12 @@ export function MutationsClient({
       targetType: type,
       targetItemId: itemId,
       targetLocationId: locationId,
+      targetLimit: limit,
       signal: controller.signal,
     });
 
     return () => controller.abort();
-  }, [page, debouncedSearch, type, itemId, locationId, fetchTransactions]);
+  }, [page, debouncedSearch, type, itemId, locationId, limit, fetchTransactions]);
 
   function refreshAll(msg) {
     if (msg) toast.success(msg);
@@ -237,6 +241,22 @@ export function MutationsClient({
       <InventorySubNav />
 
       <Card className="overflow-hidden">
+        <div className="flex items-center px-4 pt-4 sm:px-6">
+          <EntriesSelector
+            value={limit}
+            disabled={loading}
+            options={[
+              { value: "10", label: "10" },
+              { value: "15", label: "15" },
+              { value: "25", label: "25" },
+              { value: "50", label: "50" },
+            ]}
+            onChange={(value) => {
+              setLimit(value);
+              setPage(1);
+            }}
+          />
+        </div>
         <div className="grid gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
           <SearchInput
             value={search}
@@ -459,6 +479,7 @@ export function MutationsClient({
           totalPages={pagination.totalPages}
           totalItems={pagination.total}
           currentCount={transactions.length}
+          limit={pagination.limit ?? limit}
           itemLabel="transaksi"
           loading={loading}
           onPageChange={setPage}

@@ -5,7 +5,10 @@ import {
   parseJsonBody,
   validationErrorResponse,
 } from "@/lib/api-response";
-import { updateInventoryCategoryWithAudit } from "@/lib/inventory-service";
+import {
+  deleteInventoryCategoryWithAudit,
+  updateInventoryCategoryWithAudit,
+} from "@/lib/inventory-service";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { updateInventoryCategorySchema } from "@/lib/validations/inventory";
@@ -51,5 +54,29 @@ export async function PATCH(request, context) {
     });
   } catch (err) {
     return handleApiError(err, "Gagal memperbarui kategori material.");
+  }
+}
+
+export async function DELETE(request, context) {
+  const { user: actor, error } = await authorizeApi(PERMISSIONS.INVENTORY_DELETE);
+  if (error) return error;
+
+  const { id } = await context.params;
+  const parsedId = uuidParamSchema.safeParse(id);
+  if (!parsedId.success) return validationErrorResponse(parsedId.error);
+
+  try {
+    const deleted = await deleteInventoryCategoryWithAudit({
+      actor,
+      categoryId: parsedId.data,
+      meta: getRequestMeta(request),
+    });
+    return NextResponse.json({
+      success: true,
+      message: "Kategori material berhasil dihapus.",
+      data: deleted,
+    });
+  } catch (err) {
+    return handleApiError(err, "Gagal menghapus kategori material.");
   }
 }

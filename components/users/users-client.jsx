@@ -16,6 +16,7 @@ import {
   UserX,
 } from "lucide-react";
 import {
+  EntriesSelector,
   FilterDropdown,
   Pagination,
   SearchInput,
@@ -76,6 +77,7 @@ export function UsersClient({
   const [roleId, setRoleId] = useState("all");
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(initialData.pagination?.limit ?? 10);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -95,14 +97,21 @@ export function UsersClient({
   }, [search]);
 
   const fetchUsers = useCallback(
-    async ({ targetPage, targetSearch, targetRoleId, targetStatus, signal }) => {
+    async ({
+      targetPage,
+      targetSearch,
+      targetRoleId,
+      targetStatus,
+      targetLimit = limit,
+      signal,
+    } = {}) => {
       setLoading(true);
       setErrorMessage("");
 
       try {
         const params = new URLSearchParams({
           page: String(targetPage),
-          limit: "10",
+          limit: String(targetLimit),
           roleId: targetRoleId,
           status: targetStatus,
         });
@@ -132,7 +141,7 @@ export function UsersClient({
         setLoading(false);
       }
     },
-    []
+    [limit]
   );
 
   useEffect(() => {
@@ -147,11 +156,12 @@ export function UsersClient({
       targetSearch: debouncedSearch,
       targetRoleId: roleId,
       targetStatus: status,
+      targetLimit: limit,
       signal: controller.signal,
     });
 
     return () => controller.abort();
-  }, [page, debouncedSearch, roleId, status, fetchUsers]);
+  }, [page, debouncedSearch, roleId, status, limit, fetchUsers]);
 
   function refreshCurrentList(message) {
     if (message) {
@@ -242,6 +252,23 @@ export function UsersClient({
       {/* Tabel & Filter Pengguna */}
       <Card className="overflow-hidden">
         <div className="grid gap-3 border-b border-border bg-muted/25 p-4 sm:grid-cols-12 sm:px-6">
+          <div className="flex items-center sm:col-span-12">
+            <EntriesSelector
+              value={limit}
+              disabled={loading}
+              options={[
+                { value: "10", label: "10" },
+                { value: "20", label: "20" },
+                { value: "40", label: "40" },
+                { value: "50", label: "50" },
+              ]}
+              onChange={(value) => {
+                setLimit(value);
+                setPage(1);
+              }}
+            />
+          </div>
+
           <div className="sm:col-span-5">
             <SearchInput
               value={search}
@@ -592,6 +619,7 @@ export function UsersClient({
           totalPages={pagination.totalPages}
           totalItems={pagination.total}
           currentCount={users.length}
+          limit={pagination.limit ?? limit}
           itemLabel="pengguna"
           loading={loading}
           onPageChange={setPage}
