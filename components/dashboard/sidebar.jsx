@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  Map,
   MapPin,
   Network,
   Package,
@@ -20,6 +21,7 @@ import {
   User,
   UserCheck,
   Users,
+  Wallet,
   Wifi,
   X,
 } from "lucide-react";
@@ -34,6 +36,7 @@ const ICONS = {
   ClipboardList,
   LayoutDashboard,
   ListChecks,
+  Map,
   MapPin,
   Network,
   Package,
@@ -43,6 +46,7 @@ const ICONS = {
   User,
   UserCheck,
   Users,
+  Wallet,
   Wifi,
 };
 

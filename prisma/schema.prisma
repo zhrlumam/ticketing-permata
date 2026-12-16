@@ -128,6 +128,8 @@ model User {
   materialUsageRecords  TicketMaterialUsage[] @relation("TicketMaterialUsageCreator")
   processedMaterialReturns TicketMaterialReturn[] @relation("TicketMaterialReturnProcessor")
   ticketEvidences       TicketEvidence[]
+  networkRoutes         NetworkRoute[]
+  networkFiles          NetworkFile[]
 
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
@@ -935,4 +937,56 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+// ======================================================
+// 23. NETWORK ROUTE / JALUR JARINGAN (PETA PERMATA)
+// Jalur baru yang digambar kepala teknisi dari halaman peta.
+// points: array [lat, lng]. Jalur lama dari KML tetap di file JSON.
+// ======================================================
+
+model NetworkRoute {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  color       String   @default("#2563eb")
+  points      Json
+  isActive    Boolean  @default(true)
+
+  createdById String   @db.Uuid
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, name])
+  @@index([createdById])
+}
+
+// ======================================================
+// 24. NETWORK FILE / FILE JALUR TERUPLOAD (KML/KMZ)
+// Satu file = satu layer jalur di peta. lines/points hasil
+// parsing KML: lines [{name, description, color, coordinates:[[lat,lng]]}],
+// points [{name, description, coordinates:[lat,lng]}].
+// ======================================================
+
+model NetworkFile {
+  id        String   @id @default(uuid()) @db.Uuid
+  label     String
+  fileName  String
+  mimeType  String?
+  fileSize  Int      @default(0)
+  lines     Json
+  points    Json
+  bounds    Json?
+  isActive  Boolean  @default(true)
+
+  uploadedById String @db.Uuid
+  uploadedBy   User   @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, createdAt])
+  @@index([uploadedById])
 }
