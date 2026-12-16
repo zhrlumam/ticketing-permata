@@ -200,6 +200,7 @@ Aplikasi memiliki enam role utama:
   - Hak membuat tiket `TERMINASI` bagi teknisi **tidak boleh** membuka akses untuk membuat tiket `LAPORAN KHUSUS`, `INSTALASI`, atau `MAINTENANCE`, dan **tidak boleh** membuka akses ke fitur Helpdesk lainnya (seperti manajemen data pelanggan, manajemen paket internet, atau kendali penuh tiket operasional).
   - Backend/API wajib memvalidasi jenis tiket saat teknisi membuat tiket sehingga permintaan selain `TERMINASI` ditolak dengan status otorisasi gagal (HTTP 403).
   - Permission `tickets.assign` tetap didefinisikan sebagai fitur mekanisme teknisi tambahan, tetapi **tidak diberikan kepada role mana pun** sampai mekanisme tersebut dibangun.
+- Menu **Omset** (`reports.revenue.*`): DIREKTUR KEUANGAN dan SUPER ADMIN dapat upload dan export; DIREKTUR OPERASIONAL hanya melihat (`reports.revenue.view`).
   - `SUPER ADMIN` diberikan `customers.manage`, `areas.manage`, `resellers.manage`, `partners.manage`, `services.manage`, `inventory.manage`, `inventory.mutate`, `tickets.create`, dan `tickets.update`; tetap tanpa akses arsip keuangan.
   - `AREAS_VIEW`/`AREAS_MANAGE` dan `RESELLERS_VIEW`/`RESELLERS_MANAGE` memisahkan hak lihat dan kelola master Area serta Reseller.
 - Modul arsip keuangan ditunda pada tahap ini; permission `finance_reports.*` tidak diberikan ke role mana pun.
@@ -833,6 +834,27 @@ Schema saat ini menggunakan unique month dan year. Artinya satu arsip untuk satu
 
 ---
 
+# 12A. MENU OMSET
+
+Keputusan pemilik proyek: omset dihitung dari **file Excel export billing berisi pelanggan yang sudah membayar** pada periode tersebut, bukan dari pencatatan pembayaran di PermataOps.
+
+- Upload dilakukan per periode operasional (`periodKey`), satu import aktif per periode. Upload ulang untuk periode yang sama **menggantikan** batch sebelumnya dan wajib tercatat di `AuditLog` (`REVENUE_PERIOD_REPLACED`, termasuk total lama).
+- Kolom file wajib: `Name`, `Reseller`, `Harga Jual`. Kolom lain yang dipakai bila ada: `Username`, `Paket`, `Area`, `NIK`, `Address`, `No`.
+- Kode area (`RevenueEntry.areaCode`) diambil berurutan dari: kolom area pada file (header `Area`/`Kode Area`/`Area Code`/`Wilayah`/`Kode Wilayah`/`Rayon`/`Region`), lalu prefix nama pelanggan billing (`<KODE> - <Nama>`, mis. `RAM - JIJAH` → `RAM`; export billing nyata sering mengosongkan kolom Area sehingga kode hanya ada di prefix ini), lalu area master pelanggan berdasarkan nama. Baris tanpa ketiganya tampil sebagai "Tanpa Data" pada rekap per area.
+- Baris total/footer dari billing (kolom No berisi teks seperti `No`/`Total` dengan nama kosong) **dibuang otomatis** dan tidak pernah dihitung sebagai pelanggan.
+- Username duplikat dalam satu file **tetap dihitung** (bisa jadi pelanggan memiliki 2 layanan) tetapi ditandai (`isDuplicateUsername`) dan dilaporkan sebagai peringatan.
+- Baris dengan nama kosong **tetap dihitung** bila Username terisi (username dipakai sebagai fallback nama snapshot); baris hanya menjadi error bila nama dan username sama-sama kosong, reseller kosong, atau Harga Jual tidak valid/≤ 0.
+- Reseller **disesuaikan ke master Reseller** (menu Reseller): nama di file yang cocok secara ternormalisasi (kapital/spasi diabaikan) ditulis persis seperti nama master dan ter-link ke `resellerId`-nya. Nama yang tidak ada di master (mis. alias `DIKI`/`ULUM` di file) dicari lewat master pelanggan berdasarkan nama pelanggan dan disesuaikan ke reseller master pelanggan tersebut, dengan peringatan pada hasil import. Hanya bila keduanya tidak menemukan, nama snapshot dari file dipertahankan, ditandai sebagai belum terdaftar, dan master tidak dibuat otomatis oleh import omset. (Kesalahan input reseller dari instalasi baru sebaiknya tetap dibetulkan di sumbernya — file billing/master pelanggan — sebelum upload.)
+- Data tersimpan sebagai snapshot `RevenueImport` + `RevenueEntry` (nama pelanggan, username, reseller, paket, area, harga jual). Grafik dan rekap membaca snapshot ini, bukan master yang berubah kemudian.
+- Tampilan: total omset, jumlah pelanggan bayar, rata-rata per pelanggan, perbandingan dengan periode ter-upload sebelumnya, grafik omset per reseller, tren antar-periode, rekap per paket dan per area, serta export Excel.
+- Setiap tabel rekap (reseller/paket/area) menampilkan kontribusi %, rata-rata per pelanggan, dan Δ nominal +% vs periode ter-upload sebelumnya; baris yang hilang total tetap tampil dengan omset 0 dan Δ −100% agar jumlah Δ sama dengan Δ total. Periode bolong (bulan terlewat di antara periode pertama–terakhir) diperingatkan pada banner kualitas data.
+- Kartu "Pelanggan Tidak Bayar — Penyebab Penurunan" membandingkan pelanggan antar-periode berdasarkan username (fallback nama): daftar pelanggan yang membayar pada periode sebelumnya tetapi tidak pada periode terpilih (beserta nominal pembayaran terakhir, reseller, area, paket), ringkasan pelanggan baru dan yang bertahan, pencarian, serta sheet "Tidak Bayar" pada export Excel (di samping sheet "Rekap Area" baru).
+- Permission: `reports.revenue.view` (SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL), `reports.revenue.upload`, `reports.revenue.export`, dan `reports.revenue.delete` (SUPER ADMIN dan DIREKTUR KEUANGAN).
+- Tabel detail mengikuti pola tabel standar aplikasi (seperti menu Pelanggan): pemilih "Show N entries", kolom Search, dan Pagination ("Showing 1 to 10 of X entries", Sebelumnya/Berikutnya) — diterapkan pada tabel Detail Pelanggan Membayar per periode dan daftar pelanggan hilang.
+- Hapus per periode: tombol **Hapus Periode** (hanya pemegang `reports.revenue.delete`) meminta konfirmasi yang menyebut label periode, jumlah pelanggan, dan total; `DELETE /api/reports/revenue?period=YYYY-MM` menghapus `RevenueImport` beserta seluruh `RevenueEntry`-nya (cascade), mencatat audit `REVENUE_PERIOD_DELETED` berisi ringkasan lama, lalu halaman kembali ke periode ter-upload terbaru yang tersisa.
+
+---
+
 # 13. AUDIT LOG DAN RIWAYAT
 
 Gunakan:
@@ -954,6 +976,7 @@ INVENTORY
 LAPORAN
 - Laporan Material (DIREKTUR KEUANGAN).
 - Laporan Operasional (pending).
+- Omset (upload file billing pelanggan yang membayar per periode).
 - Arsip Keuangan (pending).
 
 AKSES & SISTEM

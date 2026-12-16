@@ -120,6 +120,7 @@ model User {
   ticketActivities TicketActivity[]
   notifications    Notification[]
   uploadedReports       FinanceReport[]
+  revenueImports        RevenueImport[] @relation("RevenueImportUploader")
   periodRecapSubmissions PeriodRecapSubmission[] @relation("PeriodRecapSubmitter")
   auditLogs             AuditLog[]
   inventoryTransactions InventoryTransaction[]
@@ -191,6 +192,7 @@ model Reseller {
   installationTickets TicketInstallation[]
   stockLocations      StockLocation[]
   materialUsages      TicketMaterialUsage[]
+  revenueEntries      RevenueEntry[]
 
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
@@ -886,6 +888,58 @@ model PeriodRecapSubmission {
 
   @@index([periodKey, type, createdAt])
   @@index([submittedById])
+}
+
+// ======================================================
+// 21b. REVENUE IMPORT / OMSET PERIODE
+// Snapshot file Excel pelanggan yang membayar dari billing lama,
+// di-upload per periode operasional. Satu periode satu import aktif;
+// upload ulang menggantikan batch sebelumnya (tercatat di AuditLog).
+// ======================================================
+
+model RevenueImport {
+  id             String   @id @default(uuid()) @db.Uuid
+  periodKey      String   @unique
+  fileName       String
+  totalAmount    Decimal  @default(0) @db.Decimal(16, 2)
+  entryCount     Int      @default(0)
+  duplicateCount Int      @default(0)
+  errorCount     Int      @default(0)
+  skippedCount   Int      @default(0)
+
+  uploadedById   String   @db.Uuid
+  uploadedBy     User     @relation("RevenueImportUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  entries        RevenueEntry[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([periodKey])
+  @@index([uploadedById])
+}
+
+model RevenueEntry {
+  id              String        @id @default(uuid()) @db.Uuid
+  importId        String        @db.Uuid
+  rowNumber       Int
+
+  customerName    String
+  username        String?
+  resellerName    String
+  resellerId      String?       @db.Uuid
+  packageName     String?
+  areaCode        String?
+  amount          Decimal       @default(0) @db.Decimal(16, 2)
+  isDuplicateUsername Boolean   @default(false)
+
+  import          RevenueImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  reseller        Reseller?     @relation(fields: [resellerId], references: [id], onDelete: SetNull)
+
+  createdAt       DateTime      @default(now())
+
+  @@index([importId])
+  @@index([resellerName])
+  @@index([username])
 }
 
 // ======================================================
