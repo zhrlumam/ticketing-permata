@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:material": "node --experimental-loader ./tests/alias-loader.mjs --test tests/material-flow.test.mjs",
     "test:revenue": "node --experimental-loader ./tests/alias-loader.mjs --test tests/revenue-flow.test.mjs",
+    "test:technician-performance": "node --experimental-loader ./tests/alias-loader.mjs --test tests/technician-performance.test.mjs",
     "bootstrap:admin": "node scripts/bootstrap-super-admin.js",
     "seed:users": "node scripts/seed-users.js"
   },

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { io } from "next/cache";
 import { headers } from "next/headers";
 import { LayoutDashboard, LogIn, SearchX } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -59,6 +60,8 @@ function NotFoundCard({ user }) {
 }
 
 async function NotFoundContent() {
+  await io();
+
   let user = null;
   try {
     user = await getAuthenticatedUser();

@@ -415,6 +415,7 @@ Catatan schema:
 ## Customer
 
 Digunakan untuk menyimpan:
+- Kode pelanggan (`customerCode`, unik, uppercase).
 - Nama pelanggan.
 - Nomor telepon.
 - NIK.
@@ -431,16 +432,24 @@ Area dan Reseller dipilih melalui dropdown pada form pelanggan. Satu reseller da
 ### Import Pelanggan dari Excel
 
 Halaman `/dashboard/customers` menyediakan import file `.xlsx` dengan kolom:
-`No`, `Name`, `Profile`, `Reseller`, `Whatsapp`, `NIK`, `Area`, `Address`.
+`No`, `Kode`, `Name`, `Profile`, `Reseller`, `Whatsapp`, `NIK`, `Area`, `Address`.
 
 Aturan:
-- `Name` disimpan apa adanya, termasuk format `KODE AREA - NAMA`.
+- `Kode` dibersihkan dari backtick/apostrof di depan, di-trim, dan disimpan uppercase (maksimal 60 karakter).
+- Jika `Kode` kosong, sistem membuat kode unik otomatis dengan format `YYMMDDHHmmss` (tahun, bulan, tanggal, jam, menit, detik) timezone Asia/Jakarta. Contoh: `261216050412`.
+- Kode otomatis dicek terhadap kode di database dan kode lain dalam file; jika bentrok, detik ditambah sampai unik.
+- Kode preview dipakai ulang saat commit agar kode yang disimpan sama dengan yang ditampilkan.
+- `Name` disimpan apa adanya, termasuk format `KODE AREA - NAMA`, dan tidak lagi menjadi kunci duplikat.
 - `Profile` dinormalisasi lalu dicocokkan ke `ServicePackage.name`; contoh `PAKET 100 MBPS` → `100 MBPS`.
+- `Reseller` wajib diisi, dicari case-insensitive; jika belum ada, dibuat otomatis dan dihubungkan ke area pada baris tersebut.
 - `Whatsapp` disimpan sebagai digit `628...` setelah karakter backtick/apostrof dihapus.
 - `NIK` disimpan sebagai digit.
 - `Area` dicari berdasarkan `Area.code`; jika belum ada, dibuat otomatis dengan `name = code`.
-- `Reseller` dicari case-insensitive; jika belum ada, dibuat otomatis dan dihubungkan ke area pada baris tersebut.
-- Duplikat pelanggan dideteksi dari **nama pelanggan** (case-insensitive dan spasi dinormalisasi). Jika nama cocok dengan data existing atau baris sebelumnya di file, baris di-skip dan dilaporkan sebagai duplikat. WhatsApp dan NIK tidak dipakai sebagai kunci duplikat dan boleh kosong.
+- Duplikat dideteksi dari `customerCode`:
+  - kode yang sudah ada di database → `SKIP`;
+  - kode duplikat dengan baris lain di file → `SKIP`.
+- Baris dengan nama sama tetapi kode berbeda tetap `VALID` dan menjadi pelanggan terpisah.
+- Baris tanpa nama/profile/reseller/whatsapp/NIK/area/address diabaikan (termasuk sel Reseller yatim di baris footer).
 - Import bersifat partial success: baris valid diimport, baris error/skip dilaporkan tanpa membatalkan baris lain.
 - Batas file: `.xlsx`, maksimal 5 MB dan 2.000 baris.
 - Import membutuhkan permission `customers.manage`, `areas.manage`, dan `resellers.manage`.
@@ -945,49 +954,48 @@ Hindari:
 
 ### Sidebar
 
-Menu sidebar dikelompokkan sebagai berikut dan difilter sesuai role/permission:
+Menu sidebar disusun dengan hierarki grup yang konsisten lalu difilter sesuai role/permission.
 
-RINGKASAN
-- Dashboard.
+Urutan grup:
+1. RINGKASAN
+2. TIKET
+3. PELANGGAN & WILAYAH
+4. LAYANAN & JARINGAN
+5. PETA JARINGAN
+6. INVENTORY
+7. LAPORAN
+8. AKSES & SISTEM
 
-TIKET
-- Manajemen Tiket.
-- Performa Tiket (TEKNISI dan HELPDESK).
+Isi grup:
+- RINGKASAN: Dashboard.
+- TIKET: Manajemen Tiket, Performa Tiket (TEKNISI dan HELPDESK),
+  Performa Teknisi (SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK).
+- PELANGGAN & WILAYAH: Data Pelanggan, Reseller, Area.
+- LAYANAN & JARINGAN: Paket Internet, Layanan, Tipe ODP.
+- PETA JARINGAN: Peta Jaringan (SUPER ADMIN).
+- INVENTORY: Material & Stok dengan submenu Data Material & Stok, Kategori Material,
+  Satuan Material, Gudang Stock, Mutasi & Riwayat.
+- LAPORAN: Laporan Operasional, Laporan Material, Rekap Periode, Omset.
+  Urutan ditampilkan sesuai prioritas role.
+- AKSES & SISTEM: Pengguna & Akses dengan submenu Daftar Pengguna,
+  Role & Permission, Audit Log.
+- Profil Saya ditampilkan di footer akun sidebar.
 
-PELANGGAN & WILAYAH
-- Data Pelanggan.
-- Reseller.
-- Area.
-
-LAYANAN & JARINGAN
-- Paket Internet.
-- Layanan.
-- Tipe ODP.
-
-INVENTORY
-- Material & Stok.
-  - Data Material.
-  - Kategori Material.
-  - Satuan Material.
-  - Gudang Stock.
-  - Mutasi Stok.
-  - Riwayat Pemakaian.
-
-LAPORAN
-- Laporan Material (DIREKTUR KEUANGAN).
-- Laporan Operasional (pending).
-- Omset (upload file billing pelanggan yang membayar per periode).
-- Arsip Keuangan (pending).
-
-AKSES & SISTEM
-- Manajemen Pengguna.
-- Role & Permission.
-
-AKUN
-- Profil Saya.
-- Audit Log.
-
-Menu harus menyesuaikan role dan permission.
+Urutan menu per role:
+- SUPER ADMIN: Ringkasan → Tiket (Manajemen, Performa Teknisi) →
+  Pelanggan & Wilayah → Layanan & Jaringan →
+  Peta Jaringan → Inventory → Laporan (Operasional, Rekap Periode, Omset) →
+  Akses & Sistem. Laporan Material hanya tampil jika role memiliki
+  permission laporan material (saat ini khusus DIREKTUR KEUANGAN).
+- DIREKTUR KEUANGAN: Ringkasan → Tiket (Manajemen, Performa Teknisi) → Inventory →
+  Laporan (Omset, Operasional, Material, Rekap Periode).
+- DIREKTUR OPERASIONAL: Ringkasan → Tiket (Manajemen, Performa Teknisi) →
+  Pelanggan & Wilayah → Layanan & Jaringan → Inventory →
+  Laporan (Operasional, Rekap Periode, Omset).
+- HELPDESK: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) →
+  Pelanggan & Wilayah → Layanan & Jaringan → Laporan (Rekap Periode).
+- NOC: Ringkasan → Tiket.
+- TEKNISI: Ringkasan → Tiket (Manajemen, Performa) → Inventory.
 
 ### Topbar
 
@@ -1081,6 +1089,33 @@ Menampilkan statistik, ringkasan, dan aksi sesuai hak akses:
 - Halaman Laporan Operasional dibangun setelah dashboard ini.
 
 Semua statistik wajib berasal dari database, bukan angka contoh hardcoded.
+
+### Performa Teknisi
+
+Menu **Performa Teknisi** (`/dashboard/technician-performance`) menampilkan performa kerja seluruh teknisi. Berbeda dari Performa Tiket yang bersifat pribadi, menu ini memerlukan permission `technicians.performance.view` dan secara default hanya tersedia untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, dan HELPDESK. NOC dan TEKNISI tidak memiliki permission ini.
+
+Isi halaman:
+- Filter periode: 7 hari, 30 hari, 90 hari, dan bulan ini.
+- Kartu ringkasan tim:
+  - teknisi aktif dan jumlah yang sedang memegang tugas,
+  - tiket ditangani (tiket unik),
+  - tiket selesai (tiket unik) beserta perubahan terhadap periode sebelumnya,
+  - rata-rata waktu pengerjaan beserta perubahan terhadap periode sebelumnya,
+  - tingkat penyelesaian dari tiket yang ditangani pada periode,
+  - beban aktif saat ini beserta jumlah tugas yang melewati ambang.
+- Grafik tren harian tiket unik diambil vs selesai.
+- Distribusi jenis tiket selesai.
+- Tabel performa per teknisi: ditangani, selesai, tingkat penyelesaian, rata-rata durasi, beban aktif, tugas terlama, dan jenis tiket terbanyak. Tabel dapat dicari dan diurutkan.
+- Panel **Perlu Perhatian** untuk tugas aktif (`DIAMBIL`) yang sudah berjalan lebih dari **6 jam** (360 menit).
+- Halaman detail per teknisi (`/dashboard/technician-performance/[userId]`) berisi ringkasan teknisi, tren, distribusi jenis tiket, tugas aktif saat ini, dan riwayat 10 tiket selesai terbaru.
+
+Ketentuan perhitungan:
+- Penugasan `DIBATALKAN` tidak dihitung.
+- Ringkasan tim menghitung tiket unik agar tiket dengan beberapa teknisi tidak dihitung ganda.
+- Tabel per teknisi memberi kredit penugasan untuk setiap teknisi yang terlibat.
+- Durasi pengerjaan dihitung dari `acceptedAt` hingga `completedAt` pada penugasan selesai.
+- Teknisi aktif dengan nol aktivitas tetap ditampilkan; teknisi nonaktif tetap tampil jika memiliki aktivitas pada periode.
+- Zona waktu perhitungan menggunakan Asia/Jakarta.
 
 ### Tabel
 

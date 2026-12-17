@@ -138,6 +138,21 @@ export function TechnicianTicketTrendChart({ trend }) {
   );
 }
 
+export function TeamTechnicianTrendChart({ trend }) {
+  return (
+    <PerformanceTrendChart
+      trend={trend}
+      primaryKey="taken"
+      secondaryKey="done"
+      primaryLabel="Diambil"
+      secondaryLabel="Selesai"
+      title="Tren Tiket Tim"
+      subtitle="Tiket unik yang diambil dan diselesaikan per hari"
+      emptyDescription="Tren akan tampil setelah teknisi mengambil atau menyelesaikan tiket."
+    />
+  );
+}
+
 export function HelpdeskTicketTrendChart({ trend }) {
   return (
     <PerformanceTrendChart

@@ -1,0 +1,588 @@
+STATE PROJECT PERMATAOPS
+Tanggal: 16 Desember 2026
+Status: Hasil pengembangan lanjutan rekan kerja
+Branch: umam
+Latest commit: 34b81eb
+
+============================================================
+1. RINGKASAN STATE
+============================================================
+
+Proyek: PermataOps
+Stack: Next.js 16, React 19, Prisma 6.19.3, PostgreSQL, Auth.js,
+       Tailwind CSS 4, ExcelJS, Leaflet
+
+Milestone sebelumnya:
+- Commit cf29f6c
+- feat: complete role dashboards, materials, and ticket workflows
+
+Perkembangan setelah milestone tersebut:
+- 6 commit baru.
+- 177 file berubah sejak cf29f6c.
+- +37.627 baris ditambahkan.
+- -1.888 baris dihapus.
+- Branch umam sudah sinkron dengan origin/umam.
+
+Status git working tree:
+- Hanya prisma/migrations/migration_lock.toml terdeteksi modified.
+- Tidak ada perubahan isi, hanya perbedaan line ending.
+- Selain itu working tree bersih.
+
+Status database:
+- 28 migration tersimpan.
+- Database schema is up to date.
+- 6 role.
+- 46 permission.
+- 6 user.
+- Data operasional saat ini kosong:
+  - tickets: 0
+  - customers: 0
+  - inventory items: 0
+
+Catatan:
+- STATE_PROJECT_2026-12-11.txt sebelumnya sudah dipindahkan dan tidak ada di repo.
+- File laporan ini dibuat sebagai state terbaru setelah pengembangan rekan.
+
+
+============================================================
+2. COMMIT BARU SETELAH cf29f6c
+============================================================
+
+1. abd4acd
+   feat: lengkapi alur tiket, material, profil, dan paket pelanggan
+
+2. 284184c
+   feat: add operational and reseller material reports with table pagination
+
+3. 2c6f130
+   feat: add period recap snapshots, guarded deletes with permissions,
+   complete audit logging, and table entries selectors
+
+4. 174065d
+   feat: add Permata network map with KML/KMZ upload and custom routes
+
+5. 6beed45
+   feat: add revenue (omset) import per period with reseller charts and recap
+
+6. 34b81eb
+   chore: allow dev server access from LAN IP
+
+
+============================================================
+3. FITUR YANG SUDAH DIKERJAKAN
+============================================================
+
+A. TIKET, MATERIAL, DAN PELANGGAN
+------------------------------------------------------------
+- Bukti tiket / foto lapangan:
+  - komponen kamera foto bukti,
+  - upload foto bukti tiket,
+  - file disimpan di folder storage/,
+  - API lihat dan hapus bukti,
+  - validasi JPG/PNG/WebP dan maksimal 10 MB,
+  - tercatat di ticket activity dan audit.
+- Pengembalian material:
+  - model TicketMaterialReturn,
+  - material kembali menambah stok gudang tujuan,
+  - membuat InventoryTransaction tipe STOK_MASUK,
+  - pembatalan pengembalian membuat transaksi PENYESUAIAN_KELUAR,
+  - riwayat transaksi lama tidak dihapus,
+  - tercatat di activity dan audit log.
+- Sumber material:
+  - enum MaterialSource,
+  - gudang kantor vs material mitra/reseller,
+  - dukungan gudang reseller,
+  - validasi sumber material pada pemakaian tiket.
+- Koreksi material tiket.
+- Catatan tiket tanpa material / no-material note.
+- Perubahan paket pelanggan:
+  - layanan Upgrade/Downgrade,
+  - paket awal dan paket tujuan,
+  - paket pelanggan otomatis berubah saat tiket DONE,
+  - perubahan paket yang sudah diterapkan tidak dapat diubah ulang.
+- Penambahan teknisi tambahan pada tiket.
+- Riwayat material pelanggan.
+- Detail Instalasi:
+  - data sales,
+  - SN modem,
+  - detail paket/layanan.
+- Profile pengguna:
+  - edit profil,
+  - upload/hapus avatar,
+  - avatar disimpan di storage/avatars/.
+- CustomerService / layanan pelanggan.
+- Audit log flow untuk aktivitas penting.
+- Client error reporting:
+  - instrumentation.js,
+  - API /api/client-errors,
+  - komponen ClientErrorReporter,
+  - error.jsx, global-error.jsx, not-found.jsx.
+
+B. LAPORAN OPERASIONAL DAN MATERIAL
+------------------------------------------------------------
+- Halaman Laporan Operasional:
+  - /dashboard/reports/operational
+  - export Excel.
+- Laporan Penggunaan Material tetap tersedia:
+  - /dashboard/reports/material-usage
+  - export Excel.
+- Laporan material reseller.
+- Tabel laporan memakai pagination, show entries, dan pencarian.
+- Komponen TablePagination dan laporan operasional baru.
+
+C. REKAP PERIODE DAN GUARDED DELETE
+------------------------------------------------------------
+- Snapshot rekap periode:
+  - model PeriodRecapSubmission,
+  - halaman /dashboard/reports/recap,
+  - rekap per jenis tiket, status, material, dan periode,
+  - submission/snapshot rekap,
+  - notifikasi rekap.
+- Guarded delete:
+  - hapus data tertentu hanya dengan permission khusus,
+  - permission inventory.delete,
+  - permission reports.recap.delete,
+  - permission audit_logs.delete,
+  - audit log lebih lengkap.
+- Pemilih jumlah entri tabel (Show N entries) dan pagination standar.
+
+D. OMSET / REVENUE
+------------------------------------------------------------
+- Import Excel omset per periode operasional.
+- File billing pelanggan yang sudah membayar.
+- Satu import aktif per periode; upload ulang menggantikan batch sebelumnya.
+- Total omset, jumlah pelanggan bayar, rata-rata per pelanggan.
+- Perbandingan dengan periode sebelumnya.
+- Grafik omset per reseller.
+- Tren antar-periode.
+- Rekap per paket dan area.
+- Persentase kontribusi, rata-rata, delta nominal dan persen.
+- Deteksi periode bolong.
+- Kartu pelanggan tidak bayar penyebab penurunan.
+- Export Excel multi-sheet:
+  - detail,
+  - rekap area,
+  - pelanggan tidak bayar.
+- Hapus data periode dengan permission reports.revenue.delete.
+- Tercatat di AuditLog.
+- Halaman: /dashboard/reports/revenue.
+
+E. PETA JARINGAN PERMATA
+------------------------------------------------------------
+- Halaman /dashboard/network-map.
+- Menggunakan Leaflet.
+- Upload KML/KMZ.
+- Custom network routes.
+- Data peta awal public/network/permata-line.kml.
+- Script konversi scripts/convert-permata-kml.mjs.
+- Model NetworkRoute dan NetworkFile.
+- Permission network_map.view dan network_map.manage.
+
+F. DEV SERVER LAN
+------------------------------------------------------------
+- allowedDevOrigins ditambahkan di next.config.mjs.
+- IP LAN yang diizinkan: 192.168.1.26.
+- Catatan: ganti IP bila alamat LAN komputer berubah.
+
+
+============================================================
+4. ROLE, PERMISSION, DAN RBAC
+============================================================
+
+Role tetap 6:
+1. SUPER ADMIN
+2. DIREKTUR KEUANGAN
+3. DIREKTUR OPERASIONAL
+4. HELPDESK
+5. NOC
+6. TEKNISI
+
+Total permission: 46.
+
+Permission baru setelah milestone 37 permission:
+- inventory.delete
+- audit_logs.delete
+- reports.recap.delete
+- reports.revenue.view
+- reports.revenue.upload
+- reports.revenue.export
+- reports.revenue.delete
+- network_map.view
+- network_map.manage
+
+Ringkasan permission role:
+
+SUPER ADMIN:
+- dashboard, tiket, pelanggan, area/reseller, mitra, layanan,
+  inventory, laporan operasional, rekap, omset, pengguna, role,
+  audit log, network map, system health.
+- Termasuk inventory.delete, audit_logs.delete, reports.recap.delete,
+  reports.revenue.*, network_map.*.
+- Tetap tanpa arsip keuangan.
+
+DIREKTUR KEUANGAN:
+- dashboard.view
+- tickets.view
+- inventory.view
+- reports.operational.view/export
+- reports.material.view/export
+- reports.revenue.view/upload/export/delete
+- notifications.view
+- Tetap tanpa finance_reports (arsip keuangan pending).
+
+DIREKTUR OPERASIONAL:
+- dashboard.view
+- tickets.view
+- customers.view
+- areas.view
+- resellers.view
+- partners.view
+- services.view
+- technicians.view
+- inventory.view
+- reports.operational.view/export
+- reports.revenue.view
+- notifications.view
+- Tidak memiliki upload/delete omset.
+
+HELPDESK:
+- dashboard.view
+- tickets.view/create/update/take/complete
+- tickets.performance
+- customers.view/manage
+- areas/resellers manage
+- partners.view
+- services view/manage
+- technicians.view
+- notifications.view
+
+NOC:
+- dashboard.view
+- tickets.view/update/take/complete
+- notifications.view
+
+TEKNISI:
+- dashboard.view
+- tickets.view_assigned
+- tickets.create/update/take/complete
+- tickets.performance
+- inventory.view
+- inventory.use_ticket
+- notifications.view
+
+
+============================================================
+5. DATABASE DAN MIGRATION
+============================================================
+
+Total migration: 28.
+Database: schema up to date.
+
+12 migration baru sejak cf29f6c:
+1. 20261211100000_add_material_sources_and_no_material_notes
+2. 20261212090000_reseller_warehouses_and_material_sources
+3. 20261212120000_allow_material_correction_transactions
+4. 20261212130000_add_ticket_evidence_model
+5. 20261212140000_add_audit_log_created_index
+6. 20261212150000_add_ticket_material_returns
+7. 20261212160000_add_user_avatar
+8. 20261212180000_add_special_report_package_change
+9. 20261215120000_add_period_recap_submissions
+10. 20261216090000_add_revenue_imports
+11. 20261216190000_add_network_routes
+12. 20261216200000_add_network_files
+
+Model/enum baru atau diperluas:
+- MaterialSource (enum)
+- StockLocationType (enum)
+- CustomerService
+- TicketMaterialReturn
+- TicketEvidence
+- PeriodRecapSubmission
+- RevenueImport
+- RevenueEntry
+- NetworkRoute
+- NetworkFile
+- User.avatarPath/avatarMime/avatarUpdatedAt dll.
+- Perubahan Ticket/Inventory untuk sumber material, koreksi, return,
+  evidence, package change, dan relasi customer service.
+
+Storage lokal:
+- Folder storage/ di-ignore dari git.
+- Foto bukti: storage/ticket-evidence/<ticketId>/...
+- Avatar: storage/avatars/...
+- Pastikan folder storage dapat ditulis oleh proses aplikasi.
+- Backup folder storage diperlukan karena tidak masuk git.
+
+
+============================================================
+6. API ROUTE BARU
+============================================================
+
+Audit dan error:
+- /api/audit-logs
+- /api/audit-logs/options
+- /api/client-errors
+
+Profil:
+- /api/me/avatar
+- /api/me/avatar/file
+
+Network map:
+- /api/network-files
+- /api/network-files/[id]
+- /api/network-routes
+- /api/network-routes/[id]
+
+Laporan:
+- /api/reports/operational/export
+- /api/reports/recap/export
+- /api/reports/recap/notify
+- /api/reports/recap/submissions/[id]
+- /api/reports/revenue
+- /api/reports/revenue/export
+- /api/reports/revenue/import
+
+Tiket:
+- /api/tickets/[id]/assignments
+- /api/tickets/[id]/evidence
+- /api/tickets/[id]/evidence/[evidenceId]
+- /api/tickets/[id]/evidence/[evidenceId]/file
+- /api/tickets/[id]/material-returns
+- /api/tickets/[id]/material-returns/[returnId]
+- /api/tickets/[id]/no-material-note
+- /api/tickets/technician-options
+
+
+============================================================
+7. HALAMAN BARU
+============================================================
+
+- /dashboard/audit-log
+- /dashboard/network-map
+- /dashboard/reports/operational
+- /dashboard/reports/recap
+- /dashboard/reports/revenue
+
+Halaman lama tetap tersedia:
+- /dashboard
+- /dashboard/tickets
+- /dashboard/performance
+- /dashboard/reports/material-usage
+- /dashboard/customers
+- /dashboard/resellers
+- /dashboard/areas
+- /dashboard/packages
+- /dashboard/services
+- /dashboard/odp-types
+- /dashboard/inventory
+- /dashboard/inventory/categories
+- /dashboard/inventory/units
+- /dashboard/inventory/locations
+- /dashboard/inventory/mutations
+- /dashboard/users
+- /dashboard/roles
+- /dashboard/profile
+
+Menu sidebar sekarang mencakup:
+- Dashboard
+- Manajemen Tiket
+- Performa Tiket
+- Laporan Material
+- Laporan Operasional
+- Omset
+- Rekap Periode
+- Data Pelanggan
+- Reseller
+- Area
+- Paket Internet
+- Layanan
+- Tipe ODP
+- Material & Stok
+- Peta Jaringan
+- Pengguna & Akses
+- Audit Log
+- Profil Saya
+
+
+============================================================
+8. KOMPONEN DAN LIB BARU
+============================================================
+
+Komponen utama baru:
+- components/audit-logs/audit-logs-client.jsx
+- components/network-map/network-map-client.jsx
+- components/profile/edit-profile-card.jsx
+- components/profile/profile-avatar-editor.jsx
+- components/reports/operational-report.jsx
+- components/reports/period-recap.jsx
+- components/reports/revenue-report.jsx
+- components/reports/table-pagination.jsx
+- components/shared/client-error-reporter.jsx
+- components/shared/user-avatar.jsx
+- components/tickets/add-technician-dialog.jsx
+- components/tickets/ticket-evidence-camera.jsx
+- components/customers/copy-text-button.jsx
+
+Lib utama baru:
+- lib/audit-log-service.js
+- lib/client-error-report.js
+- lib/network-file-service.js
+- lib/network-map/geo.js
+- lib/network-map/kml-parser.js
+- lib/network-map/permata-data.json
+- lib/network-route-service.js
+- lib/operational-report-service.js
+- lib/period-recap-service.js
+- lib/report-revalidation.js
+- lib/revenue-service.js
+- lib/ticket-evidence-service.js
+- lib/validations/audit-log.js
+- lib/validations/network-file.js
+- lib/validations/network-route.js
+
+Dependency baru:
+- leaflet
+
+
+============================================================
+9. TESTING
+============================================================
+
+Total file test: 16.
+
+Daftar:
+- assignment-flow.test.mjs
+- audit-log-flow.test.mjs
+- client-error-report.test.mjs
+- customer-material-history.test.mjs
+- evidence-flow.test.mjs
+- inventory-delete-permission.test.mjs
+- material-flow.test.mjs
+- material-return-flow.test.mjs
+- network-map.test.mjs
+- package-change-flow.test.mjs
+- period-recap.test.mjs
+- profile-avatar.test.mjs
+- profile-edit.test.mjs
+- revenue-flow.test.mjs
+- sales-installation-detail.test.mjs
+- sn-modem-detail.test.mjs
+
+Script resmi di package.json saat ini:
+- npm run test:material
+- npm run test:revenue
+
+Catatan:
+- Belum semua test memiliki script npm khusus.
+- Test belum dijalankan ulang pada sesi audit ini.
+- Sebelum deployment sebaiknya semua test dijalankan manual atau ditambahkan script test:all.
+
+
+============================================================
+10. DOKUMENTASI DAN KETIDAKSESUAIAN
+============================================================
+
+DESIGN.md:
+- Sudah banyak diperbarui:
+  - role dan permission,
+  - laporan operasional/material,
+  - omset,
+  - material return,
+  - rekap periode (sebagian),
+  - audit log,
+  - alur tiket/paket pelanggan.
+- Masih ada kekurangan dokumentasi:
+  - Belum ada section khusus foto bukti tiket.
+  - Belum ada section khusus Peta Jaringan / KML / KMZ.
+  - Belum ada section rinci Rekap Periode.
+  - Daftar menu sidebar masih mencantumkan Laporan Operasional sebagai pending
+    padahal halaman sudah tersedia.
+  - Daftar menu sidebar belum mencantumkan Rekap Periode dan Peta Jaringan
+    secara lengkap.
+
+README.md:
+- Masih versi lama dari milestone 11 Desember.
+- Masih menyebut 37 permission, padahal sekarang 46.
+- Masih menyebut Laporan Operasional pending.
+- Belum mencantumkan:
+  - Omset / Revenue,
+  - Rekap Periode,
+  - Peta Jaringan,
+  - foto bukti tiket,
+  - pengembalian material,
+  - perubahan paket pelanggan,
+  - Audit Log page,
+  - storage/ evidence dan avatar,
+  - dependency Leaflet,
+  - script test material/revenue.
+- Perlu diperbarui sebelum dianggap dokumentasi final.
+
+.env.example:
+- ALLOW_SEED_USERS="true", sementara komentar menyarankan "false".
+- Perlu diputuskan apakah nilai ini memang untuk development lokal.
+
+Git:
+- prisma/migrations/migration_lock.toml hanya beda line ending.
+- Bisa dirapikan dengan git restore prisma/migrations/migration_lock.toml.
+
+
+============================================================
+11. PENDING / BELUM ADA
+============================================================
+
+1. Arsip Keuangan
+- Masih ditunda.
+- Permission finance_reports.* tidak diberikan ke role mana pun.
+- Model FinanceReport ada tetapi belum diaktifkan sebagai modul UI.
+
+2. Dokumentasi README dan DESIGN
+- Perlu sinkronisasi dengan fitur baru.
+
+3. Cakupan test
+- Belum ada script test:all.
+- Perlu verifikasi seluruh test dan build sebelum commit/deploy.
+
+4. Storage file
+- Folder storage/ tidak masuk git.
+- Perlu backup dan pemantauan kapasitas.
+- Perlu dokumentasi bahwa avatar dan foto bukti tersimpan di storage lokal.
+
+5. Integrasi WhatsApp
+- Masih rencana.
+- Membutuhkan provider eksternal/WhatsApp Business API.
+
+6. Deployment
+- Belum ada catatan deployment production terbaru.
+- Perlu strategi storage permanen atau object storage jika multi-instance.
+
+7. Data operasional database
+- Saat ini kosong (tickets/customers/items = 0).
+- Perlu seed/demo data bila rekan berikutnya butuh lingkungan uji.
+
+
+============================================================
+12. REKOMENDASI LANGKAH BERIKUTNYA
+============================================================
+
+1. Perbarui README.md:
+   - permission 46,
+   - daftar modul terbaru,
+   - fitur omset/rekap/network map/evidence,
+   - storage lokal,
+   - test scripts.
+2. Lengkapi DESIGN.md:
+   - foto bukti tiket,
+   - rekap periode,
+   - peta jaringan,
+   - sidebar terbaru.
+3. Tambahkan script test:all atau dokumentasi cara menjalankan seluruh test.
+4. Jalankan npm run lint dan npm run build.
+5. Putuskan ALLOW_SEED_USERS untuk .env.example.
+6. Rapikan migration_lock line ending.
+7. Dokumentasikan backup storage/.
+8. Putuskan apakah arsip keuangan akan diaktifkan kembali nanti.
+
+============================================================
+END OF STATE
+============================================================

@@ -38,6 +38,47 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
+function AreaBadgeList({ areas = [], maxVisible = 3 }) {
+  if (areas.length === 0) {
+    return <span className="text-xs text-muted-foreground">-</span>;
+  }
+
+  const visible = areas.slice(0, maxVisible);
+  const hidden = areas.slice(maxVisible);
+  const fullLabel = areas
+    .map((area) => `${area.code} — ${area.name}`)
+    .join("\n");
+
+  return (
+    <div
+      className="flex max-w-full flex-wrap items-center gap-1.5"
+      title={fullLabel}
+    >
+      {visible.map((area) => (
+        <Badge
+          key={area.id}
+          variant="outline"
+          title={`${area.code} — ${area.name}`}
+          className="shrink-0"
+        >
+          {area.code}
+        </Badge>
+      ))}
+      {hidden.length > 0 ? (
+        <Badge
+          variant="muted"
+          className="shrink-0"
+          title={`Area lainnya:\n${hidden
+            .map((area) => `${area.code} — ${area.name}`)
+            .join("\n")}`}
+        >
+          +{hidden.length} area
+        </Badge>
+      ) : null}
+    </div>
+  );
+}
+
 export function ResellersClient({
   initialResellers,
   initialAreas = [],
@@ -277,19 +318,18 @@ export function ResellersClient({
               {paginated.map((reseller) => (
                 <div key={reseller.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground">
                         {reseller.name}
                       </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {reseller.areas?.length
-                          ? reseller.areas
-                              .map((area) => `${area.code} — ${area.name}`)
-                              .join(" · ")
-                          : "Tanpa area"}
-                      </p>
+                      <div className="mt-1.5">
+                        <AreaBadgeList
+                          areas={reseller.areas || []}
+                          maxVisible={3}
+                        />
+                      </div>
                     </div>
-                    <Badge variant="secondary">
+                    <Badge variant="secondary" className="shrink-0">
                       {reseller.customersCount} pelanggan
                     </Badge>
                   </div>
@@ -316,7 +356,7 @@ export function ResellersClient({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Nama Reseller</TableHead>
-                    <TableHead>Area</TableHead>
+                    <TableHead>Area Layanan</TableHead>
                     <TableHead>Pelanggan</TableHead>
                     {canManageResellers ? (
                       <TableHead className="text-right">Aksi</TableHead>
@@ -330,21 +370,10 @@ export function ResellersClient({
                         {reseller.name}
                       </TableCell>
                       <TableCell className="text-xs text-foreground">
-                        {reseller.areas?.length ? (
-                          <div className="flex flex-wrap gap-1">
-                            {reseller.areas.map((area) => (
-                              <Badge
-                                key={area.id}
-                                variant="outline"
-                                title={area.name}
-                              >
-                                {area.code}
-                              </Badge>
-                            ))}
-                          </div>
-                        ) : (
-                          "-"
-                        )}
+                        <AreaBadgeList
+                          areas={reseller.areas || []}
+                          maxVisible={3}
+                        />
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline">

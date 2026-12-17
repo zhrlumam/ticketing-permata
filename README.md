@@ -89,25 +89,7 @@ Untuk development yang akan membuat migration baru:
 npx prisma migrate dev
 ```
 
-### 5. Seed role, permission, dan master data
-
-```bash
-npx prisma db seed
-```
-
-Perintah ini mengisi:
-
-- 6 role
-- 37 permission
-- Role permission mapping
-- Kategori material
-- Satuan material
-- Gudang stock awal
-- Paket internet
-- Master layanan
-- Tipe ODP
-
-### 6. Seed akun pengguna
+### 5. Konfigurasi akun pengguna seed
 
 Isi variabel `SEED_*` di `.env`. Minimal `SEED_SUPERADMIN_*` wajib diisi.
 
@@ -139,13 +121,44 @@ SEED_TEKNISI_EMAIL="teknisi@permataops.local"
 SEED_TEKNISI_PASSWORD="..."
 ```
 
-Jalankan:
+### 6. Seed data inti
+
+```bash
+npx prisma db seed
+```
+
+Perintah ini mengisi:
+
+- 6 role
+- 47 permission
+- Role permission mapping
+- Akun pengguna dari `SEED_*`
+- 15 paket internet
+- Master layanan tiket
+- Tipe ODP
+- Satuan material
+
+Tidak di-seed:
+
+- Gudang stock
+- Kategori material
+- Customer
+- Reseller
+- Area
+
+Customer, Reseller, dan Area diisi melalui UI atau import Excel.
+
+Script bersifat idempotent:
+
+- Role dan permission di-upsert.
+- Paket, layanan, tipe ODP, dan satuan di-upsert.
+- User dengan email yang sudah ada dilewati.
+
+Untuk seed ulang akun pengguna saja:
 
 ```bash
 npm run seed:users
 ```
-
-Script bersifat idempotent: email yang sudah ada akan dilewati.
 
 Alternatif untuk akun SUPER ADMIN pertama:
 
@@ -176,8 +189,8 @@ http://localhost:3000
 | `npx prisma generate` | Generate Prisma Client |
 | `npx prisma migrate deploy` | Menerapkan migration yang sudah ada |
 | `npx prisma migrate dev` | Membuat/menerapkan migration saat development |
-| `npx prisma db seed` | Seed role, permission, dan master data |
-| `npm run seed:users` | Seed akun pengguna dari `.env` |
+| `npx prisma db seed` | Seed role, permission, user, dan master data inti |
+| `npm run seed:users` | Seed akun pengguna saja dari `.env` |
 | `npm run bootstrap:admin` | Membuat akun SUPER ADMIN pertama secara interaktif |
 
 ## Role
@@ -221,6 +234,7 @@ http://localhost:3000
   - Safety stock
   - Mutasi dan riwayat stok
 - Performa Tiket untuk TEKNISI dan HELPDESK.
+- Performa Teknisi untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, dan HELPDESK.
 - Laporan Penggunaan Material untuk DIREKTUR KEUANGAN.
 - Export laporan material ke Excel.
 - Redirect halaman lama `/dashboard/tickets/new` ke Manajemen Tiket.

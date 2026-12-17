@@ -56,10 +56,11 @@ function ImportPreviewTable({ rows }) {
   return (
     <div className="space-y-2">
       <div className="max-h-60 overflow-auto rounded-xl border border-border">
-        <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+        <table className="w-full min-w-[860px] border-collapse text-left text-xs">
           <thead className="sticky top-0 bg-muted/90 backdrop-blur">
             <tr className="border-b border-border">
               <th className="px-3 py-2 font-semibold text-foreground">Baris</th>
+              <th className="px-3 py-2 font-semibold text-foreground">Kode</th>
               <th className="px-3 py-2 font-semibold text-foreground">Nama</th>
               <th className="px-3 py-2 font-semibold text-foreground">Area</th>
               <th className="px-3 py-2 font-semibold text-foreground">Reseller</th>
@@ -76,6 +77,14 @@ function ImportPreviewTable({ rows }) {
               >
                 <td className="px-3 py-2 font-stat text-muted-foreground">
                   {row.rowNumber}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2 font-stat text-foreground">
+                  {row.customerCode || "-"}
+                  {row.isAutoCode ? (
+                    <span className="ml-1 text-[10px] font-sans font-medium text-primary">
+                      otomatis
+                    </span>
+                  ) : null}
                 </td>
                 <td className="max-w-[220px] px-3 py-2 font-medium text-foreground">
                   {row.name || "-"}
@@ -115,7 +124,7 @@ function ImportPreviewTable({ rows }) {
 function ImportSummary({ summary, isCommit = false }) {
   return (
     <div className="space-y-3">
-      <div className="grid gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <SummaryBox
           label={isCommit ? "Berhasil" : "Total Baris"}
           value={isCommit ? summary.imported : summary.totalRows}
@@ -126,6 +135,11 @@ function ImportSummary({ summary, isCommit = false }) {
           label="Duplikat"
           value={summary.duplicates ?? summary.skipped}
           tone="warning"
+        />
+        <SummaryBox
+          label="Kode Otomatis"
+          value={summary.autoCodes ?? 0}
+          tone="default"
         />
         <SummaryBox label="Error" value={summary.errors} tone="danger" />
       </div>
@@ -183,7 +197,7 @@ function CustomerImportDialogInner({ onOpenChange, onSuccess }) {
     setErrorMessage("");
   }
 
-  async function requestImport(mode, fileToUse = file) {
+  async function requestImport(mode, fileToUse = file, extra = {}) {
     if (!fileToUse) {
       setErrorMessage("Pilih file Excel terlebih dahulu.");
       return null;
@@ -191,6 +205,9 @@ function CustomerImportDialogInner({ onOpenChange, onSuccess }) {
 
     const formData = new FormData();
     formData.append("file", fileToUse);
+    if (mode === "commit" && extra.generatedCodeBase) {
+      formData.append("generatedCodeBase", String(extra.generatedCodeBase));
+    }
 
     const response = await fetch(`/api/customers/import?mode=${mode}`, {
       method: "POST",
@@ -246,7 +263,9 @@ function CustomerImportDialogInner({ onOpenChange, onSuccess }) {
     setCommitting(true);
     setErrorMessage("");
     try {
-      const payload = await requestImport("commit");
+      const payload = await requestImport("commit", file, {
+        generatedCodeBase: preview?.generatedCodeBase,
+      });
       if (payload) {
         setResult(payload.data);
         onSuccess(payload.message);
@@ -342,8 +361,9 @@ function CustomerImportDialogInner({ onOpenChange, onSuccess }) {
                     Template Import Pelanggan
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    Gunakan format kolom: No, Name, Profile, Reseller, Whatsapp,
-                    NIK, Area, Address.
+                    Gunakan format kolom: No, Kode, Name, Profile, Reseller,
+                    Whatsapp, NIK, Area, Address. Kode boleh kosong dan akan
+                    dibuat otomatis.
                   </p>
                 </div>
                 <a
@@ -363,7 +383,7 @@ function CustomerImportDialogInner({ onOpenChange, onSuccess }) {
                 htmlFor="customer-import-file"
                 label="File Excel"
                 required
-                hint="Hanya file .xlsx, maksimal 5 MB dan 2.000 baris. Duplikat dicek berdasarkan nama pelanggan."
+                hint="Hanya file .xlsx, maksimal 5 MB dan 2.000 baris. Reseller wajib diisi. Duplikat dicek berdasarkan kode pelanggan; kode kosong dibuat otomatis."
               >
                 <input
                   id="customer-import-file"

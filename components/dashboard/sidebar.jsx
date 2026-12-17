@@ -8,6 +8,7 @@ import {
   ClipboardList,
   ChevronLeft,
   ChevronRight,
+  Gauge,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -34,6 +35,7 @@ import { cn } from "@/lib/utils";
 const ICONS = {
   BarChart3,
   ClipboardList,
+  Gauge,
   LayoutDashboard,
   ListChecks,
   Map,

@@ -143,15 +143,7 @@ async function CustomerDetailContent({ params }) {
                   Reseller
                 </dt>
                 <dd className="mt-0.5 font-semibold text-foreground">
-                  {customer.reseller
-                    ? `${customer.reseller.name}${
-                        customer.reseller.areas?.length
-                          ? ` (${customer.reseller.areas
-                              .map((area) => area.code)
-                              .join(", ")})`
-                          : ""
-                      }`
-                    : "-"}
+                  {customer.reseller?.name || "-"}
                 </dd>
               </div>
               <div>

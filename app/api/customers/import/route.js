@@ -71,6 +71,12 @@ export async function POST(request) {
   }
 
   const mode = request.nextUrl.searchParams.get("mode") || "preview";
+  const rawCodeBase = formData.get("generatedCodeBase");
+  const parsedCodeBase = Number(rawCodeBase);
+  const generatedCodeBase =
+    Number.isFinite(parsedCodeBase) && parsedCodeBase > 0
+      ? parsedCodeBase
+      : undefined;
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -81,6 +87,7 @@ export async function POST(request) {
         buffer,
         fileName: file.name,
         meta: getRequestMeta(request),
+        generatedCodeBase,
       });
 
       return NextResponse.json({
@@ -94,6 +101,7 @@ export async function POST(request) {
     const analysis = await analyzeCustomerImport({
       db: prisma,
       rows: parsed.rows,
+      generatedCodeBase,
     });
 
     return NextResponse.json({
@@ -102,6 +110,7 @@ export async function POST(request) {
         sheetName: parsed.sheetName,
         summary: analysis.summary,
         rows: analysis.rows,
+        generatedCodeBase: analysis.generatedCodeBase,
       },
     });
   } catch (err) {
