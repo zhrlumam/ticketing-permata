@@ -9,27 +9,14 @@ import {
   createNetworkRouteWithAudit,
   listNetworkRoutes,
 } from "@/lib/network-route-service";
-import { authorizeApi } from "@/lib/permissions";
+import {
+  authorizeNetworkMapManageApi,
+  authorizeNetworkMapViewApi,
+} from "@/lib/permissions";
 import { createNetworkRouteSchema } from "@/lib/validations/network-route";
 
-// Sementara peta jaringan hanya untuk SUPER ADMIN.
-async function authorizeSuperAdmin() {
-  const { user, error } = await authorizeApi();
-  if (error) return { user: null, error };
-  if (user.roleName !== "SUPER ADMIN") {
-    return {
-      user: null,
-      error: NextResponse.json(
-        { success: false, message: "Halaman peta jaringan sementara hanya untuk SUPER ADMIN." },
-        { status: 403 }
-      ),
-    };
-  }
-  return { user, error: null };
-}
-
 export async function GET() {
-  const { error } = await authorizeSuperAdmin();
+  const { error } = await authorizeNetworkMapViewApi();
   if (error) return error;
 
   try {
@@ -41,7 +28,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { user: actor, error } = await authorizeSuperAdmin();
+  const { user: actor, error } = await authorizeNetworkMapManageApi();
   if (error) return error;
 
   const { data: body, error: jsonError } = await parseJsonBody(request);

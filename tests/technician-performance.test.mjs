@@ -54,6 +54,7 @@ test("permission performa teknisi hanya untuk role yang disetujui", () => {
     ROLES.DIREKTUR_KEUANGAN,
     ROLES.DIREKTUR_OPERASIONAL,
     ROLES.HELPDESK,
+    ROLES.KEPALA_TEKNISI,
   ];
   const deniedRoles = [ROLES.NOC, ROLES.TEKNISI];
 

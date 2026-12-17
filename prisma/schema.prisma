@@ -131,6 +131,7 @@ model User {
   ticketEvidences       TicketEvidence[]
   networkRoutes         NetworkRoute[]
   networkFiles          NetworkFile[]
+  networkPoints         NetworkPoint[]
 
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
@@ -1043,4 +1044,31 @@ model NetworkFile {
 
   @@index([isActive, createdAt])
   @@index([uploadedById])
+}
+
+// =====================================================
+// 25. NETWORK POINT / TITIK JARINGAN (PETA PERMATA)
+// Titik yang ditambahkan manual dari halaman peta
+// (ODP, ODC, FAT, titik umum, dll).
+// coordinates: [lat, lng].
+// =====================================================
+
+model NetworkPoint {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  type        String   @default("ODP")
+  description String?
+  color       String   @default("#2563eb")
+  coordinates Json
+
+  isActive Boolean @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, name])
+  @@index([createdById])
 }

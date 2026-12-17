@@ -170,6 +170,44 @@
   }
 }
 
+/* Popup peta mengikuti DialogContent standar: rounded-[14px], border-border,
+   bg-card, shadow dialog, tombol tutup seperti DialogPrimitive.Close. */
+.network-map-popup .leaflet-popup-content-wrapper {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.14);
+}
+.network-map-popup .leaflet-popup-content {
+  margin: 0;
+  padding: 16px 18px;
+  font-family: inherit;
+  line-height: normal;
+}
+.network-map-popup .leaflet-popup-tip {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.network-map-popup .leaflet-popup-close-button {
+  top: 8px !important;
+  right: 8px !important;
+  width: 28px !important;
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--muted-foreground) !important;
+  font-size: 16px !important;
+  line-height: 1;
+}
+.network-map-popup .leaflet-popup-close-button:hover {
+  background: var(--muted);
+  color: var(--foreground) !important;
+}
+
 @layer utilities {
   .font-heading {
     font-family: var(--font-heading);

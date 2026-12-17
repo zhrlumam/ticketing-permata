@@ -27,6 +27,7 @@ const ROLE_VARIANT_MAP = {
   [ROLES.HELPDESK]: "info",
   [ROLES.NOC]: "outline",
   [ROLES.TEKNISI]: "success",
+  [ROLES.KEPALA_TEKNISI]: "warning",
 };
 
 /**

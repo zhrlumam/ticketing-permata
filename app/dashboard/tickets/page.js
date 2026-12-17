@@ -14,11 +14,17 @@ export const metadata = {
   title: "Manajemen Tiket",
 };
 
-async function TicketsContent() {
+const VALID_STATUSES = ["BARU", "PROSES", "DONE"];
+
+async function TicketsContent({ searchParams }) {
   const user = await requirePermission([
     PERMISSIONS.TICKETS_VIEW,
     PERMISSIONS.TICKETS_VIEW_ASSIGNED,
   ]);
+
+  const params = (await searchParams) || {};
+  const rawStatus = Array.isArray(params.status) ? params.status[0] : params.status;
+  const initialStatus = VALID_STATUSES.includes(rawStatus) ? rawStatus : "all";
 
   const canViewAll = hasPermission(user, PERMISSIONS.TICKETS_VIEW);
   const canCreate = hasPermission(user, PERMISSIONS.TICKETS_CREATE);
@@ -31,6 +37,7 @@ async function TicketsContent() {
       listTickets({
         user,
         scope: initialScope,
+        status: initialStatus,
         page: 1,
         limit: 10,
       }),
@@ -43,6 +50,7 @@ async function TicketsContent() {
     <TicketsClient
       initialData={initialData}
       initialScope={initialScope}
+      initialStatus={initialStatus}
       periodOptions={periodOptions}
       formOptions={formOptions}
       materialOptions={materialOptions}
@@ -58,10 +66,10 @@ async function TicketsContent() {
   );
 }
 
-export default function TicketsPage() {
+export default function TicketsPage({ searchParams }) {
   return (
     <Suspense fallback={<PageSkeleton rows={8} />}>
-      <TicketsContent />
+      <TicketsContent searchParams={searchParams} />
     </Suspense>
   );
 }

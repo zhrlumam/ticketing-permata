@@ -136,6 +136,7 @@ function SummaryCell({ label, value, tone }) {
 export function TicketsClient({
   initialData,
   initialScope,
+  initialStatus = "all",
   periodOptions = [],
   formOptions = null,
   materialOptions = null,
@@ -161,7 +162,7 @@ export function TicketsClient({
 
   const [scope, setScope] = useState(initialScope);
   const [type, setType] = useState("all");
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState(initialStatus);
   const [period, setPeriod] = useState("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");

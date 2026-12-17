@@ -44,6 +44,11 @@ function formatNumber(value) {
   return NUMBER_FORMATTER.format(value ?? 0);
 }
 
+function formatRupiah(value) {
+  if (!value) return "Rp0";
+  return `Rp${NUMBER_FORMATTER.format(value)}`;
+}
+
 function buildExportHref(periodKey) {
   const params = new URLSearchParams();
   params.set("period", periodKey);
@@ -305,12 +310,57 @@ function MitraPieChart({ data }) {
   );
 }
 
+function FeeSalesCard({ schedule, totalFee }) {
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 border-b-0">
+        <div>
+          <CardTitle>Nilai Fee Sales</CardTitle>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Fee sales per tiket instalasi berdasarkan kecepatan paket.
+          </p>
+        </div>
+        <div className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2 text-right">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            Total Fee Sales
+          </p>
+          <p className="font-stat text-sm font-semibold text-primary">
+            {formatRupiah(totalFee)}
+          </p>
+        </div>
+      </CardHeader>
+      <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          {schedule.map((item) => (
+            <li
+              key={item.speedMbps}
+              className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5 text-center"
+            >
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {item.speedMbps} Mbps
+              </p>
+              <p className="mt-0.5 font-stat text-xs font-semibold text-foreground">
+                {formatRupiah(item.fee)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 function InstalasiSection({ data }) {
   return (
     <div className="space-y-4">
+      <FeeSalesCard
+        schedule={data.feeSchedule}
+        totalFee={data.salesTotalFee}
+      />
+
       <TableCard
         title="Rekap per Sales"
-        description="Jumlah tiket instalasi berdasarkan sales yang diinput manual pada tiket."
+        description="Jumlah tiket instalasi dan total fee sales berdasarkan sales yang diinput manual pada tiket."
         badge={`${formatNumber(data.salesTotal)} tiket`}
       >
         <PaginatedTable
@@ -319,7 +369,8 @@ function InstalasiSection({ data }) {
             <TableRow>
               <TableHead className="w-12">No</TableHead>
               <TableHead>Sales</TableHead>
-              <TableHead className="text-right">Jumlah</TableHead>
+              <TableHead className="whitespace-nowrap text-right">Jumlah</TableHead>
+              <TableHead className="whitespace-nowrap text-right">Total Fee</TableHead>
             </TableRow>
           }
           renderRow={(row, index) => (
@@ -331,6 +382,9 @@ function InstalasiSection({ data }) {
               <TableCell className="text-right font-stat text-xs font-semibold">
                 {formatNumber(row.count)}
               </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
+                {formatRupiah(row.totalFee)}
+              </TableCell>
             </TableRow>
           )}
           totalRow={
@@ -340,6 +394,9 @@ function InstalasiSection({ data }) {
               <TableCell className="text-right font-stat text-xs">
                 {formatNumber(data.salesTotal)}
               </TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatRupiah(data.salesTotalFee)}
+              </TableCell>
             </TotalRow>
           }
         />
@@ -348,16 +405,19 @@ function InstalasiSection({ data }) {
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <TableCard
           title="Rekap per Paket"
-          description="Jumlah tiket instalasi berdasarkan paket internet."
+          description="Jumlah tiket instalasi dan fee sales berdasarkan paket internet."
           badge={`${formatNumber(data.packageTotal)} tiket`}
         >
           <PaginatedTable
+            tableClassName="min-w-[540px]"
             rows={data.packages}
             header={
               <TableRow>
                 <TableHead className="w-12">No</TableHead>
                 <TableHead>Paket</TableHead>
-                <TableHead className="text-right">Jumlah</TableHead>
+                <TableHead className="whitespace-nowrap text-right">Jumlah</TableHead>
+                <TableHead className="whitespace-nowrap text-right">Fee per Tiket</TableHead>
+                <TableHead className="whitespace-nowrap text-right">Total Fee</TableHead>
               </TableRow>
             }
             renderRow={(row, index) => (
@@ -369,6 +429,12 @@ function InstalasiSection({ data }) {
                 <TableCell className="text-right font-stat text-xs font-semibold">
                   {formatNumber(row.count)}
                 </TableCell>
+                <TableCell className="whitespace-nowrap text-right font-stat text-xs">
+                  {row.fee ? formatRupiah(row.fee) : "-"}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
+                  {formatRupiah(row.totalFee)}
+                </TableCell>
               </TableRow>
             )}
             totalRow={
@@ -377,6 +443,10 @@ function InstalasiSection({ data }) {
                 <TableCell className="text-xs">Total</TableCell>
                 <TableCell className="text-right font-stat text-xs">
                   {formatNumber(data.packageTotal)}
+                </TableCell>
+                <TableCell />
+                <TableCell className="text-right font-stat text-xs">
+                  {formatRupiah(data.packageTotalFee)}
                 </TableCell>
               </TotalRow>
             }

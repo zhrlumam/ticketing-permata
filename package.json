@@ -10,6 +10,10 @@
     "test:material": "node --experimental-loader ./tests/alias-loader.mjs --test tests/material-flow.test.mjs",
     "test:revenue": "node --experimental-loader ./tests/alias-loader.mjs --test tests/revenue-flow.test.mjs",
     "test:technician-performance": "node --experimental-loader ./tests/alias-loader.mjs --test tests/technician-performance.test.mjs",
+    "test:head-technician-attention": "node --test tests/head-technician-attention.test.mjs",
+    "test:head-technician-permissions": "node --experimental-loader ./tests/alias-loader.mjs --test tests/head-technician-permissions.test.mjs",
+    "test:head-technician-workload-trend": "node --experimental-loader ./tests/alias-loader.mjs --test tests/head-technician-workload-trend.test.mjs",
+    "test:operational-report-fee": "node --experimental-loader ./tests/alias-loader.mjs --test tests/operational-report-fee.test.mjs",
     "bootstrap:admin": "node scripts/bootstrap-super-admin.js",
     "seed:users": "node scripts/seed-users.js"
   },

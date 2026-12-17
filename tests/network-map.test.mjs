@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import permataData from "../lib/network-map/permata-data.json" with { type: "json" };
 import {
   buildRouteKml,
   formatDistance,
+  parseLatLngTexts,
   routeDistanceMeters,
 } from "../lib/network-map/geo.js";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../lib/rbac-constants.js";
 import { ROLES } from "../lib/rbac-constants.js";
 import { createNetworkRouteSchema } from "../lib/validations/network-route.js";
+import { createNetworkPointSchema } from "../lib/validations/network-point.js";
 import {
   extractKmlFromKmz,
   parseKmlText,
@@ -113,25 +114,6 @@ describe("parser KML/KMZ upload", () => {
   });
 });
 
-describe("data Permata dari KML", () => {
-  it("memuat 34 jalur dan 228 titik", () => {
-    assert.equal(permataData.lines.length, 34);
-    assert.equal(permataData.points.length, 228);
-    assert.ok(permataData.lines.some((l) => l.name === "LINE BACKBONE"));
-    assert.ok(permataData.points.some((p) => p.name.startsWith("LMG-")));
-  });
-
-  it("semua koordinat valid dan bounds masuk akal", () => {
-    for (const line of permataData.lines) {
-      assert.ok(line.coordinates.length >= 2, line.name);
-      for (const [lat, lng] of line.coordinates) {
-        assert.ok(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180);
-      }
-    }
-    assert.ok(permataData.bounds[0][0] < permataData.bounds[1][0]);
-  });
-});
-
 describe("geo helper", () => {
   it("menghitung jarak garis lurus", () => {
     // 1 derajat lintang ≈ 111,2 km
@@ -156,6 +138,21 @@ describe("geo helper", () => {
     });
     assert.match(kml, /112\.4,-7\.1,0/);
     assert.match(kml, /<LineString>/);
+  });
+});
+
+describe("parse koordinat manual", () => {
+  it("memparse titik desimal dan koma, menolak kosong & 0,0", () => {
+    assert.deepEqual(parseLatLngTexts("-7.120000", "112.400000"), [-7.12, 112.4]);
+    assert.deepEqual(parseLatLngTexts("-7,12", "112,4"), [-7.12, 112.4]);
+    assert.deepEqual(parseLatLngTexts(" -7.12 ", " 112.4 "), [-7.12, 112.4]);
+    assert.equal(parseLatLngTexts("", ""), null);
+    assert.equal(parseLatLngTexts("-7.12", ""), null);
+    assert.equal(parseLatLngTexts("0", "0"), null);
+    assert.equal(parseLatLngTexts("0.000000", "0.000000"), null);
+    assert.equal(parseLatLngTexts("-999", "112.4"), null);
+    assert.equal(parseLatLngTexts("abc", "112.4"), null);
+    assert.equal(parseLatLngTexts("-", "112.4"), null);
   });
 });
 
@@ -188,6 +185,47 @@ describe("validasi & permission jalur peta", () => {
     );
   });
 
+  it("menerima titik ODP valid dan menolak koordinat/nama tidak valid", () => {
+    const ok = createNetworkPointSchema.safeParse({
+      name: "LMG-AA12",
+      type: "ODP",
+      color: "#2563eb",
+      coordinates: [-7.12, 112.4],
+    });
+    assert.equal(ok.success, true);
+    assert.equal(ok.data.type, "ODP");
+
+    const defaulted = createNetworkPointSchema.safeParse({
+      name: "ODP BARU 1",
+      coordinates: [-7.12, 112.4],
+    });
+    assert.equal(defaulted.success, true);
+    assert.equal(defaulted.data.type, "ODP");
+
+    assert.equal(
+      createNetworkPointSchema.safeParse({
+        name: "LMG-AA12",
+        coordinates: [999, 112.4],
+      }).success,
+      false
+    );
+    assert.equal(
+      createNetworkPointSchema.safeParse({
+        name: "A",
+        coordinates: [-7.12, 112.4],
+      }).success,
+      false
+    );
+    assert.equal(
+      createNetworkPointSchema.safeParse({
+        name: "LMG-AA12",
+        type: "Sembarang",
+        coordinates: [-7.12, 112.4],
+      }).success,
+      false
+    );
+  });
+
   it("permission peta hanya diberikan ke SUPER ADMIN", () => {
     assert.ok(
       PERMISSION_DEFINITIONS.some((d) => d.key === PERMISSIONS.NETWORK_MAP_VIEW)
@@ -195,6 +233,43 @@ describe("validasi & permission jalur peta", () => {
     for (const [role, keys] of Object.entries(ROLE_PERMISSIONS_MAP)) {
       const has = keys.includes(PERMISSIONS.NETWORK_MAP_MANAGE);
       assert.equal(has, role === ROLES.SUPER_ADMIN, role);
+    }
+  });
+
+  it("Kepala Teknisi hanya memantau tiket, peta, dan performa teknisi", () => {
+    const keys = ROLE_PERMISSIONS_MAP[ROLES.KEPALA_TEKNISI];
+    assert.ok(keys.includes(PERMISSIONS.DASHBOARD_VIEW));
+    assert.ok(keys.includes(PERMISSIONS.TICKETS_VIEW));
+    assert.ok(keys.includes(PERMISSIONS.TECHNICIANS_VIEW));
+    assert.ok(keys.includes(PERMISSIONS.TECHNICIANS_PERFORMANCE_VIEW));
+    assert.ok(keys.includes(PERMISSIONS.NETWORK_MAP_VIEW));
+    assert.ok(keys.includes(PERMISSIONS.NOTIFICATIONS_VIEW));
+
+    // Tidak boleh mengubah apa pun: tanpa permission aksi/kelola.
+    for (const forbidden of [
+      PERMISSIONS.TICKETS_CREATE,
+      PERMISSIONS.TICKETS_UPDATE,
+      PERMISSIONS.TICKETS_ASSIGN,
+      PERMISSIONS.TICKETS_TAKE,
+      PERMISSIONS.TICKETS_COMPLETE,
+      PERMISSIONS.TICKETS_VIEW_ASSIGNED,
+      PERMISSIONS.TICKETS_PERFORMANCE_VIEW,
+      PERMISSIONS.CUSTOMERS_VIEW,
+      PERMISSIONS.CUSTOMERS_MANAGE,
+      PERMISSIONS.AREAS_VIEW,
+      PERMISSIONS.RESELLERS_VIEW,
+      PERMISSIONS.SERVICES_VIEW,
+      PERMISSIONS.INVENTORY_VIEW,
+      PERMISSIONS.INVENTORY_MANAGE,
+      PERMISSIONS.REPORTS_OPERATIONAL_VIEW,
+      PERMISSIONS.REPORTS_REVENUE_VIEW,
+      PERMISSIONS.FINANCE_REPORTS_VIEW,
+      PERMISSIONS.USERS_VIEW,
+      PERMISSIONS.ROLES_VIEW,
+      PERMISSIONS.AUDIT_LOGS_VIEW,
+      PERMISSIONS.NETWORK_MAP_MANAGE,
+    ]) {
+      assert.equal(keys.includes(forbidden), false, forbidden);
     }
   });
 });

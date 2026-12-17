@@ -11,10 +11,13 @@ import {
   isSupportedNetworkFile,
   parseNetworkFileBuffer,
 } from "@/lib/network-map/kml-parser";
-import { authorizeSuperAdminApi } from "@/lib/permissions";
+import {
+  authorizeNetworkMapManageApi,
+  authorizeNetworkMapViewApi,
+} from "@/lib/permissions";
 
 export async function GET() {
-  const { error } = await authorizeSuperAdminApi();
+  const { error } = await authorizeNetworkMapViewApi();
   if (error) return error;
 
   try {
@@ -37,7 +40,7 @@ function defaultLabel(fileName, documentName) {
  * File yang gagal diparsing dilaporkan per file, file lain tetap tersimpan.
  */
 export async function POST(request) {
-  const { user: actor, error } = await authorizeSuperAdminApi();
+  const { user: actor, error } = await authorizeNetworkMapManageApi();
   if (error) return error;
 
   let formData;

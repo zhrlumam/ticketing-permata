@@ -10,7 +10,10 @@ import {
   getNetworkFileKml,
   updateNetworkFileWithAudit,
 } from "@/lib/network-file-service";
-import { authorizeSuperAdminApi } from "@/lib/permissions";
+import {
+  authorizeNetworkMapManageApi,
+  authorizeNetworkMapViewApi,
+} from "@/lib/permissions";
 import { updateNetworkFileSchema } from "@/lib/validations/network-file";
 import { uuidParamSchema } from "@/lib/validations/user";
 
@@ -20,7 +23,7 @@ async function parseId(context) {
 }
 
 export async function GET(request, context) {
-  const { error } = await authorizeSuperAdminApi();
+  const { error } = await authorizeNetworkMapViewApi();
   if (error) return error;
 
   const parsedId = await parseId(context);
@@ -40,7 +43,7 @@ export async function GET(request, context) {
 }
 
 export async function PATCH(request, context) {
-  const { user: actor, error } = await authorizeSuperAdminApi();
+  const { user: actor, error } = await authorizeNetworkMapManageApi();
   if (error) return error;
 
   const parsedId = await parseId(context);
@@ -72,7 +75,7 @@ export async function PATCH(request, context) {
 }
 
 export async function DELETE(request, context) {
-  const { user: actor, error } = await authorizeSuperAdminApi();
+  const { user: actor, error } = await authorizeNetworkMapManageApi();
   if (error) return error;
 
   const parsedId = await parseId(context);

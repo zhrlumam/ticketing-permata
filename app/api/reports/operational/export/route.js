@@ -159,21 +159,51 @@ export async function GET(request) {
     const sectionStart = row;
 
     let salesRow = writeTable(worksheet, row, 1, {
-      headers: ["No", "Sales", "Jumlah"],
+      headers: ["No", "Sales", "Jumlah", "Total Fee"],
       rows: numberedRows(
-        report.instalasi.sales.map((item) => [item.name, item.count])
+        report.instalasi.sales.map((item) => [
+          item.name,
+          item.count,
+          item.totalFee,
+        ])
       ),
-      total: ["", "Total", report.instalasi.salesTotal],
-      center: [0, 2],
+      total: [
+        "",
+        "Total",
+        report.instalasi.salesTotal,
+        report.instalasi.salesTotalFee,
+      ],
+      center: [0, 2, 3],
     });
 
     let packageRow = writeTable(worksheet, salesRow + 1, 1, {
-      headers: ["No", "Paket", "Jumlah"],
+      headers: ["No", "Paket", "Jumlah", "Fee/Tiket", "Total Fee"],
       rows: numberedRows(
-        report.instalasi.packages.map((item) => [item.name, item.count])
+        report.instalasi.packages.map((item) => [
+          item.name,
+          item.count,
+          item.fee,
+          item.totalFee,
+        ])
       ),
-      total: ["", "Total", report.instalasi.packageTotal],
-      center: [0, 2],
+      total: [
+        "",
+        "Total",
+        report.instalasi.packageTotal,
+        "",
+        report.instalasi.packageTotalFee,
+      ],
+      center: [0, 2, 3, 4],
+    });
+
+    let feeRow = writeTitle(worksheet, row, 8, 2, "Nilai Fee Sales");
+    feeRow = writeTable(worksheet, feeRow, 8, {
+      headers: ["Kecepatan", "Fee Sales"],
+      rows: report.instalasi.feeSchedule.map((item) => [
+        `${item.speedMbps} Mbps`,
+        item.fee,
+      ]),
+      center: [0, 1],
     });
 
     let statusRow = writeTable(worksheet, row, 5, {
@@ -200,7 +230,7 @@ export async function GET(request) {
       center: [1, 2, 3],
     });
 
-    row = Math.max(packageRow, mitraRow, sectionStart) + 1;
+    row = Math.max(packageRow, mitraRow, feeRow, sectionStart) + 1;
 
     row = writeTitle(worksheet, row, 1, 12, "Laporan Khusus");
 

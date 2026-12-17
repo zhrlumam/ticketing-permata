@@ -22,6 +22,7 @@ import { FinanceDirectorDashboard } from "@/components/dashboard/finance-directo
 import { NocDashboard } from "@/components/dashboard/noc/noc-dashboard";
 import { OperationalDirectorDashboard } from "@/components/dashboard/operational-director/operational-director-dashboard";
 import { TechnicianDashboard } from "@/components/dashboard/technician/technician-dashboard";
+import { HeadTechnicianDashboard } from "@/components/dashboard/head-technician/head-technician-dashboard";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/states";
 import { RoleBadge, StatusBadge } from "@/components/shared/status-badge";
@@ -33,6 +34,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getDashboardSummary } from "@/lib/dashboard-data";
+import { getHeadTechnicianDashboardData } from "@/lib/head-technician-dashboard-data";
 import { getPermittedModulesOverview } from "@/lib/dashboard-navigation";
 import { getHelpdeskDashboardData } from "@/lib/helpdesk-dashboard-data";
 import { getFinanceDirectorDashboardData } from "@/lib/finance-director-dashboard-data";
@@ -118,6 +120,11 @@ async function DashboardContent() {
   if (user.roleName === ROLES.DIREKTUR_OPERASIONAL) {
     const data = await getOperationalDirectorDashboardData();
     return <OperationalDirectorDashboard user={user} data={data} />;
+  }
+
+  if (user.roleName === ROLES.KEPALA_TEKNISI) {
+    const data = await getHeadTechnicianDashboardData(user);
+    return <HeadTechnicianDashboard user={user} data={data} />;
   }
 
   const [summary, permittedModules] = await Promise.all([

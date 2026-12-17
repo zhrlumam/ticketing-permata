@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandIdentity } from "@/components/shared/brand-identity";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/lib/actions/auth";
@@ -184,11 +185,11 @@ export function SidebarContent({
             collapsed ? "justify-center" : "min-w-0"
           )}
         >
-          <BrandIdentity
-            size="md"
-            collapsed={collapsed}
-            showTagline={false}
-          />
+          {collapsed ? (
+            <BrandLogo size={36} className="size-7" />
+          ) : (
+            <BrandIdentity size="md" showTagline={false} />
+          )}
         </Link>
 
         {onNavigate ? (

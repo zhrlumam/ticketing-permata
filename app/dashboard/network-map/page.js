@@ -1,38 +1,46 @@
 import { Suspense } from "react";
 import { NetworkMapClient } from "@/components/network-map/network-map-client";
 import { PageSkeleton } from "@/components/shared/skeletons";
-import permataData from "@/lib/network-map/permata-data.json";
 import { listNetworkFiles } from "@/lib/network-file-service";
+import { listNetworkPoints } from "@/lib/network-point-service";
 import { listNetworkRoutes } from "@/lib/network-route-service";
-import { requireSuperAdminRole } from "@/lib/permissions";
+import { hasPermission, requirePermission } from "@/lib/permissions";
+import { PERMISSIONS } from "@/lib/rbac-constants";
 
 export const metadata = {
   title: "Peta Jaringan Permata",
 };
 
 async function NetworkMapContent() {
-  // Sementara hanya SUPER ADMIN (menu juga hanya tampil untuk SUPER ADMIN).
-  await requireSuperAdminRole();
+  // Lihat: SUPER ADMIN & KEPALA TEKNISI. Kelola (upload/gambar/titik/hapus):
+  // hanya pemegang NETWORK_MAP_MANAGE (default SUPER ADMIN).
+  const user = await requirePermission(PERMISSIONS.NETWORK_MAP_VIEW);
+  const canManage = hasPermission(user, PERMISSIONS.NETWORK_MAP_MANAGE);
 
   let initialRoutes = [];
   let initialFiles = [];
+  let initialPoints = [];
   let routesUnavailable = false;
   try {
-    [initialRoutes, initialFiles] = await Promise.all([
+    [initialRoutes, initialFiles, initialPoints] = await Promise.all([
       listNetworkRoutes(),
       listNetworkFiles(),
+      listNetworkPoints(),
     ]);
   } catch {
-    // Migrasi tabel peta belum dijalankan: peta jalur lama tetap tampil,
-    // penyimpanan jalur baru & upload file dinonaktifkan lewat warning.
+    // Migrasi tabel peta belum dijalankan: penyimpanan jalur baru &
+    // upload file dinonaktifkan lewat warning.
     routesUnavailable = true;
   }
 
+  // Upload-only: tidak ada data jalur bawaan (Lamongan) — peta pertama
+  // dibuka kosong, jalur hanya muncul dari file upload / jalur tersimpan.
   return (
     <NetworkMapClient
-      networkData={permataData}
       initialRoutes={initialRoutes}
       initialFiles={initialFiles}
+      initialPoints={initialPoints}
+      canManage={canManage}
       routesUnavailable={routesUnavailable}
     />
   );

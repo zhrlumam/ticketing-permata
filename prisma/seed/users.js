@@ -20,6 +20,11 @@ const SEED_USER_DEFINITIONS = [
   { roleName: ROLES.HELPDESK, prefix: "SEED_HELPDESK", required: false },
   { roleName: ROLES.NOC, prefix: "SEED_NOC", required: false },
   { roleName: ROLES.TEKNISI, prefix: "SEED_TEKNISI", required: false },
+  {
+    roleName: ROLES.KEPALA_TEKNISI,
+    prefix: "SEED_KEPALA_TEKNISI",
+    required: false,
+  },
 ];
 
 const phoneSchema = z
