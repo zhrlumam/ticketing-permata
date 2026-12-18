@@ -10,6 +10,8 @@
     "test:material": "node --experimental-loader ./tests/alias-loader.mjs --test tests/material-flow.test.mjs",
     "test:revenue": "node --experimental-loader ./tests/alias-loader.mjs --test tests/revenue-flow.test.mjs",
     "test:technician-performance": "node --experimental-loader ./tests/alias-loader.mjs --test tests/technician-performance.test.mjs",
+    "test:noc-performance": "node --experimental-loader ./tests/alias-loader.mjs --test tests/noc-performance.test.mjs",
+    "test:noc-report": "node --experimental-loader ./tests/alias-loader.mjs --test tests/noc-report.test.mjs",
     "test:head-technician-attention": "node --test tests/head-technician-attention.test.mjs",
     "test:head-technician-permissions": "node --experimental-loader ./tests/alias-loader.mjs --test tests/head-technician-permissions.test.mjs",
     "test:head-technician-workload-trend": "node --experimental-loader ./tests/alias-loader.mjs --test tests/head-technician-workload-trend.test.mjs",

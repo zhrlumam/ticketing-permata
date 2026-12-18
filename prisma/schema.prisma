@@ -132,6 +132,8 @@ model User {
   networkRoutes         NetworkRoute[]
   networkFiles          NetworkFile[]
   networkPoints         NetworkPoint[]
+  nocDailyReports       NocDailyReport[] @relation("NocDailyReportCreator")
+  nocActivities         NocActivity[]    @relation("NocActivityCreator")
 
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
@@ -1070,5 +1072,51 @@ model NetworkPoint {
   updatedAt DateTime @updatedAt
 
   @@index([isActive, name])
+  @@index([createdById])
+}
+
+// =====================================================
+// 26. NOC DAILY REPORT / FORMULIR HARIAN NOC
+// NocActivity: kegiatan yang dikerjakan NOC (tanggal, nama, lokasi).
+// NocDailyReport: pekerjaan di dalam sebuah kegiatan.
+// =====================================================
+
+model NocActivity {
+  id           String   @id @default(uuid()) @db.Uuid
+  activityDate String   @db.VarChar(10)
+  title        String
+  location     String?
+  description  String?
+  status       String   @default("BERLANGSUNG") @db.VarChar(20)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("NocActivityCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  reports NocDailyReport[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([activityDate])
+  @@index([createdById, activityDate])
+}
+
+model NocDailyReport {
+  id              String   @id @default(uuid()) @db.Uuid
+  workDescription String
+  ipAddresses     String[] @default([])
+  devices         String[] @default([])
+  revisionNote    String?
+
+  activityId String      @db.Uuid
+  activity   NocActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("NocDailyReportCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([activityId])
   @@index([createdById])
 }

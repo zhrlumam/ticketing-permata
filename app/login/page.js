@@ -27,16 +27,27 @@ async function LoginGate({ searchParams }) {
 
 export default function LoginPage({ searchParams }) {
   return (
-    <main className="flex min-h-screen flex-1 flex-col items-center justify-center bg-background px-4 py-12">
-      <Suspense
-        fallback={
-          <div className="surface-card w-full max-w-md p-8 text-center text-sm text-muted-foreground">
-            Memuat halaman login...
-          </div>
-        }
-      >
-        <LoginGate searchParams={searchParams} />
-      </Suspense>
+    <main className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden bg-background px-4 py-12">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[url('/bg-permata.webp')] bg-cover bg-center bg-no-repeat opacity-45"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background/55 via-background/30 to-background/70"
+      />
+
+      <div className="relative z-10 flex w-full flex-col items-center">
+        <Suspense
+          fallback={
+            <div className="surface-card w-full max-w-md p-8 text-center text-sm text-muted-foreground">
+              Memuat halaman login...
+            </div>
+          }
+        >
+          <LoginGate searchParams={searchParams} />
+        </Suspense>
+      </div>
     </main>
   );
 }

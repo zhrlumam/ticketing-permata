@@ -174,6 +174,7 @@ function PerformanceTypeDistribution({
   subtitle,
   emptyTitle,
   emptyDescription,
+  unit = "tiket",
 }) {
   const total = items.reduce((sum, item) => sum + item.count, 0);
   const maxCount = Math.max(...items.map((item) => item.count), 1);
@@ -223,7 +224,7 @@ function PerformanceTypeDistribution({
             <li className="flex items-center justify-between border-t border-border pt-2.5 text-xs">
               <span className="text-muted-foreground">Total</span>
               <span className="font-stat font-semibold text-foreground">
-                {total} tiket
+                {total} {unit}
               </span>
             </li>
           </ul>
@@ -253,6 +254,34 @@ export function HelpdeskTypeDistribution({ items }) {
       subtitle="Tiket yang Anda buat pada periode ini"
       emptyTitle="Belum ada tiket dibuat"
       emptyDescription="Distribusi jenis tiket akan tampil setelah Anda membuat tiket."
+    />
+  );
+}
+
+export function NocTeamTrendChart({ trend }) {
+  return (
+    <PerformanceTrendChart
+      trend={trend}
+      primaryKey="activities"
+      secondaryKey="works"
+      primaryLabel="Kegiatan"
+      secondaryLabel="Pekerjaan"
+      title="Tren Aktivitas"
+      subtitle="Kegiatan dan pekerjaan yang dicatat tim NOC per hari"
+      emptyDescription="Tren akan tampil setelah tim NOC mengisi kegiatan dan pekerjaan di Aktivitas."
+    />
+  );
+}
+
+export function NocStatusDistribution({ items }) {
+  return (
+    <PerformanceTypeDistribution
+      items={items}
+      title="Status Kegiatan"
+      subtitle="Jumlah kegiatan NOC berdasarkan status pada periode ini"
+      emptyTitle="Belum ada kegiatan NOC"
+      emptyDescription="Status kegiatan akan tampil setelah tim NOC mengisi Aktivitas."
+      unit="kegiatan"
     />
   );
 }

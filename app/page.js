@@ -1,10 +1,13 @@
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
   Clock,
+  ClipboardList,
+  Gauge,
   Inbox,
   LayoutDashboard,
   Network,
@@ -60,12 +63,36 @@ const FEATURES = [
     href: "/dashboard/inventory",
   },
   {
-    title: "Laporan Material & Performa",
+    title: "Laporan Material",
     description:
-      "Laporan pemakaian material per periode operasional dengan export Excel, ditambah Performa Tiket untuk Teknisi dan Helpdesk.",
+      "Laporan pemakaian material per periode operasional dengan export Excel.",
     icon: BarChart3,
     tone: "bg-purple-soft text-purple",
     href: "/dashboard/reports/material-usage",
+  },
+  {
+    title: "Aktivitas",
+    description:
+      "Kegiatan harian dan daftar pekerjaan (Pekerjaan) dengan IP Address dan Perangkat, termasuk catatan opsional.",
+    icon: ClipboardList,
+    tone: "bg-brand-soft text-primary",
+    href: "/dashboard/noc-form",
+  },
+  {
+    title: "Performa Teknisi",
+    description:
+      "Ringkasan beban kerja, waktu pengerjaan, dan hasil kerja teknisi per periode.",
+    icon: Gauge,
+    tone: "bg-purple-soft text-purple",
+    href: "/dashboard/technician-performance",
+  },
+  {
+    title: "Performa NOC",
+    description:
+      "Monitoring kegiatan, pekerjaan, dan catatan tim NOC dari modul Aktivitas.",
+    icon: Activity,
+    tone: "bg-brand-soft text-primary",
+    href: "/dashboard/noc-performance",
   },
 ];
 
@@ -216,10 +243,8 @@ export default function LandingPage() {
                 Modul Utama PermataOps
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Enam modul berikut adalah menu yang benar-benar tersedia di
-                dalam sistem. Pilih kartu untuk masuk — Anda akan diarahkan
-                langsung ke modul tersebut. Menu yang tampil di dashboard
-                menyesuaikan role dan permission akun Anda.
+                Sembilan modul berikut tersedia di dalam sistem. Pilih kartu
+                untuk masuk ke modul tersebut.
               </p>
             </div>
 
@@ -332,6 +357,9 @@ export default function LandingPage() {
             </Link>
           </nav>
         </div>
+        <p className="mx-auto max-w-6xl px-4 pb-2 text-[11px] text-muted-foreground sm:px-6">
+          develop moch zuhrul umam &amp; Rizki Agung Permana
+        </p>
       </footer>
     </div>
   );
