@@ -41,7 +41,8 @@ export async function GET(request) {
 
 export async function POST(request) {
   const { user: actor, error } = await authorizeInventoryWriteApi(
-    PERMISSIONS.INVENTORY_MANAGE
+    PERMISSIONS.INVENTORY_MANAGE,
+    "inventory-units"
   );
   if (error) {
     return error;

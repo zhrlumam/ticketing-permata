@@ -18,7 +18,7 @@ const schema = z.object({
 });
 
 export async function POST(request) {
-  const { user, error } = await authorizeApi();
+  const { user, error } = await authorizeApi(null, "reports-recap");
   if (error) return error;
 
   try {

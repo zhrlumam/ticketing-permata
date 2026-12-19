@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   CalendarRange,
   Download,
+  FileUp,
   Store,
   Trash2,
   TrendingDown,
@@ -14,8 +15,14 @@ import {
   Upload,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  buildPaymentReminderMessage,
+  buildWhatsappUrl,
+  resolveWhatsappContact,
+} from "@/lib/phone";
 import {
   EntriesSelector,
   Pagination,
@@ -24,7 +31,15 @@ import {
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Card,
   CardContent,
@@ -70,6 +85,20 @@ function formatRupiah(value) {
 
 function formatPercent(value) {
   return `${PERCENT_FORMATTER.format(value ?? 0)}%`;
+}
+
+function WhatsAppIcon({ className }) {
+  return (
+    <svg
+      viewBox="0 0 448 512"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z" />
+    </svg>
+  );
 }
 
 function ResellerBarChart({ rows, total }) {
@@ -343,7 +372,18 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
   }
 
   const inputClass =
-    "h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15";
+    "h-10 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15";
+
+  function formatFileSize(bytes) {
+    if (!bytes) return "0 KB";
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  }
+
+  function clearSelectedFile() {
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
 
   return (
     <Card className="overflow-hidden">
@@ -358,7 +398,7 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
       </CardHeader>
       <CardContent className="space-y-3">
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <div className="w-full space-y-1 sm:w-44">
+          <div className="w-full space-y-1.5 sm:w-52 sm:shrink-0">
             <label htmlFor="revenue-period-upload" className="block text-[11px] font-semibold">
               Periode Omset
             </label>
@@ -370,25 +410,62 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
               className={inputClass}
             />
           </div>
-          <div className="w-full space-y-1 sm:min-w-72 sm:flex-1 sm:max-w-md">
-            <label htmlFor="revenue-file" className="block text-[11px] font-semibold">
+          <div className="w-full min-w-0 flex-1 space-y-1.5 sm:max-w-md">
+            <span className="block text-[11px] font-semibold">
               File Excel (.xlsx)
-            </label>
+            </span>
             <input
               id="revenue-file"
               ref={fileInputRef}
               type="file"
               accept=".xlsx"
               onChange={(event) => setFile(event.target.files?.[0] || null)}
-              className={inputClass}
+              className="hidden"
             />
+            <div className="flex h-10 items-center gap-2">
+              <button
+                type="button"
+                disabled={isUploading}
+                onClick={() => fileInputRef.current?.click()}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "default" }),
+                  "h-10 shrink-0 gap-2 px-4"
+                )}
+              >
+                <FileUp className="size-4" />
+                {file ? "Ganti File" : "Pilih File"}
+              </button>
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate text-xs",
+                  file ? "font-medium text-foreground" : "text-muted-foreground"
+                )}
+                title={file ? file.name : undefined}
+              >
+                {file
+                  ? `${file.name} · ${formatFileSize(file.size)}`
+                  : "Belum ada file dipilih"}
+              </span>
+              {file ? (
+                <button
+                  type="button"
+                  disabled={isUploading}
+                  onClick={clearSelectedFile}
+                  aria-label="Hapus file terpilih"
+                  title="Hapus file terpilih"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <X className="size-4" />
+                </button>
+              ) : null}
+            </div>
           </div>
           <button
             type="submit"
             disabled={isUploading}
             className={cn(
               buttonVariants({ variant: "default", size: "default" }),
-              "disabled:cursor-not-allowed disabled:opacity-60"
+              "h-10 shrink-0 gap-2 px-4 disabled:cursor-not-allowed disabled:opacity-60"
             )}
           >
             <Upload className="size-4" />
@@ -503,6 +580,7 @@ const REVENUE_SEARCH_FIELDS = [
   "resellerName",
   "packageName",
   "areaCode",
+  "phone",
 ];
 
 function RevenueEntriesTable({ entries, periodLabel }) {
@@ -613,10 +691,71 @@ function RevenueEntriesTable({ entries, periodLabel }) {
   );
 }
 
+function WhatsappReminderDialog({ customer, message, onMessageChange, onOpenChange }) {
+  const contact = customer ? resolveWhatsappContact(customer.phone) : null;
+
+  function handleSend() {
+    if (!customer || !contact || contact.status !== "valid") return;
+    const text = message.trim();
+    if (!text) return;
+    window.open(buildWhatsappUrl(contact.normalized, text), "_blank", "noopener,noreferrer");
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={Boolean(customer)} onOpenChange={onOpenChange}>
+      <DialogContent maxWidth="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Tagih via WhatsApp</DialogTitle>
+          <DialogDescription>
+            {customer
+              ? `${customer.customerName} · ${contact?.phone || "Nomor WhatsApp belum terisi"}`
+              : ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-1.5">
+          <label htmlFor="whatsapp-reminder-message" className="block text-[11px] font-semibold">
+            Pesan (dapat diedit sebelum dikirim)
+          </label>
+          <textarea
+            id="whatsapp-reminder-message"
+            value={message}
+            onChange={(event) => onMessageChange(event.target.value)}
+            rows={6}
+            className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary focus:ring-3 focus:ring-primary/15"
+          />
+          {!message.trim() ? (
+            <p role="alert" className="text-xs text-danger">
+              Pesan tidak boleh kosong.
+            </p>
+          ) : null}
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Batal
+          </Button>
+          <Button
+            type="button"
+            onClick={handleSend}
+            disabled={contact?.status !== "valid" || !message.trim()}
+          >
+            <WhatsAppIcon className="size-4 shrink-0" />
+            Kirim via WhatsApp
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function CustomerComparisonCard({ comparison, periodLabel }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
+  const [whatsappTarget, setWhatsappTarget] = useState(null);
+  const [whatsappMessage, setWhatsappMessage] = useState("");
   if (!comparison) return null;
 
   const filtered = filterRowsByQuery(comparison.lostCustomers, query, REVENUE_SEARCH_FIELDS);
@@ -677,13 +816,17 @@ function CustomerComparisonCard({ comparison, periodLabel }) {
                     <TableHead>Reseller</TableHead>
                     <TableHead>Area</TableHead>
                     <TableHead>Paket</TableHead>
+                    <TableHead>Nomor WhatsApp</TableHead>
                     <TableHead className="text-right">
                       Bayar Terakhir ({comparison.previousPeriodLabel})
                     </TableHead>
+                    <TableHead className="text-right">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((customer, index) => (
+                  {visible.map((customer, index) => {
+                    const contact = resolveWhatsappContact(customer.phone);
+                    return (
                     <TableRow key={`${customer.username || customer.customerName}-${index}`}>
                       <TableCell className="font-stat text-xs text-muted-foreground">
                         {(effectivePage - 1) * limit + index + 1}
@@ -703,11 +846,45 @@ function CustomerComparisonCard({ comparison, periodLabel }) {
                       <TableCell className="text-xs text-foreground">
                         {customer.packageName || "-"}
                       </TableCell>
+                      <TableCell>
+                        <span className="font-stat text-xs text-foreground">
+                          {contact.phone || "—"}
+                        </span>
+                        {contact.status !== "valid" ? (
+                          <p className="mt-0.5 text-[11px] font-medium text-warning">
+                            {contact.message}
+                          </p>
+                        ) : null}
+                      </TableCell>
                       <TableCell className="text-right font-stat text-xs font-semibold text-warning">
                         {formatRupiah(customer.amount)}
                       </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 shrink-0 gap-1.5 whitespace-nowrap px-3 text-xs"
+                          disabled={contact.status !== "valid"}
+                          title={
+                            contact.status === "valid"
+                              ? undefined
+                              : contact.message
+                          }
+                          onClick={() => {
+                            setWhatsappTarget(customer);
+                            setWhatsappMessage(
+                              buildPaymentReminderMessage(customer.customerName)
+                            );
+                          }}
+                        >
+                          <WhatsAppIcon className="size-3.5 shrink-0" />
+                          Tagih via WhatsApp
+                        </Button>
+                      </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
@@ -723,6 +900,14 @@ function CustomerComparisonCard({ comparison, periodLabel }) {
           onPageChange={setPage}
         />
       </CardContent>
+      <WhatsappReminderDialog
+        customer={whatsappTarget}
+        message={whatsappMessage}
+        onMessageChange={setWhatsappMessage}
+        onOpenChange={(open) => {
+          if (!open) setWhatsappTarget(null);
+        }}
+      />
     </Card>
   );
 }

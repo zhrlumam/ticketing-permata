@@ -7,7 +7,10 @@ import { deleteRevenuePeriod } from "@/lib/revenue-service";
 import { isValidPeriodKey } from "@/lib/ticket-period";
 
 export async function DELETE(request) {
-  const { user, error } = await authorizeApi(PERMISSIONS.REPORTS_REVENUE_DELETE);
+  const { user, error } = await authorizeApi(
+    PERMISSIONS.REPORTS_REVENUE_DELETE,
+    "reports-revenue"
+  );
   if (error) {
     return error;
   }

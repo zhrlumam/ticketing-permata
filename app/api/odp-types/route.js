@@ -17,7 +17,7 @@ import {
 } from "@/lib/validations/odp-type";
 
 export async function GET(request) {
-  const { error } = await authorizeApi(PERMISSIONS.SERVICES_VIEW);
+  const { error } = await authorizeApi(PERMISSIONS.SERVICES_VIEW, "odp-types");
   if (error) {
     return error;
   }
@@ -42,7 +42,10 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.SERVICES_MANAGE);
+  const { user: actor, error } = await authorizeApi(
+    PERMISSIONS.SERVICES_MANAGE,
+    "odp-types"
+  );
   if (error) {
     return error;
   }

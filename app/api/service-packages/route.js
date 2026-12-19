@@ -14,7 +14,7 @@ import {
 import { createServicePackageSchema } from "@/lib/validations/service";
 
 export async function GET(request) {
-  const { error } = await authorizeApi(PERMISSIONS.SERVICES_VIEW);
+  const { error } = await authorizeApi(PERMISSIONS.SERVICES_VIEW, "packages");
   if (error) {
     return error;
   }
@@ -33,7 +33,10 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.SERVICES_MANAGE);
+  const { user: actor, error } = await authorizeApi(
+    PERMISSIONS.SERVICES_MANAGE,
+    "packages"
+  );
   if (error) {
     return error;
   }

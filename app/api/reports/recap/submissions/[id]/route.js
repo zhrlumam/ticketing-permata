@@ -5,7 +5,7 @@ import { deletePeriodRecapSubmission } from "@/lib/period-recap-service";
 import { uuidParamSchema } from "@/lib/validations/user";
 
 export async function DELETE(request, context) {
-  const { user, error } = await authorizeApi();
+  const { user, error } = await authorizeApi(null, "reports-recap");
   if (error) return error;
 
   const { id } = await context.params;

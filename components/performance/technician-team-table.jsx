@@ -396,7 +396,7 @@ export function TechnicianTeamTable({
                     </Link>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground">Ditangani</span>
                       <span className="font-stat font-semibold text-foreground">

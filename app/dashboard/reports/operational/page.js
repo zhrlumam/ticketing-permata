@@ -20,7 +20,10 @@ function firstValue(value) {
 }
 
 async function OperationalReportContent({ searchParams }) {
-  const user = await requirePermission(PERMISSIONS.REPORTS_OPERATIONAL_VIEW);
+  const user = await requirePermission(
+    PERMISSIONS.REPORTS_OPERATIONAL_VIEW,
+    "reports-operational"
+  );
 
   const params = await searchParams;
   const requestedPeriod = firstValue(params?.period);

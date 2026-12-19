@@ -185,10 +185,12 @@ export function TicketsClient({
   const [createType, setCreateType] = useState(null);
 
   const isFirstRender = useRef(true);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
+      setPage((prev) => (prev === 1 ? prev : 1));
     }, 300);
     return () => clearTimeout(timer);
   }, [search]);
@@ -206,6 +208,7 @@ export function TicketsClient({
       targetLimit = limit,
       signal,
     } = {}) => {
+      const requestId = ++requestIdRef.current;
       setLoading(true);
       setErrorMessage("");
 
@@ -230,6 +233,8 @@ export function TicketsClient({
         });
         const payload = await response.json();
 
+        if (requestId !== requestIdRef.current) return;
+
         if (!response.ok || !payload.success) {
           setErrorMessage(payload.message || "Gagal memuat daftar tiket.");
           return;
@@ -241,9 +246,12 @@ export function TicketsClient({
         setTypeSummary(normalizeTypeSummary(payload.typeSummary));
       } catch (err) {
         if (err.name === "AbortError") return;
+        if (requestId !== requestIdRef.current) return;
         setErrorMessage("Terjadi kesalahan saat mengambil data tiket.");
       } finally {
-        setLoading(false);
+        if (requestId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     },
     [limit]
@@ -292,7 +300,7 @@ export function TicketsClient({
   }
 
   async function handleTake() {
-    if (!takeTarget) return;
+    if (!takeTarget || takeLoading) return;
 
     const ticketId = takeTarget.id;
 
@@ -313,7 +321,6 @@ export function TicketsClient({
       toast.success("Tiket berhasil diambil.");
       setTakeTarget(null);
       router.push(`/dashboard/tickets/${ticketId}`);
-      router.refresh();
     } catch {
       setTakeError("Terjadi kesalahan saat mengambil tiket.");
     } finally {
@@ -451,7 +458,7 @@ export function TicketsClient({
                 ) : null}
               </div>
 
-              <div className="mt-3 grid grid-cols-4 rounded-lg bg-muted/40 px-1 py-2">
+              <div className="mt-3 grid grid-cols-2 rounded-lg bg-muted/40 px-1 py-2 sm:grid-cols-4">
                 {[
                   ["Total", counts.total, "text-foreground"],
                   ["Baru", counts.baru, "text-info"],
@@ -500,11 +507,9 @@ export function TicketsClient({
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
-              setPage(1);
             }}
             onClear={() => {
               setSearch("");
-              setPage(1);
             }}
             placeholder="Cari nomor tiket, nama, atau telepon..."
             className="sm:col-span-2 lg:col-span-1"
@@ -580,6 +585,9 @@ export function TicketsClient({
                 targetStatus: status,
                 targetScope: scope,
                 targetPeriod: period,
+                targetSortBy: sortBy,
+                targetSortOrder: sortOrder,
+                targetLimit: limit,
               })
             }
           />
@@ -892,15 +900,21 @@ export function TicketsClient({
               onCancel={() => setCreateType(null)}
               onSuccess={() => {
                 setCreateType(null);
-                setPage(1);
-                fetchTickets({
-                  targetPage: 1,
-                  targetSearch: debouncedSearch,
-                  targetType: type,
-                  targetStatus: status,
-                  targetScope: scope,
-                  targetPeriod: period,
-                });
+                if (page !== 1) {
+                  setPage(1);
+                } else {
+                  fetchTickets({
+                    targetPage: 1,
+                    targetSearch: debouncedSearch,
+                    targetType: type,
+                    targetStatus: status,
+                    targetScope: scope,
+                    targetPeriod: period,
+                    targetSortBy: sortBy,
+                    targetSortOrder: sortOrder,
+                    targetLimit: limit,
+                  });
+                }
               }}
             />
           </DialogContent>
@@ -955,7 +969,17 @@ export function TicketsClient({
             const deletedId = deleteTarget.id;
             setTickets((prev) => prev.filter((item) => item.id !== deletedId));
             setDeleteTarget(null);
-            await fetchTickets();
+            await fetchTickets({
+              targetPage: page,
+              targetSearch: debouncedSearch,
+              targetType: type,
+              targetStatus: status,
+              targetScope: scope,
+              targetPeriod: period,
+              targetSortBy: sortBy,
+              targetSortOrder: sortOrder,
+              targetLimit: limit,
+            });
           } catch (err) {
             setDeleteError(err.message || "Gagal menghapus paksa tiket.");
           } finally {

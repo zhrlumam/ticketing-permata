@@ -12,7 +12,10 @@ import { updateRolePermissionsSchema } from "@/lib/validations/role";
 import { uuidParamSchema } from "@/lib/validations/user";
 
 export async function PUT(request, context) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.ROLES_MANAGE);
+  const { user: actor, error } = await authorizeApi(
+    PERMISSIONS.ROLES_MANAGE,
+    "roles"
+  );
   if (error) {
     return error;
   }

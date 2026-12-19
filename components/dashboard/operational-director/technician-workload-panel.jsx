@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { EmptyState } from "@/components/shared/states";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -38,9 +39,11 @@ export function TechnicianWorkloadPanel({ technicians }) {
               <li key={technician.id} className="space-y-2 px-4 py-3 sm:px-5">
                 <div className="flex min-w-0 items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xs font-bold text-primary">
-                      {technician.name.slice(0, 2).toUpperCase()}
-                    </div>
+                    <UserAvatar
+                      name={technician.name}
+                      avatarUrl={technician.avatarUrl}
+                      className="size-8 rounded-xl"
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">
                         {technician.name}

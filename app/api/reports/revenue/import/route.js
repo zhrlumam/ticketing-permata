@@ -10,7 +10,10 @@ import {
 import { getCurrentPeriodKey, isValidPeriodKey } from "@/lib/ticket-period";
 
 export async function POST(request) {
-  const { user, error } = await authorizeApi(PERMISSIONS.REPORTS_REVENUE_UPLOAD);
+  const { user, error } = await authorizeApi(
+    PERMISSIONS.REPORTS_REVENUE_UPLOAD,
+    "reports-revenue"
+  );
   if (error) {
     return error;
   }

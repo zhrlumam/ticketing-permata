@@ -15,7 +15,10 @@ import { updateServiceItemSchema } from "@/lib/validations/service-item";
 import { uuidParamSchema } from "@/lib/validations/user";
 
 export async function PATCH(request, context) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.SERVICES_MANAGE);
+  const { user: actor, error } = await authorizeApi(
+    PERMISSIONS.SERVICES_MANAGE,
+    "services"
+  );
   if (error) {
     return error;
   }
@@ -58,7 +61,10 @@ export async function PATCH(request, context) {
 }
 
 export async function DELETE(request, context) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.SERVICES_MANAGE);
+  const { user: actor, error } = await authorizeApi(
+    PERMISSIONS.SERVICES_MANAGE,
+    "services"
+  );
   if (error) {
     return error;
   }

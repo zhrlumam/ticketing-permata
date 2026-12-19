@@ -55,7 +55,8 @@ export async function GET(request) {
 
 export async function POST(request) {
   const { user: actor, error } = await authorizeInventoryWriteApi(
-    PERMISSIONS.INVENTORY_MUTATE
+    PERMISSIONS.INVENTORY_MUTATE,
+    "inventory-mutations"
   );
   if (error) {
     return error;

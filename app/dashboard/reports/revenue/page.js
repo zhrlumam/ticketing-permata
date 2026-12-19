@@ -15,7 +15,10 @@ function firstValue(value) {
 }
 
 async function RevenueContent({ searchParams }) {
-  const user = await requirePermission(PERMISSIONS.REPORTS_REVENUE_VIEW);
+  const user = await requirePermission(
+    PERMISSIONS.REPORTS_REVENUE_VIEW,
+    "reports-revenue"
+  );
 
   const params = await searchParams;
   const period = firstValue(params?.period);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowUpRight,
   CheckCircle2,
   Clock,
@@ -216,58 +217,227 @@ function AttentionPanel({ attention }) {
   );
 }
 
+const FILTER_SELECT_CLASS =
+  "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground";
+
+function MonitoringPanel({ tickets, filters, technicianOptions, areaOptions }) {
+  return (
+    <section aria-label="Monitoring tiket teknisi">
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle>Monitoring Tiket Teknisi</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Seluruh tiket sesuai kewenangan pantau — buka detail untuk
+              melihat riwayat penugasan dan catatan serah terima
+            </p>
+          </div>
+          <Badge variant="outline">{tickets.length}</Badge>
+        </CardHeader>
+        <CardContent className="space-y-4 p-4 sm:p-5">
+          <form
+            method="get"
+            action="/dashboard"
+            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+          >
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              Status
+              <select
+                name="status"
+                defaultValue={filters?.status || "all"}
+                className={FILTER_SELECT_CLASS}
+              >
+                <option value="all">Semua status</option>
+                <option value="BARU">Belum dikerjakan (BARU)</option>
+                <option value="PROSES">Sedang dikerjakan (PROSES)</option>
+                <option value="DONE">Selesai (DONE)</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              Teknisi (PIC)
+              <select
+                name="technicianId"
+                defaultValue={filters?.technicianId || "all"}
+                className={FILTER_SELECT_CLASS}
+              >
+                <option value="all">Semua teknisi</option>
+                {(technicianOptions || []).map((tech) => (
+                  <option key={tech.id} value={tech.id}>
+                    {tech.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              Area
+              <select
+                name="areaId"
+                defaultValue={filters?.areaId || "all"}
+                className={FILTER_SELECT_CLASS}
+              >
+                <option value="all">Semua area</option>
+                {(areaOptions || []).map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              Handover
+              <select
+                name="handover"
+                defaultValue={filters?.handoverOnly ? "1" : ""}
+                className={FILTER_SELECT_CLASS}
+              >
+                <option value="">Semua tiket</option>
+                <option value="1">Pernah handover saja</option>
+              </select>
+            </label>
+            <div className="flex items-end gap-2">
+              <button
+                type="submit"
+                className="min-h-9 flex-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-brand-hover sm:flex-none sm:px-4"
+              >
+                Terapkan
+              </button>
+              <Link
+                href="/dashboard"
+                className="inline-flex min-h-9 items-center rounded-lg border border-input px-3 text-sm font-medium text-foreground hover:bg-brand-soft/25"
+              >
+                Atur ulang
+              </Link>
+            </div>
+          </form>
+
+          {tickets.length === 0 ? (
+            <EmptyState
+              icon={Ticket}
+              title="Tidak ada tiket yang cocok"
+              description="Coba ubah atau atur ulang filter monitoring."
+              className="py-8"
+            />
+          ) : (
+            <ul className="divide-y divide-border rounded-xl border border-border">
+              {tickets.map((ticket) => (
+                <li key={ticket.id}>
+                  <Link
+                    href={`/dashboard/tickets/${ticket.id}`}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-brand-soft/25 sm:px-5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-stat text-xs font-semibold text-primary">
+                          {ticket.ticketNumber}
+                        </span>
+                        <Badge variant="secondary">{ticket.typeLabel}</Badge>
+                        {ticket.hasHandover ? (
+                          <Badge variant="warning">HANDOVER</Badge>
+                        ) : null}
+                        {!ticket.hasPic && ticket.status !== "DONE" ? (
+                          <Badge variant="outline">Belum ada teknisi</Badge>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 truncate text-sm font-medium text-foreground">
+                        {ticket.customerName}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        PIC:{" "}
+                        {ticket.hasPic
+                          ? ticket.picNames.join(", ")
+                          : "Belum ada teknisi"}
+                        {ticket.areaName ? ` · Area ${ticket.areaName}` : ""}
+                      </p>
+                      {ticket.handoverNote ? (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                          Handover terakhir: {ticket.handoverNote}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <StatusBadge status={ticket.status} />
+                      <span className="text-[11px] text-muted-foreground">
+                        {DATE_FORMATTER.format(new Date(ticket.ticketDate))}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
 export function HeadTechnicianDashboard({ user, data }) {
-  const { ticketStats, recentTickets, attention, technicianWorkload, workloadTrend, activities } =
-    data;
-  const attentionTotal = attention?.total ?? 0;
-  const counts = attention?.counts || {};
+  const {
+    ticketStats,
+    monitoringSummary,
+    monitoringTickets = [],
+    monitoringFilters,
+    technicianOptions = [],
+    areaOptions = [],
+    recentTickets,
+    attention,
+    technicianWorkload,
+    workloadTrend,
+    activities,
+  } = data;
 
   return (
     <div className="space-y-5">
       <PageHeader
         title={`Halo, ${user.name}`}
-        description="Pantau tiket, beban teknisi, dan performa tim."
+        description="Mode pantau saja: seluruh tiket teknisi, beban, dan performa tim — tanpa mengambil atau mengubah tiket."
         badge={<RoleBadge roleName={user.roleName} />}
       />
 
-      {ticketStats ? (
+      {(ticketStats || monitoringSummary) ? (
         <section
           aria-label="Statistik tiket"
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
         >
           <StatCard
             title="Total Tiket"
-            value={ticketStats.total}
-            subtitle="Semua status"
+            value={monitoringSummary?.total ?? ticketStats?.total ?? 0}
+            subtitle="Seluruh tiket"
             icon={Ticket}
             tone="primary"
           />
           <StatCard
-            title="Baru"
-            value={ticketStats.baru}
-            subtitle="Menunggu teknisi"
+            title="Belum Dikerjakan"
+            value={monitoringSummary?.belumDikerjakan ?? ticketStats?.baru ?? 0}
+            subtitle="Status BARU"
             icon={Inbox}
             tone="sky"
           />
           <StatCard
-            title="Proses"
-            value={ticketStats.proses}
-            subtitle="Sedang dikerjakan"
+            title="Sedang Dikerjakan"
+            value={monitoringSummary?.proses ?? ticketStats?.proses ?? 0}
+            subtitle="Status PROSES"
             icon={Clock}
             tone="purple"
           />
           <StatCard
-            title="Perlu Perhatian"
-            value={attentionTotal}
-            subtitle={
-              attention
-                ? `${counts.unassignedNew ?? attention.unassignedNew.length} baru · ${
-                    counts.assignedNotTaken ?? attention.assignedNotTaken?.length ?? 0
-                  } belum diambil · ${
-                    counts.staleInProgress ?? attention.staleInProgress.length
-                  } macet`
-                : "Tanpa item mendesak"
-            }
+            title="Selesai"
+            value={monitoringSummary?.done ?? ticketStats?.done ?? 0}
+            subtitle="Status DONE"
+            icon={CheckCircle2}
+            tone="success"
+          />
+          <StatCard
+            title="Mengalami Handover"
+            value={monitoringSummary?.handover ?? 0}
+            subtitle="Pernah serah terima"
+            icon={ArrowLeftRight}
+            tone="warm"
+          />
+          <StatCard
+            title="Terlambat / Belum Ditangani"
+            value={monitoringSummary?.lateOrUnhandled ?? 0}
+            subtitle="Perlu perhatian"
             icon={AlertTriangle}
             tone="warning"
           />
@@ -275,6 +445,13 @@ export function HeadTechnicianDashboard({ user, data }) {
       ) : null}
 
       <AttentionPanel attention={attention} />
+
+      <MonitoringPanel
+        tickets={monitoringTickets}
+        filters={monitoringFilters}
+        technicianOptions={technicianOptions}
+        areaOptions={areaOptions}
+      />
 
       <HeadTechnicianWorkloadTrend trend={workloadTrend || []} />
 

@@ -22,7 +22,10 @@ function materialsText(entry, source) {
 }
 
 export async function GET(request) {
-  const { user, error } = await authorizeApi(PERMISSIONS.REPORTS_OPERATIONAL_EXPORT);
+  const { user, error } = await authorizeApi(
+    PERMISSIONS.REPORTS_OPERATIONAL_EXPORT,
+    "reports-recap"
+  );
   if (error) return error;
 
   const params = request.nextUrl.searchParams;

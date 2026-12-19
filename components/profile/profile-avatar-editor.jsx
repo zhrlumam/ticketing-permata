@@ -9,7 +9,12 @@ import { useToast } from "@/components/ui/toast";
 
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024;
 
-export function ProfileAvatarEditor({ name, avatarUrl }) {
+export function ProfileAvatarEditor({
+  name,
+  avatarUrl,
+  uploadUrl = "/api/me/avatar",
+  onChanged,
+}) {
   const router = useRouter();
   const toast = useToast();
   const inputRef = useRef(null);
@@ -39,7 +44,7 @@ export function ProfileAvatarEditor({ name, avatarUrl }) {
 
     setUploading(true);
     try {
-      const response = await fetch("/api/me/avatar", {
+      const response = await fetch(uploadUrl, {
         method: "POST",
         body: formData,
       });
@@ -51,7 +56,11 @@ export function ProfileAvatarEditor({ name, avatarUrl }) {
       }
 
       toast.success("Foto profil berhasil diperbarui.");
-      router.refresh();
+      if (onChanged) {
+        onChanged(payload.data || null);
+      } else {
+        router.refresh();
+      }
     } catch {
       toast.error("Terjadi kesalahan jaringan saat menghubungi server.");
     } finally {
@@ -66,7 +75,7 @@ export function ProfileAvatarEditor({ name, avatarUrl }) {
 
     setRemoving(true);
     try {
-      const response = await fetch("/api/me/avatar", { method: "DELETE" });
+      const response = await fetch(uploadUrl, { method: "DELETE" });
       const payload = await response.json().catch(() => ({}));
 
       if (!response.ok || !payload.success) {
@@ -75,7 +84,11 @@ export function ProfileAvatarEditor({ name, avatarUrl }) {
       }
 
       toast.success("Foto profil berhasil dihapus.");
-      router.refresh();
+      if (onChanged) {
+        onChanged(payload.data || null);
+      } else {
+        router.refresh();
+      }
     } catch {
       toast.error("Terjadi kesalahan jaringan saat menghubungi server.");
     } finally {

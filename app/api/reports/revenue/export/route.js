@@ -52,7 +52,10 @@ function writeRow(worksheet, row, values, { bold = false } = {}) {
 }
 
 export async function GET(request) {
-  const { user, error } = await authorizeApi(PERMISSIONS.REPORTS_REVENUE_EXPORT);
+  const { user, error } = await authorizeApi(
+    PERMISSIONS.REPORTS_REVENUE_EXPORT,
+    "reports-revenue"
+  );
   if (error) {
     return error;
   }

@@ -125,6 +125,7 @@ export function NocFormClient({
 
   const [deletingActivity, setDeletingActivity] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const totalWorks = useMemo(
     () =>
@@ -256,6 +257,57 @@ export function NocFormClient({
     }
   }
 
+  async function handleStatusChange(activity, nextStatus) {
+    if (!nextStatus || nextStatus === activity.status) return;
+
+    const previousStatus = activity.status;
+    setUpdatingStatusId(activity.id);
+    setActivities((prev) =>
+      prev.map((item) =>
+        item.id === activity.id ? { ...item, status: nextStatus } : item
+      )
+    );
+
+    try {
+      const response = await fetch(
+        `/api/noc-activities/${activity.id}/status`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus }),
+        }
+      );
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || !payload.success) {
+        setActivities((prev) =>
+          prev.map((item) =>
+            item.id === activity.id ? { ...item, status: previousStatus } : item
+          )
+        );
+        toast.error(payload.message || "Gagal memperbarui status kegiatan NOC.");
+        return;
+      }
+
+      const saved = payload.data;
+      setActivities((prev) =>
+        prev.map((item) => (item.id === saved.id ? saved : item))
+      );
+      toast.success(
+        `Status "${activity.title}" diubah menjadi ${getStatusMeta(nextStatus).label}.`
+      );
+    } catch {
+      setActivities((prev) =>
+        prev.map((item) =>
+          item.id === activity.id ? { ...item, status: previousStatus } : item
+        )
+      );
+      toast.error("Terjadi kesalahan saat memperbarui status kegiatan NOC.");
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  }
+
   async function handleConfirmDeleteActivity() {
     if (!deletingActivity) return;
 
@@ -329,7 +381,7 @@ export function NocFormClient({
             <p className="mt-0.5 text-xs text-muted-foreground">
               {showOwner
                 ? "Seluruh kegiatan harian yang diisi tim NOC. Klik Lihat Detail untuk membuka daftar pekerjaannya."
-                : "Kegiatan yang Anda buat, terbaru di atas. Klik Lihat Detail untuk masuk ke kegiatan dan mengisi pekerjaannya."}
+                : "Kegiatan yang Anda buat, terbaru di atas. Status dapat diubah langsung dari tabel, dan klik Lihat Detail untuk mengisi pekerjaannya."}
             </p>
           </div>
           <SearchInput
@@ -412,9 +464,37 @@ export function NocFormClient({
                         </span>
                       </TableCell>
                       <TableCell className="align-top">
-                        <Badge variant={getStatusMeta(activity.status).variant}>
-                          {getStatusMeta(activity.status).label}
-                        </Badge>
+                        {canManage ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <select
+                              value={activity.status || "BERLANGSUNG"}
+                              disabled={
+                                updatingStatusId === activity.id ||
+                                savingActivity ||
+                                deleting
+                              }
+                              onChange={(e) =>
+                                handleStatusChange(activity, e.target.value)
+                              }
+                              aria-label={`Ubah status ${activity.title}`}
+                              title="Ubah status langsung"
+                              className="h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-xs font-medium text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {STATUS_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                            {updatingStatusId === activity.id ? (
+                              <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                            ) : null}
+                          </span>
+                        ) : (
+                          <Badge variant={getStatusMeta(activity.status).variant}>
+                            {getStatusMeta(activity.status).label}
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell className="align-top">
                         <div className="flex flex-wrap justify-end gap-1">

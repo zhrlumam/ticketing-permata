@@ -10,7 +10,7 @@ export const metadata = {
 };
 
 async function PackagesContent() {
-  const actor = await requirePermission(PERMISSIONS.SERVICES_VIEW);
+  const actor = await requirePermission(PERMISSIONS.SERVICES_VIEW, "packages");
   const canManagePackages = hasPermission(actor, PERMISSIONS.SERVICES_MANAGE);
   const initialPackages = await listServicePackages();
 

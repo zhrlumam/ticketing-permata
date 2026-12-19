@@ -25,7 +25,10 @@ function firstValue(value) {
 }
 
 async function MaterialUsageReportContent({ searchParams }) {
-  await requirePermission(PERMISSIONS.REPORTS_MATERIAL_VIEW);
+  await requirePermission(
+    PERMISSIONS.REPORTS_MATERIAL_VIEW,
+    "reports-material"
+  );
 
   const params = await searchParams;
   const requestedPeriod = firstValue(params?.period);

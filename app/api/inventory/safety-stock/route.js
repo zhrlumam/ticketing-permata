@@ -12,7 +12,8 @@ import { updateSafetyStockSchema } from "@/lib/validations/inventory";
 
 export async function PUT(request) {
   const { user: actor, error } = await authorizeInventoryWriteApi(
-    PERMISSIONS.INVENTORY_MANAGE
+    PERMISSIONS.INVENTORY_MANAGE,
+    "inventory-data"
   );
   if (error) {
     return error;

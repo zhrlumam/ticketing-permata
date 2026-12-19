@@ -16,7 +16,8 @@ import { uuidParamSchema } from "@/lib/validations/user";
 
 export async function PATCH(request, context) {
   const { user: actor, error } = await authorizeInventoryWriteApi(
-    PERMISSIONS.INVENTORY_MANAGE
+    PERMISSIONS.INVENTORY_MANAGE,
+    "inventory-categories"
   );
   if (error) {
     return error;
@@ -61,7 +62,8 @@ export async function PATCH(request, context) {
 
 export async function DELETE(request, context) {
   const { user: actor, error } = await authorizeInventoryWriteApi(
-    PERMISSIONS.INVENTORY_DELETE
+    PERMISSIONS.INVENTORY_DELETE,
+    "inventory-categories"
   );
   if (error) return error;
 

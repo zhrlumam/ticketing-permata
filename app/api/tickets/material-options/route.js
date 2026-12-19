@@ -5,10 +5,13 @@ import { PERMISSIONS } from "@/lib/rbac-constants";
 import { getTicketMaterialOptions } from "@/lib/ticket-service";
 
 export async function GET(request) {
-  const { error } = await authorizeApi([
-    PERMISSIONS.INVENTORY_USE_TICKET,
-    PERMISSIONS.INVENTORY_VIEW,
-  ]);
+  const { error } = await authorizeApi(
+    [
+      PERMISSIONS.INVENTORY_USE_TICKET,
+      PERMISSIONS.INVENTORY_VIEW,
+    ],
+    "tickets"
+  );
   if (error) {
     return error;
   }

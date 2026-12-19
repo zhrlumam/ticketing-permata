@@ -24,6 +24,7 @@ import { OperationalDirectorDashboard } from "@/components/dashboard/operational
 import { TechnicianDashboard } from "@/components/dashboard/technician/technician-dashboard";
 import { HeadTechnicianDashboard } from "@/components/dashboard/head-technician/head-technician-dashboard";
 import { PageHeader } from "@/components/shared/page-header";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { EmptyState } from "@/components/shared/states";
 import { RoleBadge, StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -94,7 +95,7 @@ function KpiCell({ title, value, subtitle, icon: Icon, toneClass, action }) {
   );
 }
 
-async function DashboardContent() {
+async function DashboardContent({ searchParams }) {
   const user = await requirePermission(PERMISSIONS.DASHBOARD_VIEW);
 
   if (user.roleName === ROLES.TEKNISI) {
@@ -123,7 +124,10 @@ async function DashboardContent() {
   }
 
   if (user.roleName === ROLES.KEPALA_TEKNISI) {
-    const data = await getHeadTechnicianDashboardData(user);
+    const data = await getHeadTechnicianDashboardData(
+      user,
+      (await searchParams) || {}
+    );
     return <HeadTechnicianDashboard user={user} data={data} />;
   }
 
@@ -393,9 +397,11 @@ async function DashboardContent() {
                         className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xs font-bold text-primary">
-                            {tech.name.slice(0, 2).toUpperCase()}
-                          </div>
+                          <UserAvatar
+                            name={tech.name}
+                            avatarUrl={tech.avatarUrl}
+                            className="size-8 rounded-xl"
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-foreground">
                               {tech.name}
@@ -538,7 +544,7 @@ async function DashboardContent() {
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ searchParams }) {
   return (
     <Suspense
       fallback={
@@ -547,7 +553,7 @@ export default function DashboardPage() {
         </div>
       }
     >
-      <DashboardContent />
+      <DashboardContent searchParams={searchParams} />
     </Suspense>
   );
 }

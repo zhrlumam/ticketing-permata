@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ProfileAvatarEditor } from "@/components/profile/profile-avatar-editor";
 import { ROLES } from "@/lib/rbac-constants";
 
 const SELECT_CLASSES =
@@ -670,5 +671,40 @@ export function ToggleUserStatusDialog({ open, onOpenChange, user, onSuccess }) 
       user={user}
       onSuccess={onSuccess}
     />
+  );
+}
+
+export function UserAvatarDialog({ open, onOpenChange, user, onSuccess }) {
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || null);
+
+  if (!open || !user) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent maxWidth="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Foto Profil Pengguna</DialogTitle>
+          <DialogDescription>
+            {user.name} · {user.email}
+          </DialogDescription>
+        </DialogHeader>
+
+        <ProfileAvatarEditor
+          name={user.name}
+          avatarUrl={avatarUrl}
+          uploadUrl={`/api/users/${user.id}/avatar`}
+          onChanged={(updated) => {
+            setAvatarUrl(updated?.avatarUrl || null);
+            onSuccess?.(updated);
+          }}
+        />
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Tutup
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

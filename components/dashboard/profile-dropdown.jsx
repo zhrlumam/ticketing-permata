@@ -68,7 +68,7 @@ export function ProfileDropdown({ user }) {
       {open ? (
         <div
           role="menu"
-          className="fixed inset-x-3 top-15 z-50 overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64"
+          className="fixed inset-x-3 top-15 z-50 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64"
         >
           <div className="border-b border-border bg-muted/30 px-4 py-3.5">
             <div className="flex items-center gap-3">

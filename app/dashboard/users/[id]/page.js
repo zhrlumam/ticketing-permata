@@ -24,6 +24,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { UserDetailActions } from "@/components/users/user-detail-actions";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS, PERMISSION_GROUPS } from "@/lib/rbac-constants";
 import { listRolesAndPermissions } from "@/lib/role-service";
@@ -120,9 +121,11 @@ async function UserDetailContent({ params }) {
         <CardContent className="space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
             <div className="flex items-center gap-4">
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-lg font-bold text-primary">
-                {detail.name.slice(0, 2).toUpperCase()}
-              </div>
+              <UserAvatar
+                name={detail.name}
+                avatarUrl={detail.avatarUrl}
+                className="size-14 rounded-2xl"
+              />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-bold text-foreground sm:text-xl">

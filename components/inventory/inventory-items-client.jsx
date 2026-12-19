@@ -285,31 +285,31 @@ export function InventoryItemsClient({
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Material"
-          value={summary.totalItems}
+          value={summary.totalItems ?? summary.total ?? 0}
           subtitle="Terdaftar di inventaris"
           icon={Package}
           tone="primary"
         />
         <StatCard
           title="Material Aktif"
-          value={summary.activeItems}
+          value={summary.activeItems ?? summary.active ?? 0}
           subtitle="Tersedia untuk tiket"
           icon={Layers}
           tone="success"
         />
         <StatCard
           title="Gudang Stock Aktif"
-          value={summary.locationsCount}
+          value={summary.locationsCount ?? 0}
           subtitle="Gudang & titik penyimpanan"
           icon={MapPin}
           tone="purple"
         />
         <StatCard
           title="Stok Menipis"
-          value={summary.lowStockCount}
+          value={summary.lowStockCount ?? 0}
           subtitle="Menyentuh batas safety stock"
           icon={AlertTriangle}
-          tone={summary.lowStockCount > 0 ? "warning" : "muted"}
+          tone={(summary.lowStockCount ?? 0) > 0 ? "warning" : "muted"}
         />
       </section>
 

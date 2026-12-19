@@ -10,7 +10,7 @@ export const metadata = {
 };
 
 async function ServicesContent() {
-  const actor = await requirePermission(PERMISSIONS.SERVICES_VIEW);
+  const actor = await requirePermission(PERMISSIONS.SERVICES_VIEW, "services");
   const canManageServiceItems = hasPermission(
     actor,
     PERMISSIONS.SERVICES_MANAGE

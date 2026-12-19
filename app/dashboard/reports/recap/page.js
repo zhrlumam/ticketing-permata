@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PeriodRecap } from "@/components/reports/period-recap";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { getAuthenticatedUser } from "@/lib/permissions";
+import { hasMenuAccess } from "@/lib/menu-access";
 import {
   buildMaterialFinanceView,
   canDeleteRecapSubmissions,
@@ -31,7 +32,9 @@ function firstValue(value) {
 async function PeriodRecapContent({ searchParams }) {
   const user = await getAuthenticatedUser();
   if (!user) redirect("/login");
-  if (!canViewPeriodRecap(user)) redirect("/unauthorized");
+  if (!canViewPeriodRecap(user) || !hasMenuAccess(user, "reports-recap")) {
+    redirect("/unauthorized");
+  }
 
   const params = await searchParams;
   const financeDirector = isFinanceDirector(user);

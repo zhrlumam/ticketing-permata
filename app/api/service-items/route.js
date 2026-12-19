@@ -17,7 +17,7 @@ import {
 } from "@/lib/validations/service-item";
 
 export async function GET(request) {
-  const { error } = await authorizeApi(PERMISSIONS.SERVICES_VIEW);
+  const { error } = await authorizeApi(PERMISSIONS.SERVICES_VIEW, "services");
   if (error) {
     return error;
   }
@@ -44,7 +44,10 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.SERVICES_MANAGE);
+  const { user: actor, error } = await authorizeApi(
+    PERMISSIONS.SERVICES_MANAGE,
+    "services"
+  );
   if (error) {
     return error;
   }

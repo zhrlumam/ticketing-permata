@@ -32,7 +32,8 @@ async function resolveParams(context) {
 
 export async function PATCH(request, context) {
   const { user: actor, error } = await authorizeApi(
-    PERMISSIONS.INVENTORY_USE_TICKET
+    PERMISSIONS.INVENTORY_USE_TICKET,
+    "tickets"
   );
   if (error) {
     return error;
@@ -81,7 +82,8 @@ export async function PATCH(request, context) {
 
 export async function DELETE(request, context) {
   const { user: actor, error } = await authorizeApi(
-    PERMISSIONS.INVENTORY_USE_TICKET
+    PERMISSIONS.INVENTORY_USE_TICKET,
+    "tickets"
   );
   if (error) {
     return error;

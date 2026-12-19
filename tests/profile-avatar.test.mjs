@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import {
   MAX_AVATAR_SIZE,
   getOwnAvatarFile,
+  getUserAvatarFile,
+  getUserAvatarUrl,
   removeOwnAvatar,
   saveOwnAvatar,
 } from "@/lib/user-service";
@@ -97,7 +99,7 @@ test("foto profil sendiri: simpan, ganti, hapus", async (t) => {
       meta: {},
     });
 
-    assert.ok(updated.avatarUrl?.startsWith("/api/me/avatar/file"));
+    assert.ok(updated.avatarUrl?.startsWith(`/api/users/${user.id}/avatar`));
     assert.equal(existsSync(avatarAbsolutePath(`avatars/${user.id}.png`)), true);
 
     const stored = await prisma.user.findUnique({
@@ -110,6 +112,14 @@ test("foto profil sendiri: simpan, ganti, hapus", async (t) => {
     const served = await getOwnAvatarFile({ userId: user.id });
     assert.equal(served.mimeType, "image/png");
     assert.equal(served.buffer.equals(pngBuffer), true);
+
+    // Endpoint per pengguna melayani foto yang sama untuk daftar pengguna.
+    assert.equal(
+      getUserAvatarUrl({ id: user.id, avatarPath: stored.avatarPath, updatedAt: new Date() })?.startsWith(`/api/users/${user.id}/avatar?v=`),
+      true
+    );
+    const servedForList = await getUserAvatarFile({ userId: user.id });
+    assert.equal(servedForList.buffer.equals(pngBuffer), true);
   });
 
   await t.test("ganti ke JPG menghapus file lama", async () => {

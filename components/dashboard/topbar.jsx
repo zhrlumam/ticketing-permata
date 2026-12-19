@@ -123,7 +123,7 @@ export function Topbar({
       <div className="flex shrink-0 items-center gap-2">
         {/* Quick Navigation Search */}
         {searchableItems.length > 1 ? (
-          <div className="relative hidden md:block">
+          <div className="relative block">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="search"
@@ -133,7 +133,7 @@ export function Topbar({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari menu..."
               aria-label="Cari menu navigasi"
-              className="h-9 w-44 rounded-xl border border-border bg-background pr-3 pl-8 font-sans text-xs text-foreground outline-none transition placeholder:text-muted-foreground focus:w-56 focus:border-primary focus:ring-3 focus:ring-primary/15"
+              className="h-9 w-36 rounded-xl sm:w-44 border border-border bg-background pr-3 pl-8 font-sans text-xs text-foreground outline-none transition placeholder:text-muted-foreground focus:w-56 focus:border-primary focus:ring-3 focus:ring-primary/15"
             />
 
             {searchFocused ? (

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Camera,
   Eye,
   KeyRound,
   Loader2,
@@ -22,6 +23,7 @@ import {
   SearchInput,
 } from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { StatCard } from "@/components/shared/stat-card";
 import {
   EmptyState,
@@ -45,6 +47,7 @@ import {
   EditUserDialog,
   ResetPasswordDialog,
   ToggleUserStatusDialog,
+  UserAvatarDialog,
 } from "@/components/users/user-dialogs";
 import { ROLES } from "@/lib/rbac-constants";
 import { cn } from "@/lib/utils";
@@ -84,6 +87,7 @@ export function UsersClient({
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
+  const [avatarTarget, setAvatarTarget] = useState(null);
   const [resetTarget, setResetTarget] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
 
@@ -394,9 +398,11 @@ export function UsersClient({
                   <div key={item.id} className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xs font-bold text-primary">
-                          {item.name.slice(0, 2).toUpperCase()}
-                        </div>
+                        <UserAvatar
+                          name={item.name}
+                          avatarUrl={item.avatarUrl}
+                          className="size-10 rounded-xl"
+                        />
                         <div className="min-w-0">
                           <Link
                             href={`/dashboard/users/${item.id}`}
@@ -442,6 +448,15 @@ export function UsersClient({
                           >
                             <Pencil className="size-3.5" />
                             Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setAvatarTarget(item)}
+                          >
+                            <Camera className="size-3.5" />
+                            Foto
                           </Button>
                           <Button
                             type="button"
@@ -501,9 +516,11 @@ export function UsersClient({
                       <TableRow key={item.id}>
                         <TableCell>
                           <div className="flex items-center gap-3">
-                            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xs font-bold text-primary">
-                              {item.name.slice(0, 2).toUpperCase()}
-                            </div>
+                            <UserAvatar
+                              name={item.name}
+                              avatarUrl={item.avatarUrl}
+                              className="size-9 rounded-xl"
+                            />
                             <div className="min-w-0">
                               <Link
                                 href={`/dashboard/users/${item.id}`}
@@ -554,6 +571,17 @@ export function UsersClient({
                                 >
                                   <Pencil className="size-3.5" />
                                   Edit
+                                </Button>
+
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  title="Foto Profil"
+                                  onClick={() => setAvatarTarget(item)}
+                                >
+                                  <Camera className="size-3.5" />
+                                  <span className="hidden lg:inline">Foto</span>
                                 </Button>
 
                                 <Button
@@ -648,6 +676,23 @@ export function UsersClient({
             roles={roles}
             actorRoleName={actorRoleName}
             onSuccess={(_updated, msg) => refreshCurrentList(msg)}
+          />
+
+          <UserAvatarDialog
+            key={avatarTarget?.id || "avatar-dialog"}
+            open={Boolean(avatarTarget)}
+            onOpenChange={(open) => {
+              if (!open) setAvatarTarget(null);
+            }}
+            user={avatarTarget}
+            onSuccess={(updated) => {
+              if (updated?.id) {
+                setAvatarTarget((prev) =>
+                  prev && prev.id === updated.id ? { ...prev, avatarUrl: updated.avatarUrl } : prev
+                );
+              }
+              refreshCurrentList();
+            }}
           />
 
           <ResetPasswordDialog

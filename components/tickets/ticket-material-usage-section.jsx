@@ -161,19 +161,15 @@ export function TicketMaterialUsageSection({
   }
 
   function updateRow(rowIndex, patch) {
-    onRowsChange(
-      rows.map((row, index) =>
-        index === rowIndex ? { ...row, ...patch } : row
-      )
+    onRowsChange((prev) =>
+      prev.map((row, index) => (index === rowIndex ? { ...row, ...patch } : row))
     );
   }
 
   function handleChangeSource(rowIndex, source) {
     const next = createEmptyMaterialRow(source);
-    onRowsChange(
-      rows.map((row, index) =>
-        index === rowIndex ? { ...next, key: row.key } : row
-      )
+    onRowsChange((prev) =>
+      prev.map((row, index) => (index === rowIndex ? { ...next, key: row.key } : row))
     );
   }
 
@@ -209,15 +205,15 @@ export function TicketMaterialUsageSection({
   }
 
   function handleAddRow() {
-    onRowsChange([...rows, createEmptyMaterialRow()]);
+    onRowsChange((prev) => [...prev, createEmptyMaterialRow()]);
   }
 
   function handleRemoveRow(rowIndex) {
-    if (rows.length === 1) {
-      onRowsChange([createEmptyMaterialRow()]);
+    if (rows.length <= 1) {
+      onRowsChange(() => [createEmptyMaterialRow()]);
       return;
     }
-    onRowsChange(rows.filter((_, index) => index !== rowIndex));
+    onRowsChange((prev) => prev.filter((_, index) => index !== rowIndex));
   }
 
   const inputClass =

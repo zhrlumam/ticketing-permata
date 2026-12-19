@@ -62,13 +62,15 @@ export function NotificationDropdown({
     setLoading(true);
     try {
       const response = await fetch("/api/notifications");
-      const payload = await response.json();
-      if (response.ok && payload.success) {
+      const payload = await response.json().catch(() => null);
+      if (response.ok && payload?.success) {
         setItems(payload.data);
         setUnreadCount(payload.unreadCount);
+      } else {
+        toast.error(payload?.message || "Gagal memuat notifikasi.");
       }
     } catch {
-      // Abaikan jika refresh ringan gagal
+      toast.error("Gagal memuat notifikasi.");
     } finally {
       setLoading(false);
     }
@@ -153,7 +155,7 @@ export function NotificationDropdown({
         <div
           role="dialog"
           aria-label="Daftar notifikasi"
-          className="fixed inset-x-3 top-15 z-50 overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96"
+          className="fixed inset-x-3 top-15 z-50 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96"
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>

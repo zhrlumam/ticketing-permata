@@ -23,7 +23,8 @@ function forbidden(message) {
 
 export async function POST(request) {
   const { user: actor, error } = await authorizeApi(
-    PERMISSIONS.CUSTOMERS_MANAGE
+    PERMISSIONS.CUSTOMERS_MANAGE,
+    "customers"
   );
   if (error) {
     return error;

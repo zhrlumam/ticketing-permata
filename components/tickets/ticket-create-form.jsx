@@ -351,6 +351,7 @@ export function TicketCreateForm({
     buildInitialMaterialRows(ticket)
   );
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [realtimeLocationError, setRealtimeLocationError] = useState("");
   const [realtimeLocationLoading, setRealtimeLocationLoading] = useState(false);
@@ -374,6 +375,7 @@ export function TicketCreateForm({
     }
 
     const controller = new AbortController();
+    let active = true;
     const timer = setTimeout(async () => {
       setCustomersLoading(true);
       setCustomersError("");
@@ -388,23 +390,32 @@ export function TicketCreateForm({
         );
         const payload = await response.json();
         if (!response.ok || !payload.success) {
-          setCustomersError(payload.message || "Gagal memuat data pelanggan.");
+          if (active) {
+            setCustomersError(payload.message || "Gagal memuat data pelanggan.");
+          }
           return;
         }
-        setCustomers((prev) => {
-          const merged = [...(payload.data || [])];
-          const selected = prev.find((c) => c.id === values.customerId);
-          if (selected && !merged.some((c) => c.id === selected.id)) {
-            merged.unshift(selected);
-          }
-          return merged;
-        });
+        if (active) {
+          setCustomers((prev) => {
+            const merged = [...(payload.data || [])];
+            const seen = new Set(merged.map((c) => c.id));
+            for (const customer of prev) {
+              if (!seen.has(customer.id)) {
+                seen.add(customer.id);
+                merged.push(customer);
+              }
+            }
+            return merged;
+          });
+        }
       } catch (err) {
-        if (err.name !== "AbortError") {
+        if (err.name !== "AbortError" && active) {
           setCustomersError("Gagal mencari data pelanggan.");
         }
       } finally {
-        setCustomersLoading(false);
+        if (active) {
+          setCustomersLoading(false);
+        }
       }
     }, 250);
 
@@ -412,7 +423,7 @@ export function TicketCreateForm({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [customerSearch, values.customerId]);
+  }, [customerSearch]);
 
   const selectedCustomer = useMemo(() => {
     if (!values.customerId) return null;
@@ -1656,6 +1667,7 @@ export function TicketCreateForm({
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (submittingRef.current) return;
 
     if (
       type === "MAINTENANCE" &&
@@ -1703,6 +1715,7 @@ export function TicketCreateForm({
     }
 
     setSubmitting(true);
+    submittingRef.current = true;
     setErrorMessage("");
 
     try {
@@ -1765,7 +1778,6 @@ export function TicketCreateForm({
           ? `/dashboard/tickets/${ticket.id}`
           : `/dashboard/tickets/${payload.data.id}`
       );
-      router.refresh();
     } catch {
       setErrorMessage(
         isEdit
@@ -1773,6 +1785,7 @@ export function TicketCreateForm({
           : "Terjadi kesalahan saat menerbitkan tiket."
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }

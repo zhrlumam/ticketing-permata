@@ -10,7 +10,7 @@ export const metadata = {
 };
 
 async function OdpTypesContent() {
-  const actor = await requirePermission(PERMISSIONS.SERVICES_VIEW);
+  const actor = await requirePermission(PERMISSIONS.SERVICES_VIEW, "odp-types");
   const canManageOdpTypes = hasPermission(
     actor,
     PERMISSIONS.SERVICES_MANAGE

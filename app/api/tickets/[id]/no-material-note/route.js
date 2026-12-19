@@ -13,7 +13,8 @@ import { uuidParamSchema } from "@/lib/validations/user";
 
 export async function PATCH(request, context) {
   const { user: actor, error } = await authorizeApi(
-    PERMISSIONS.INVENTORY_USE_TICKET
+    PERMISSIONS.INVENTORY_USE_TICKET,
+    "tickets"
   );
   if (error) {
     return error;

@@ -15,6 +15,8 @@
     "test:head-technician-attention": "node --test tests/head-technician-attention.test.mjs",
     "test:head-technician-permissions": "node --experimental-loader ./tests/alias-loader.mjs --test tests/head-technician-permissions.test.mjs",
     "test:head-technician-workload-trend": "node --experimental-loader ./tests/alias-loader.mjs --test tests/head-technician-workload-trend.test.mjs",
+    "test:head-technician-monitoring": "node --test tests/head-technician-monitoring.test.mjs",
+    "test:menu-access": "node --experimental-loader ./tests/alias-loader.mjs --test tests/menu-access.test.mjs",
     "test:operational-report-fee": "node --experimental-loader ./tests/alias-loader.mjs --test tests/operational-report-fee.test.mjs",
     "bootstrap:admin": "node scripts/bootstrap-super-admin.js",
     "seed:users": "node scripts/seed-users.js"

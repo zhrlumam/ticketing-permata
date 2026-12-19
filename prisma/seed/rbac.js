@@ -42,10 +42,23 @@ export async function seedRbac(prisma) {
       .filter(Boolean);
 
     await prisma.$transaction(async (tx) => {
+      // Permission menu (menu.*) dikelola lewat pengaturan menu per role;
+      // seed RBAC tidak boleh menghapus konfigurasi menu yang sudah tersimpan.
+      const menuPermissions = await tx.permission.findMany({
+        where: { key: { startsWith: "menu." } },
+        select: { id: true },
+      });
+      const keepPermissionIds = [
+        ...desiredPermissionIds,
+        ...menuPermissions.map((permission) => permission.id),
+      ];
+
       await tx.rolePermission.deleteMany({
         where: {
           roleId: role.id,
-          permissionId: { notIn: desiredPermissionIds },
+          ...(keepPermissionIds.length > 0
+            ? { permissionId: { notIn: keepPermissionIds } }
+            : {}),
         },
       });
 

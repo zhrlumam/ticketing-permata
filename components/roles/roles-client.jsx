@@ -11,6 +11,8 @@ import {
   Shield,
   Users,
 } from "lucide-react";
+import { RoleMenuMatrix } from "@/components/roles/role-menu-matrix";
+import { RoleMenuSettings } from "@/components/roles/role-menu-settings";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/states";
@@ -25,6 +27,11 @@ import {
   ROLES,
   SUPER_ADMIN_REQUIRED_PERMISSIONS,
 } from "@/lib/rbac-constants";
+import {
+  getAutoGrantedPermissionsForMenus,
+  isMenuLeafPermissionKey,
+  isMenuPermissionKey,
+} from "@/lib/menu-access";
 import { cn } from "@/lib/utils";
 
 function setsAreEqual(setA, setB) {
@@ -33,6 +40,30 @@ function setsAreEqual(setA, setB) {
     if (!setB.has(item)) return false;
   }
   return true;
+}
+
+function splitRolePermissions(permissions = []) {
+  const feature = new Set();
+  const menu = new Set();
+  for (const permission of permissions) {
+    const key =
+      typeof permission === "string" ? permission : permission?.key;
+    if (!key) continue;
+    if (isMenuLeafPermissionKey(key)) {
+      menu.add(key);
+    } else if (!isMenuPermissionKey(key)) {
+      feature.add(key);
+    }
+  }
+  return { feature, menu };
+}
+
+function countFeaturePermissions(role) {
+  return (role.permissions || []).filter((permission) => {
+    const key =
+      typeof permission === "string" ? permission : permission?.key;
+    return key && !isMenuPermissionKey(key);
+  }).length;
 }
 
 export function RolesClient({
@@ -54,13 +85,20 @@ export function RolesClient({
     [roles, selectedRoleId]
   );
 
-  const savedKeysSet = useMemo(
-    () => new Set((selectedRole?.permissions || []).map((p) => p.key)),
+  const savedPermissions = useMemo(
+    () => splitRolePermissions(selectedRole?.permissions),
     [selectedRole]
   );
+  const savedKeysSet = savedPermissions.feature;
+  const savedMenuKeysSet = savedPermissions.menu;
 
-  const [draftKeys, setDraftKeys] = useState(() =>
-    new Set((initialRoles[0]?.permissions || []).map((p) => p.key))
+  const initialSplit = useMemo(
+    () => splitRolePermissions(initialRoles[0]?.permissions),
+    [initialRoles]
+  );
+  const [draftKeys, setDraftKeys] = useState(() => new Set(initialSplit.feature));
+  const [draftMenuKeys, setDraftMenuKeys] = useState(
+    () => new Set(initialSplit.menu)
   );
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -86,13 +124,23 @@ export function RolesClient({
         selectedRole.name !== ROLES.SUPER_ADMIN)
   );
 
-  const hasChanges = selectedRole
+  const isSuperAdminRole = selectedRole?.name === ROLES.SUPER_ADMIN;
+  const isMenuEditable = Boolean(isRoleEditable && !isSuperAdminRole);
+
+  const hasFeatureChanges = selectedRole
     ? !setsAreEqual(draftKeys, savedKeysSet)
     : false;
+  const hasMenuChanges = selectedRole
+    ? !isSuperAdminRole &&
+      !setsAreEqual(draftMenuKeys, savedMenuKeysSet)
+    : false;
+  const hasChanges = hasFeatureChanges || hasMenuChanges;
 
   function handleSelectRole(role) {
+    const split = splitRolePermissions(role.permissions);
     setSelectedRoleId(role.id);
-    setDraftKeys(new Set(role.permissions.map((p) => p.key)));
+    setDraftKeys(split.feature);
+    setDraftMenuKeys(split.menu);
     setErrorMessage("");
   }
 
@@ -143,8 +191,23 @@ export function RolesClient({
     setErrorMessage("");
   }
 
+  function toggleMenuPermission(permissionKey) {
+    if (!isMenuEditable) return;
+    setDraftMenuKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(permissionKey)) {
+        next.delete(permissionKey);
+      } else {
+        next.add(permissionKey);
+      }
+      return next;
+    });
+    setErrorMessage("");
+  }
+
   function handleResetDraft() {
     setDraftKeys(new Set(savedKeysSet));
+    setDraftMenuKeys(new Set(savedMenuKeysSet));
     setErrorMessage("");
   }
 
@@ -155,35 +218,75 @@ export function RolesClient({
     setErrorMessage("");
 
     try {
-      const response = await fetch(
-        `/api/roles/${selectedRole.id}/permissions`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            permissionKeys: Array.from(draftKeys),
-          }),
-        }
-      );
-      const payload = await response.json();
+      let updatedRole = null;
 
-      if (!response.ok || !payload.success) {
-        const msg =
-          payload.message || "Gagal menyimpan perubahan permission.";
-        setErrorMessage(msg);
-        toast.error(msg);
-        return;
+      if (hasFeatureChanges) {
+        const response = await fetch(
+          `/api/roles/${selectedRole.id}/permissions`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              permissionKeys: Array.from(draftKeys),
+            }),
+          }
+        );
+        const payload = await response.json();
+
+        if (!response.ok || !payload.success) {
+          const msg =
+            payload.message || "Gagal menyimpan perubahan permission.";
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+
+        updatedRole = payload.data;
+        setRoles((prev) =>
+          prev.map((item) =>
+            item.id === updatedRole.id ? updatedRole : item
+          )
+        );
       }
 
-      const updatedRole = payload.data;
-      setRoles((prev) =>
-        prev.map((item) => (item.id === updatedRole.id ? updatedRole : item))
-      );
-      setDraftKeys(new Set(updatedRole.permissions.map((p) => p.key)));
+      if (hasMenuChanges) {
+        const response = await fetch(
+          `/api/roles/${selectedRole.id}/menus`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              menuKeys: Array.from(draftMenuKeys),
+            }),
+          }
+        );
+        const payload = await response.json();
+
+        if (!response.ok || !payload.success) {
+          const msg =
+            payload.message || "Gagal menyimpan pengaturan menu role.";
+          setErrorMessage(msg);
+          toast.error(msg);
+          return;
+        }
+
+        updatedRole = payload.data;
+        setRoles((prev) =>
+          prev.map((item) =>
+            item.id === updatedRole.id ? updatedRole : item
+          )
+        );
+      }
+
+      if (updatedRole) {
+        const split = splitRolePermissions(updatedRole.permissions);
+        setDraftKeys(split.feature);
+        setDraftMenuKeys(split.menu);
+      }
+
       setConfirmOpen(false);
       toast.success(
-        payload.message ||
-          `Permission role ${updatedRole.name} berhasil disimpan.`
+        `Perubahan role ${selectedRole.name} berhasil disimpan.`
       );
       router.refresh();
     } catch {
@@ -194,6 +297,23 @@ export function RolesClient({
       setSaving(false);
     }
   }
+
+  const previewRoles = useMemo(() => {
+    if (!selectedRole) return roles;
+    const autoGrantedKeys = getAutoGrantedPermissionsForMenus(
+      Array.from(draftMenuKeys),
+      selectedRole.name,
+      Array.from(draftKeys)
+    );
+    const permissions = [
+      ...new Set([...draftKeys, ...autoGrantedKeys, ...draftMenuKeys]),
+    ].map((key) => ({
+      key,
+    }));
+    return roles.map((role) =>
+      role.id === selectedRole.id ? { ...role, permissions } : role
+    );
+  }, [roles, selectedRole, draftKeys, draftMenuKeys]);
 
   return (
     <div className="space-y-6">
@@ -228,7 +348,7 @@ export function RolesClient({
                 <div className="flex items-start justify-between gap-2">
                   <RoleBadge roleName={role.name} />
                   <Badge variant={isSelected ? "default" : "muted"}>
-                    {role.permissions.length} izin
+                    {countFeaturePermissions(role)} izin
                   </Badge>
                 </div>
 
@@ -417,6 +537,17 @@ export function RolesClient({
                     );
                   })}
                 </div>
+
+                <div className="border-t border-border pt-5">
+                  <RoleMenuSettings
+                    roleName={selectedRole.name}
+                    menuKeys={draftMenuKeys}
+                    featureKeys={draftKeys}
+                    onToggle={toggleMenuPermission}
+                    disabled={!isMenuEditable || saving}
+                    lockedAll={isSuperAdminRole}
+                  />
+                </div>
               </CardContent>
             </>
           ) : (
@@ -429,13 +560,18 @@ export function RolesClient({
         </Card>
       </div>
 
+      <RoleMenuMatrix
+        roles={previewRoles}
+        selectedRoleId={selectedRole?.id || ""}
+      />
+
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Simpan Perubahan Permission"
+        title="Simpan Perubahan Role"
         description={
           selectedRole
-            ? `Perubahan hak akses untuk role ${selectedRole.name} (${draftKeys.size} permission aktif) akan langsung berlaku pada semua pengguna dengan role tersebut.`
+            ? `Perubahan untuk role ${selectedRole.name} (${draftKeys.size} permission aktif, ${draftMenuKeys.size} menu aktif) akan langsung berlaku pada semua pengguna dengan role tersebut.`
             : ""
         }
         confirmLabel="Ya, Simpan Perubahan"

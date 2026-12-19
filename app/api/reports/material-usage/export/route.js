@@ -135,7 +135,8 @@ function buildResellerSheets(workbook, summary, periodLabel) {
 
 export async function GET(request) {
   const { user, error } = await authorizeApi(
-    PERMISSIONS.REPORTS_MATERIAL_EXPORT
+    PERMISSIONS.REPORTS_MATERIAL_EXPORT,
+    "reports-material"
   );
   if (error) {
     return error;
