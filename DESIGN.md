@@ -140,9 +140,13 @@ Aplikasi memiliki enam role utama:
 ### DIREKTUR KEUANGAN
 - Pengawasan laporan operasional.
 - Pengawasan flow penggunaan material pada tiket.
+- Manajemen master material: melihat data material, menambah dan mengedit material (termasuk penggunaan Serial Number), mengelola kategori material, satuan material, gudang stock, dan menetapkan minimum (safety) stok.
+- Mencatat mutasi stok manual: stok masuk, stok keluar, transfer antar gudang, dan penyesuaian/pembalikan; melihat riwayat mutasi stok serta asal dan tujuan perpindahan barang dan pengguna yang melakukan transaksi.
+- Melihat laporan persediaan material dan riwayat transaksi stok melalui **Laporan Persediaan Material** (`/dashboard/reports/inventory-stock`), termasuk export ke Excel.
+- Setiap mutasi stok wajib memiliki audit trail: tanggal, pengguna, jenis transaksi, jumlah, gudang (asal/tujuan), dan keterangan.
 - Monitoring tiket secara read-only.
-- Melihat material dan stok secara read-only.
-- Tidak mengelola data pelanggan, inventory, pengguna, atau master operasional.
+- Tidak menghapus material, kategori material, satuan material, maupun gudang stock (`inventory.delete` tidak diberikan).
+- Tidak mengelola data pelanggan, pengguna, atau master operasional.
 - Tidak menggunakan modul arsip keuangan pada tahap ini.
 
 ### DIREKTUR OPERASIONAL
@@ -205,6 +209,8 @@ Aplikasi memiliki enam role utama:
   - Permission `tickets.assign` tetap didefinisikan sebagai fitur mekanisme teknisi tambahan, tetapi **tidak diberikan kepada role mana pun** sampai mekanisme tersebut dibangun.
 - Menu **Omset** (`reports.revenue.*`): DIREKTUR KEUANGAN dan SUPER ADMIN dapat upload dan export; DIREKTUR OPERASIONAL hanya melihat (`reports.revenue.view`).
   - `SUPER ADMIN` diberikan `customers.manage`, `areas.manage`, `resellers.manage`, `partners.manage`, `services.manage`, `inventory.manage`, `inventory.mutate`, `tickets.create`, dan `tickets.update`; tetap tanpa akses arsip keuangan.
+- DIREKTUR KEUANGAN diberikan `inventory.manage` dan `inventory.mutate` (manajemen master material, kategori, satuan, gudang, safety stock, Serial Number, dan pencatatan mutasi stok). `inventory.delete` tetap tidak diberikan ke mana pun.
+- **Laporan Persediaan Material** (`/dashboard/reports/inventory-stock`) memakai permission laporan material (`reports.material.view` untuk melihat, `reports.material.export` untuk export Excel), sehingga hanya role yang sudah memiliki akses laporan material (SUPER ADMIN, DIREKTUR KEUANGAN) dapat melihat dan mengekspor. Laporan ini berisi tabel persediaan material (total stok per material beserta rincian per gudang) dan riwayat transaksi stok (tanggal, jenis, jumlah, asal, tujuan, pengguna, catatan).
   - `AREAS_VIEW`/`AREAS_MANAGE` dan `RESELLERS_VIEW`/`RESELLERS_MANAGE` memisahkan hak lihat dan kelola master Area serta Reseller.
 - Modul arsip keuangan ditunda pada tahap ini; permission `finance_reports.*` tidak diberikan ke role mana pun.
 - `SUPER ADMIN` tidak otomatis mendapatkan akses arsip keuangan.

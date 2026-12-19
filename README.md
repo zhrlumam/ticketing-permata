@@ -196,7 +196,7 @@ http://localhost:3000
 ## Role
 
 - **SUPER ADMIN** — sistem, pengguna, role/permission, audit.
-- **DIREKTUR KEUANGAN** — laporan material, inventory read-only, tiket read-only.
+- **DIREKTUR KEUANGAN** — laporan material, laporan persediaan material dengan export Excel, pengelolaan master material (tambah/edit/kategori/satuan/gudang/safety stock/Serial Number), mutasi stok (masuk, keluar, transfer, penyesuaian), riwayat mutasi dengan audit trail, dan tiket read-only.
 - **DIREKTUR OPERASIONAL** — monitoring tiket, teknisi, stok, pelanggan, layanan.
 - **HELPDESK** — pembuatan tiket, pelanggan, layanan, performa tiket.
 - **NOC** — antrian tiket, mengambil dan menyelesaikan tiket.
@@ -236,8 +236,8 @@ http://localhost:3000
 - Performa Tiket untuk TEKNISI dan HELPDESK.
 - Performa Teknisi untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, dan HELPDESK.
 - Laporan Penggunaan Material untuk DIREKTUR KEUANGAN.
+- Laporan Persediaan Material (laporan persediaan material + riwayat transaksi stok) untuk SUPER ADMIN dan DIREKTUR KEUANGAN, dengan export Excel.
 - Export laporan material ke Excel.
-- Redirect halaman lama `/dashboard/tickets/new` ke Manajemen Tiket.
 
 ## Belum Tersedia / Pending
 

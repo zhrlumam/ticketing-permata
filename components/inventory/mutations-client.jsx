@@ -385,6 +385,9 @@ export function MutationsClient({
                     <span>
                       {DATE_TIME_FORMATTER.format(new Date(trx.createdAt))}
                     </span>
+                    {trx.createdBy ? (
+                      <span>Pengguna: {trx.createdBy.name}</span>
+                    ) : null}
                     {trx.ticket ? (
                       <Link
                         href={`/dashboard/tickets/${trx.ticket.id}`}
@@ -412,7 +415,8 @@ export function MutationsClient({
                     <TableHead>Jenis</TableHead>
                     <TableHead>Material</TableHead>
                     <TableHead>Jumlah</TableHead>
-                    <TableHead>Gudang</TableHead>
+                    <TableHead>Gudang (Asal → Tujuan)</TableHead>
+                    <TableHead>Pengguna</TableHead>
                     <TableHead>Referensi / Tiket</TableHead>
                     <TableHead>Catatan</TableHead>
                   </TableRow>
@@ -449,6 +453,9 @@ export function MutationsClient({
                           : trx.fromLocation && trx.toLocation
                             ? trx.toLocation.name
                             : ""}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {trx.createdBy?.name || "-"}
                       </TableCell>
                       <TableCell className="text-xs">
                         {trx.ticket ? (
