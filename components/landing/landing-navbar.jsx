@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { BrandIdentity } from "@/components/shared/brand-identity";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { LANDING_NAV_LINKS } from "@/lib/landing-navigation";
 import { cn } from "@/lib/utils";
@@ -46,27 +47,29 @@ export function LandingNavbar() {
           ))}
         </nav>
 
-        <div className="hidden items-center md:flex">
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+
           <Link
             href="/login"
             className={cn(
               buttonVariants({ variant: "default", size: "default" }),
-              "px-5"
+              "hidden px-5 md:inline-flex"
             )}
           >
             Masuk
           </Link>
-        </div>
 
-        <button
-          type="button"
-          aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
-        >
-          {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
+          <button
+            type="button"
+            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden sm:size-11"
+          >
+            {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
       </div>
 
       {menuOpen ? (

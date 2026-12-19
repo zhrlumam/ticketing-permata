@@ -722,11 +722,71 @@ export function TicketCreateForm({
     required = false,
     fullWidth = false,
     footer = null,
+    searchable = false,
+    placeholder = "Pilih layanan",
+    searchPlaceholder = "Ketik untuk mencari...",
+    emptyText = "Data tidak ditemukan.",
   }) {
     const options = serviceOptionsByType[typeKey] || [];
     const currentValue = values[fieldName] || "";
     const hasLegacyValue =
       currentValue && !options.some((item) => item.name === currentValue);
+
+    if (searchable) {
+      const comboboxOptions = options.map((item) => ({
+        value: item.name,
+        label: item.name,
+        sublabel: item.category
+          ? SERVICE_CATEGORY_LABELS[item.category] || item.category
+          : null,
+        searchText: [
+          item.name,
+          item.category,
+          SERVICE_CATEGORY_LABELS[item.category],
+        ]
+          .filter(Boolean)
+          .join(" "),
+      }));
+
+      if (hasLegacyValue) {
+        comboboxOptions.unshift({
+          value: currentValue,
+          label: currentValue,
+          sublabel: "Data lama",
+          searchText: `${currentValue} data lama`,
+        });
+      }
+
+      return (
+        <FormField
+          key={fieldName}
+          label={label}
+          htmlFor={fieldName}
+          required={required && options.length > 0}
+          hint={
+            options.length === 0
+              ? `Belum ada layanan ${TICKET_TYPE_LABELS[typeKey]}. Tambahkan di menu Layanan.`
+              : hint
+          }
+          className={fullWidth ? "sm:col-span-2" : undefined}
+        >
+          <SearchableCombobox
+            id={fieldName}
+            value={currentValue}
+            onChange={(nextValue) => setValue(fieldName, nextValue)}
+            options={comboboxOptions}
+            disabled={submitting || options.length === 0}
+            placeholder={
+              options.length === 0 ? "Belum ada layanan" : placeholder
+            }
+            searchPlaceholder={searchPlaceholder}
+            emptyText={emptyText}
+            ariaLabel={label}
+          />
+          {footer}
+        </FormField>
+      );
+    }
 
     return (
       <FormField
@@ -1168,10 +1228,14 @@ export function TicketCreateForm({
         typeKey: type,
         hint:
           type === "INSTALASI"
-            ? "Pilih jenis layanan Instalasi. Migrasi memungkinkan memilih pelanggan existing."
-            : "Pilih layanan/kendala terlebih dahulu, lalu pilih pelanggan.",
+            ? "Cari dan pilih jenis layanan Instalasi. Migrasi memungkinkan memilih pelanggan existing."
+            : "Cari dan pilih layanan terlebih dahulu, lalu pilih pelanggan.",
         required: true,
         fullWidth: true,
+        searchable: true,
+        placeholder: "Cari atau pilih layanan...",
+        searchPlaceholder: "Ketik nama layanan...",
+        emptyText: "Layanan tidak ditemukan.",
       });
     }
 
@@ -1186,9 +1250,13 @@ export function TicketCreateForm({
         fieldName: "kendala",
         label,
         typeKey: "MAINTENANCE",
-        hint: "Pilih kendala/layanan dari master Layanan.",
+        hint: "Cari dan pilih kendala/layanan dari master Layanan.",
         required: true,
         fullWidth: true,
+        searchable: true,
+        placeholder: "Cari atau pilih kendala...",
+        searchPlaceholder: "Ketik nama kendala...",
+        emptyText: "Kendala tidak ditemukan.",
         footer: category ? (
           <div className="flex items-center gap-2 pt-0.5">
             <span className="text-[11px] font-medium text-muted-foreground">
@@ -1590,6 +1658,24 @@ export function TicketCreateForm({
     event.preventDefault();
 
     if (
+      type === "MAINTENANCE" &&
+      (serviceOptionsByType.MAINTENANCE || []).length > 0 &&
+      !String(values.kendala || "").trim()
+    ) {
+      setErrorMessage("Kendala wajib dipilih.");
+      return;
+    }
+
+    if (
+      (type === "INSTALASI" || type === "LAPORAN_KHUSUS") &&
+      (serviceOptionsByType[type] || []).length > 0 &&
+      !String(values.layanan || "").trim()
+    ) {
+      setErrorMessage("Layanan wajib dipilih.");
+      return;
+    }
+
+    if (
       type !== "INSTALASI" &&
       type !== "TERMINASI" &&
       !values.customerId
@@ -1816,7 +1902,7 @@ export function TicketCreateForm({
           {errorMessage ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs text-danger"
+              className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs text-danger"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
               <span>{errorMessage}</span>

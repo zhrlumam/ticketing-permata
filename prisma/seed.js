@@ -6,6 +6,7 @@ import { seedServicePackages } from "./seed/service-packages.js";
 import { seedServiceItems } from "./seed/service-items.js";
 import { seedOdpTypes } from "./seed/odp-types.js";
 import { seedMaterialUnits } from "./seed/material-units.js";
+import { seedMaterialCategories } from "./seed/material-categories.js";
 
 const prisma = new PrismaClient();
 
@@ -46,6 +47,11 @@ async function main() {
   const materialUnits = await seedMaterialUnits(prisma);
   console.log(`[material-units] ${materialUnits.count} satuan material siap.`);
 
+  const materialCategories = await seedMaterialCategories(prisma);
+  console.log(
+    `[material-categories] ${materialCategories.count} kategori material siap.`
+  );
+
   console.log("\n=== Seed Data Inti Selesai ===");
   console.log("Data yang di-seed:");
   console.log(`- Role: ${rbac.roles}`);
@@ -57,9 +63,9 @@ async function main() {
   console.log(`- Layanan tiket: ${serviceItems.count}`);
   console.log(`- Tipe ODP: ${odpTypes.count}`);
   console.log(`- Satuan material: ${materialUnits.count}`);
+  console.log(`- Kategori material: ${materialCategories.count}`);
   console.log("\nTidak di-seed:");
   console.log("- Gudang stock");
-  console.log("- Kategori material");
   console.log("- Customer, Reseller, Area (gunakan UI atau import Excel)");
 }
 

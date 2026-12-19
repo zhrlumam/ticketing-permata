@@ -1,5 +1,7 @@
 import { Open_Sans, Poppins } from "next/font/google";
 import { ClientErrorReporter } from "@/components/shared/client-error-reporter";
+import { ThemeProvider } from "@/components/theme/theme-provider";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -30,11 +32,15 @@ export default function RootLayout({ children }) {
     <html
       lang="id"
       data-scroll-behavior="smooth"
+      suppressHydrationWarning
       className={`${poppins.variable} ${openSans.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col font-sans">
         <ClientErrorReporter />
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

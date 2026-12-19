@@ -184,8 +184,11 @@ Aplikasi memiliki enam role utama:
 - Melihat daftar tiket yang sudah diambil, detail pekerjaan, status tiket, dan riwayat pekerjaan.
 - Membuat dan menerbitkan tiket jenis `TERMINASI` secara mandiri tanpa melalui Helpdesk (terbatas hanya pada jenis `TERMINASI`).
 - Mengubah progres pekerjaan dan mengisi keterangan pekerjaan pada tiket yang diambilnya.
-- Mencatat pemakaian material.
+- Mencatat pemakaian material melalui tiket sesuai mekanisme yang berlaku.
 - Menyelesaikan pekerjaan (`PROSES` → `DONE`).
+- Melihat menu **Material** pada sidebar dengan akses hanya ke **Data Material & Stok**, **Gudang Stock**, dan **Mutasi & Riwayat** (read-only).
+- Bersifat read-only pada modul material: tidak dapat menambah, mengubah, atau menghapus material/kategori/satuan/gudang, serta tidak dapat melakukan mutasi stok manual. Pembatasan ini divalidasi di halaman dan API, bukan hanya disembunyikan di UI.
+- Penggunaan material melalui tiket tetap berjalan sesuai mekanisme tiket yang ada.
 
 ## Aturan permission
 
@@ -353,7 +356,7 @@ KEPUTUSAN FINAL: format nomor tiket berikut wajib dipakai dan tidak boleh diubah
 Ketentuan:
 - Nomor urut dihitung per jenis tiket, bukan gabungan semua jenis.
 - Tanpa leading zero: `M2`, `M10` (bukan `M02`).
-- Nomor dibuat otomatis saat tiket diterbitkan dan harus unik dalam satu periode.
+- Nomor dibuat otomatis saat tiket diterbitkan dan berlanjut lintas periode (tidak direset per periode).
 - Nomor tiket tidak boleh berubah ketika tiket diedit.
 - Penomoran aman terhadap pembuatan bersamaan (retry/unique constraint).
 
@@ -365,10 +368,10 @@ Periode operasional:
 - `periodKey` disimpan dengan format `YYYY-MM` (bulan akhir periode).
 - Keunikan nomor tiket menggunakan kombinasi `periodKey + ticketNumber`.
 
-Reset dan rollover:
-- Nomor urut direset ke 1 pada setiap periode baru untuk setiap jenis tiket.
+Penomoran berlanjut dan rollover:
+- Nomor urut berlanjut tanpa reset pada setiap periode baru untuk setiap jenis tiket (contoh: periode sebelumnya berakhir di `M50`, periode berikutnya dimulai dari `M51`).
 - Tiket yang belum `DONE` saat periode berakhir di-rollover ke periode berikutnya.
-- Tiket rollover menjadi tiket baru pada periode tujuan: mendapat `periodKey` baru dan nomor baru sesuai urutan periode tujuan (contoh mulai dari `M1`, `L1`, `N1`, atau `T1` jika belum ada tiket lain).
+- Tiket rollover menjadi tiket baru pada periode tujuan: mendapat `periodKey` baru dan nomor baru sesuai urutan global berikutnya (contoh mulai dari `M51`, `L18`, `N8`, atau `T2`).
 - Rollover tidak mengubah status tiket, teknisi pelaksana, material, atau data tiket.
 - Setiap rollover wajib tercatat di `TicketActivity` (`ROLLOVER_PERIODE`) dan `AuditLog` (`TICKET_ROLLED_OVER`), termasuk nomor lama dan nomor baru.
 
@@ -619,6 +622,19 @@ Status pada enum `AssignmentStatus` di database:
 
 `AssignmentStatus` tidak menggantikan status utama tiket (`TicketStatus`).
 
+## E1. Handover Ticket (Serah Terima Tiket)
+
+- Fitur serah terima tiket antarteknisi tersedia saat tiket berstatus `PROSES`, termasuk untuk pergantian shift.
+- Hanya petugas dengan role `TEKNISI` yang sedang aktif menangani tiket (`TicketAssignment.status = DIAMBIL`) yang dapat melakukan handover.
+- Teknisi tujuan wajib aktif, memiliki role `TEKNISI`, dan memiliki izin `tickets.take`; selain role Teknisi tidak ditampilkan dan ditolak backend.
+- Saat handover: penugasan aktif petugas asal dibatalkan (`DIBATALKAN`), petugas tujuan mendapat/mengaktifkan penugasan `DIAMBIL`, status tiket tetap `PROSES`. Teknisi pelaksana lain yang sudah ditambahkan tetap aktif menangani tiket.
+- Satu tiket dapat dieksekusi lebih dari satu teknisi melalui fitur Tambah Teknisi (penugasan `DIAMBIL` saat tiket `PROSES`), namun satu petugas tidak dapat memiliki penugasan aktif ganda dan handover memindahkan penugasan petugas asal ke petugas tujuan.
+- Riwayat seluruh teknisi yang pernah menangani tiket tetap tersimpan pada `TicketAssignment` dan `TicketActivity`; riwayat handover sebelumnya tidak dihapus.
+- Catatan serah terima bersifat opsional (maksimal 500 karakter) dan ditampilkan pada kartu **Status & Pelaksana**, tanpa menampilkan tanggal atau waktu serah terima pada riwayat penugasan.
+- Tiket yang pernah mengalami handover berhasil menampilkan badge `HANDOVER` pada daftar tiket dan Detail Tiket.
+- Setiap handover wajib tercatat di `TicketActivity` (`SERAH_TERIMA_TIKET`) dan `AuditLog` (`TICKET_HANDED_OVER`) serta mengirim notifikasi kepada petugas tujuan dan Helpdesk. Supervisor (`KEPALA TEKNISI`) dan Helpdesk dapat memantau riwayat handover melalui Detail Tiket dan Aktivitas Tiket.
+- Setelah handover, teknisi asal tetap dapat melihat tiket tersebut di daftar **Tiket Saya** dan membuka detailnya (read-only), namun hak kerjanya (edit, material, selesaikan, tambah teknisi, handover, hapus bukti) berpindah sepenuhnya kepada teknisi tujuan dan ditolak di API/service.
+
 ## F. Edit tiket dan ikon pensil
 
 - Setiap baris tabel dan kartu tiket pada daftar tiket wajib memiliki ikon pensil (Edit).
@@ -653,6 +669,11 @@ Inventory terdiri dari:
 - Gunakan Decimal sesuai schema untuk kuantitas.
 - Satuan material dikelola di master `MaterialUnit` (contoh: PCS, METER, ROLL, UNIT).
 - Form material wajib memilih satuan dari master `MaterialUnit` yang aktif.
+- Kategori material memiliki `code` unik yang menjadi awalan kode material otomatis (`InventoryCategory.code`).
+- Kategori material bawaan: FO (Kabel Fiber Optic), FOC (Konektor & Patchcord), SPL (Splitter & Distribusi), BOX (Box & Terminasi), JNT (Joint Closure), ONU (Modem / ONU), AP (Access Point), SFP (Transceiver Optik), LAN (Material LAN), PWR (Power Supply), INS (Aksesoris Instalasi), SUP (Material Pendukung).
+- Master material (`InventoryItem`) menyimpan kode material otomatis berdasarkan kode kategori (format `KODE-0001`), nama material, merek/tipe, satuan, minimum (safety) stok, serial number opsional, dan deskripsi.
+- Perubahan kategori atau kode kategori memperbarui prefix kode material terkait; riwayat penugasan/transaksi tetap mengacu pada ID material.
+- Minimum (safety) stok pada master material menjadi nilai safety stock default saldo gudang saat stok awal dibuat dan disinkronkan saat minimum stok material diubah.
 
 ## Istilah UI
 
@@ -959,17 +980,19 @@ Menu sidebar disusun dengan hierarki grup yang konsisten lalu difilter sesuai ro
 Urutan grup:
 1. RINGKASAN
 2. TIKET
-3. PELANGGAN & WILAYAH
-4. LAYANAN & JARINGAN
-5. PETA JARINGAN
-6. INVENTORY
-7. LAPORAN
-8. AKSES & SISTEM
+3. NOC
+4. PELANGGAN & WILAYAH
+5. LAYANAN & JARINGAN
+6. PETA JARINGAN
+7. INVENTORY
+8. LAPORAN
+9. AKSES & SISTEM
 
 Isi grup:
 - RINGKASAN: Dashboard.
 - TIKET: Manajemen Tiket, Performa Tiket (TEKNISI dan HELPDESK),
   Performa Teknisi (SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK).
+- NOC: Performa NOC (SUPER ADMIN), Aktivitas (SUPER ADMIN dan NOC).
 - PELANGGAN & WILAYAH: Data Pelanggan, Reseller, Area.
 - LAYANAN & JARINGAN: Paket Internet, Layanan, Tipe ODP.
 - PETA JARINGAN: Peta Jaringan (SUPER ADMIN).
@@ -983,6 +1006,7 @@ Isi grup:
 
 Urutan menu per role:
 - SUPER ADMIN: Ringkasan → Tiket (Manajemen, Performa Teknisi) →
+  NOC (Performa NOC, Aktivitas) →
   Pelanggan & Wilayah → Layanan & Jaringan →
   Peta Jaringan → Inventory → Laporan (Operasional, Rekap Periode, Omset) →
   Akses & Sistem. Laporan Material hanya tampil jika role memiliki
@@ -994,17 +1018,26 @@ Urutan menu per role:
   Laporan (Operasional, Rekap Periode, Omset).
 - HELPDESK: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) →
   Pelanggan & Wilayah → Layanan & Jaringan → Laporan (Rekap Periode).
-- NOC: Ringkasan → Tiket.
-- TEKNISI: Ringkasan → Tiket (Manajemen, Performa) → Inventory.
+- NOC: Ringkasan → Tiket (Manajemen) → NOC (Aktivitas).
+- TEKNISI: Ringkasan → Tiket (Manajemen, Performa) → Material
+  (Data Material & Stok, Gudang Stock, Mutasi & Riwayat; read-only).
 
 ### Topbar
 
 Berisi:
 - Judul halaman.
 - Breadcrumb jika diperlukan.
+- Pilihan tema (Terang, Gelap, Sistem).
 - Notifikasi.
 - Profil pengguna.
 - Logout.
+
+### Tema
+
+- Pilihan tema tersedia di topbar dashboard, navbar landing page, dan halaman login.
+- Mode: Terang (ikon matahari), Gelap (ikon bulan), dan Sistem (mengikuti preferensi perangkat).
+- Preferensi disimpan di `localStorage` dengan key `permataops-theme` dan diterapkan sebelum hydrate agar tidak terjadi kilatan tema.
+- Warna memakai CSS variables di `app/globals.css`; kelas `.dark` pada elemen `html` mengaktifkan token dark untuk seluruh komponen.
 
 ### Dashboard
 

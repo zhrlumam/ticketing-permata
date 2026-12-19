@@ -63,6 +63,7 @@ export function MutationsClient({
   initialData,
   formOptions: initialFormOptions,
   canMutateInventory,
+  roleName,
 }) {
   const toast = useToast();
 
@@ -238,7 +239,7 @@ export function MutationsClient({
         }
       />
 
-      <InventorySubNav />
+      <InventorySubNav roleName={roleName} />
 
       <Card className="overflow-hidden">
         <div className="flex items-center px-4 pt-4 sm:px-6">

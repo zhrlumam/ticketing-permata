@@ -320,7 +320,7 @@ export function RolesClient({
                 {errorMessage ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-4 py-3 text-xs font-medium text-danger"
+                    className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 text-xs font-medium text-danger"
                   >
                     <AlertCircle className="mt-0.5 size-4 shrink-0" />
                     <span>{errorMessage}</span>

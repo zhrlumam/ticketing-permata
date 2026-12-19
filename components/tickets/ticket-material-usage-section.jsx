@@ -464,7 +464,7 @@ export function TicketMaterialUsageSection({
       </div>
 
       {materialItems.length === 0 || materialLocations.length === 0 ? (
-        <div className="rounded-xl border border-amber-200 bg-warning-soft px-3.5 py-2.5 text-xs text-warning">
+        <div className="rounded-xl border border-warning/25 bg-warning-soft px-3.5 py-2.5 text-xs text-warning">
           Data material atau gudang belum tersedia. Tambahkan material di{" "}
           <Link
             href="/dashboard/inventory"

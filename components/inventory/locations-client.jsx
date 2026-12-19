@@ -43,6 +43,7 @@ export function LocationsClient({
   resellerOptions = [],
   canManageInventory,
   canDeleteInventory = false,
+  roleName,
 }) {
   const toast = useToast();
   const [locations, setLocations] = useState(initialLocations);
@@ -137,7 +138,7 @@ export function LocationsClient({
         }
       />
 
-      <InventorySubNav />
+      <InventorySubNav roleName={roleName} />
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -420,7 +421,7 @@ export function LocationsClient({
         <DialogContent maxWidth="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trash2 className="size-5 text-red-600" />
+              <Trash2 className="size-5 text-danger" />
               Hapus Gudang Stock?
             </DialogTitle>
             <DialogDescription>
@@ -449,7 +450,7 @@ export function LocationsClient({
             Tindakan ini tercatat di audit log.
           </p>
           {deleteError ? (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <p role="alert" className="rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 text-xs text-danger">
               {deleteError}
             </p>
           ) : null}

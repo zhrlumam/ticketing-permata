@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { DetailSkeleton } from "@/components/shared/skeletons";
 import { TicketDetailView } from "@/components/tickets/ticket-detail-view";
+import { canUseInventoryWritePermission } from "@/lib/inventory-access";
 import { getInventoryFormOptions } from "@/lib/inventory-service";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
@@ -41,7 +42,7 @@ async function TicketDetailContent({ params }) {
   const isAssignedToMe = ticket.assignments.some(
     (assignment) =>
       assignment.technicianId === user.id &&
-      assignment.status !== "DIBATALKAN"
+      assignment.status === "DIAMBIL"
   );
   const canManageMaterial =
     ticket.status === "PROSES" &&
@@ -53,15 +54,26 @@ async function TicketDetailContent({ params }) {
     hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
   const canMutateInventory =
     ticket.status === "DONE" &&
-    hasPermission(user, PERMISSIONS.INVENTORY_MUTATE);
+    canUseInventoryWritePermission(
+      user.roleName,
+      hasPermission(user, PERMISSIONS.INVENTORY_MUTATE)
+    );
   const isSuperAdmin = user.roleName === ROLES.SUPER_ADMIN;
   const canCaptureEvidence =
     isSuperAdmin || (isAssignedToMe && ticket.status === "PROSES");
   const canAssignTechnicians =
     ticket.status !== "DONE" &&
     (isSuperAdmin ||
-      hasPermission(user, PERMISSIONS.TICKETS_UPDATE) ||
-      (isAssignedToMe && ticket.status === "PROSES"));
+      (user.roleName !== ROLES.TEKNISI &&
+        hasPermission(user, PERMISSIONS.TICKETS_UPDATE)) ||
+      (user.roleName === ROLES.TEKNISI &&
+        isAssignedToMe &&
+        ticket.status === "PROSES"));
+  const canHandover =
+    ticket.status === "PROSES" &&
+    user.roleName === ROLES.TEKNISI &&
+    isAssignedToMe &&
+    hasPermission(user, PERMISSIONS.TICKETS_TAKE);
 
   const [materialOptions, correctionOptions] = await Promise.all([
     canManageMaterial || canCorrectMaterial
@@ -82,6 +94,7 @@ async function TicketDetailContent({ params }) {
       canCorrectMaterial={canCorrectMaterial}
       canCaptureEvidence={canCaptureEvidence}
       canAssignTechnicians={canAssignTechnicians}
+      canHandover={canHandover}
       isSuperAdmin={isSuperAdmin}
       materialOptions={materialOptions}
       canMutateInventory={canMutateInventory}

@@ -9,12 +9,17 @@ import {
   createStockLocationWithAudit,
   listStockLocations,
 } from "@/lib/inventory-service";
-import { authorizeApi } from "@/lib/permissions";
+import {
+  authorizeInventorySectionApi,
+  authorizeInventoryWriteApi,
+} from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { createStockLocationSchema } from "@/lib/validations/inventory";
 
 export async function GET(request) {
-  const { error } = await authorizeApi(PERMISSIONS.INVENTORY_VIEW);
+  const { error } = await authorizeInventorySectionApi(
+    "/dashboard/inventory/locations"
+  );
   if (error) {
     return error;
   }
@@ -33,7 +38,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.INVENTORY_MANAGE);
+  const { user: actor, error } = await authorizeInventoryWriteApi(
+    PERMISSIONS.INVENTORY_MANAGE
+  );
   if (error) {
     return error;
   }

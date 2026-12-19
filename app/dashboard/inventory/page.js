@@ -5,7 +5,8 @@ import {
   getInventoryFormOptions,
   listInventoryItems,
 } from "@/lib/inventory-service";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import { canUseInventoryWritePermission } from "@/lib/inventory-access";
+import { hasPermission, requireInventorySection } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 
 export const metadata = {
@@ -13,10 +14,19 @@ export const metadata = {
 };
 
 async function InventoryItemsContent() {
-  const actor = await requirePermission(PERMISSIONS.INVENTORY_VIEW);
-  const canManageInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE);
-  const canDeleteInventory = hasPermission(actor, PERMISSIONS.INVENTORY_DELETE);
-  const canMutateInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MUTATE);
+  const actor = await requireInventorySection("/dashboard/inventory");
+  const canManageInventory = canUseInventoryWritePermission(
+    actor.roleName,
+    hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE)
+  );
+  const canDeleteInventory = canUseInventoryWritePermission(
+    actor.roleName,
+    hasPermission(actor, PERMISSIONS.INVENTORY_DELETE)
+  );
+  const canMutateInventory = canUseInventoryWritePermission(
+    actor.roleName,
+    hasPermission(actor, PERMISSIONS.INVENTORY_MUTATE)
+  );
 
   const [initialData, formOptions] = await Promise.all([
     listInventoryItems({ page: 1, limit: 10 }),
@@ -30,6 +40,7 @@ async function InventoryItemsContent() {
       canManageInventory={canManageInventory}
       canDeleteInventory={canDeleteInventory}
       canMutateInventory={canMutateInventory}
+      roleName={actor.roleName}
     />
   );
 }

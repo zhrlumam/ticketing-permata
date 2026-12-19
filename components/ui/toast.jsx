@@ -16,17 +16,17 @@ const ToastContext = createContext(null);
 const TONE_MAP = {
   success: {
     icon: CheckCircle2,
-    classes: "border-emerald-200 bg-card text-foreground",
+    classes: "border-success/30 bg-card text-foreground",
     iconClass: "bg-success-soft text-success",
   },
   error: {
     icon: AlertCircle,
-    classes: "border-red-200 bg-card text-foreground",
+    classes: "border-danger/30 bg-card text-foreground",
     iconClass: "bg-danger-soft text-danger",
   },
   warning: {
     icon: AlertTriangle,
-    classes: "border-orange-200 bg-card text-foreground",
+    classes: "border-warning/30 bg-card text-foreground",
     iconClass: "bg-warning-soft text-warning",
   },
   info: {

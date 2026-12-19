@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { UnitsClient } from "@/components/inventory/units-client";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { listMaterialUnits } from "@/lib/inventory-service";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import { canUseInventoryWritePermission } from "@/lib/inventory-access";
+import { hasPermission, requireInventorySection } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 
 export const metadata = {
@@ -10,9 +11,15 @@ export const metadata = {
 };
 
 async function UnitsContent() {
-  const actor = await requirePermission(PERMISSIONS.INVENTORY_VIEW);
-  const canManageInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE);
-  const canDeleteInventory = hasPermission(actor, PERMISSIONS.INVENTORY_DELETE);
+  const actor = await requireInventorySection("/dashboard/inventory/units");
+  const canManageInventory = canUseInventoryWritePermission(
+    actor.roleName,
+    hasPermission(actor, PERMISSIONS.INVENTORY_MANAGE)
+  );
+  const canDeleteInventory = canUseInventoryWritePermission(
+    actor.roleName,
+    hasPermission(actor, PERMISSIONS.INVENTORY_DELETE)
+  );
   const initialUnits = await listMaterialUnits();
 
   return (

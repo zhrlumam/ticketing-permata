@@ -9,7 +9,10 @@ import {
   createInventoryMutationWithAudit,
   listInventoryTransactions,
 } from "@/lib/inventory-service";
-import { authorizeApi } from "@/lib/permissions";
+import {
+  authorizeInventorySectionApi,
+  authorizeInventoryWriteApi,
+} from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import {
   createInventoryTransactionSchema,
@@ -17,7 +20,9 @@ import {
 } from "@/lib/validations/inventory";
 
 export async function GET(request) {
-  const { error } = await authorizeApi(PERMISSIONS.INVENTORY_VIEW);
+  const { error } = await authorizeInventorySectionApi(
+    "/dashboard/inventory/mutations"
+  );
   if (error) {
     return error;
   }
@@ -49,7 +54,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.INVENTORY_MUTATE);
+  const { user: actor, error } = await authorizeInventoryWriteApi(
+    PERMISSIONS.INVENTORY_MUTATE
+  );
   if (error) {
     return error;
   }

@@ -80,6 +80,7 @@ export function CategoriesClient({
     return categories.filter(
       (cat) =>
         cat.name.toLowerCase().includes(q) ||
+        (cat.code && cat.code.toLowerCase().includes(q)) ||
         (cat.description && cat.description.toLowerCase().includes(q))
     );
   }, [categories, search]);
@@ -146,7 +147,7 @@ export function CategoriesClient({
                 setSearch("");
                 setPage(1);
               }}
-              placeholder="Cari nama atau deskripsi kategori..."
+              placeholder="Cari kode, nama, atau deskripsi kategori..."
               ariaLabel="Cari kategori material"
             />
           </div>
@@ -205,9 +206,18 @@ export function CategoriesClient({
               {paged.map((cat) => (
                 <div key={cat.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-semibold text-foreground">
-                      {cat.name}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        {cat.code ? (
+                          <Badge variant="outline" className="font-stat text-[10px]">
+                            {cat.code}
+                          </Badge>
+                        ) : null}
+                        <p className="text-sm font-semibold text-foreground">
+                          {cat.name}
+                        </p>
+                      </div>
+                    </div>
                     <Badge variant="secondary">{cat.itemsCount} item</Badge>
                   </div>
                   {cat.description ? (
@@ -252,6 +262,7 @@ export function CategoriesClient({
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead>Kode</TableHead>
                     <TableHead>Nama Kategori</TableHead>
                     <TableHead>Deskripsi</TableHead>
                     <TableHead>Jumlah Material</TableHead>
@@ -263,6 +274,15 @@ export function CategoriesClient({
                 <TableBody>
                   {paged.map((cat) => (
                     <TableRow key={cat.id}>
+                      <TableCell>
+                        {cat.code ? (
+                          <Badge variant="outline" className="font-stat">
+                            {cat.code}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
                       <TableCell className="font-semibold text-foreground">
                         {cat.name}
                       </TableCell>
@@ -358,7 +378,7 @@ export function CategoriesClient({
         <DialogContent maxWidth="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trash2 className="size-5 text-red-600" />
+              <Trash2 className="size-5 text-danger" />
               Hapus Kategori Material?
             </DialogTitle>
             <DialogDescription>
@@ -367,6 +387,12 @@ export function CategoriesClient({
           </DialogHeader>
           {deleteTarget ? (
             <dl className="space-y-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Kode Kategori</dt>
+                <dd className="font-stat font-semibold">
+                  {deleteTarget.code || "-"}
+                </dd>
+              </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">Kategori</dt>
                 <dd className="font-semibold">{deleteTarget.name}</dd>
@@ -382,7 +408,7 @@ export function CategoriesClient({
             Tindakan ini tercatat di audit log.
           </p>
           {deleteError ? (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <p role="alert" className="rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 text-xs text-danger">
               {deleteError}
             </p>
           ) : null}

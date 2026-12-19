@@ -5,7 +5,8 @@ import {
   getInventoryFormOptions,
   listInventoryTransactions,
 } from "@/lib/inventory-service";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import { canUseInventoryWritePermission } from "@/lib/inventory-access";
+import { hasPermission, requireInventorySection } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 
 export const metadata = {
@@ -13,8 +14,11 @@ export const metadata = {
 };
 
 async function MutationsContent() {
-  const actor = await requirePermission(PERMISSIONS.INVENTORY_VIEW);
-  const canMutateInventory = hasPermission(actor, PERMISSIONS.INVENTORY_MUTATE);
+  const actor = await requireInventorySection("/dashboard/inventory/mutations");
+  const canMutateInventory = canUseInventoryWritePermission(
+    actor.roleName,
+    hasPermission(actor, PERMISSIONS.INVENTORY_MUTATE)
+  );
 
   const [initialData, formOptions] = await Promise.all([
     listInventoryTransactions({ page: 1, limit: 15 }),
@@ -26,6 +30,7 @@ async function MutationsContent() {
       initialData={initialData}
       formOptions={formOptions}
       canMutateInventory={canMutateInventory}
+      roleName={actor.roleName}
     />
   );
 }

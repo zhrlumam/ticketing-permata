@@ -594,7 +594,7 @@ export function NocFormClient({
             </FormField>
 
             {activityError ? (
-              <p className="rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs text-danger">
+              <p className="rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs text-danger">
                 {activityError}
               </p>
             ) : null}

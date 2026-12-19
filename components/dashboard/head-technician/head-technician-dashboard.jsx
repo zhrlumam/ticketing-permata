@@ -226,7 +226,7 @@ export function HeadTechnicianDashboard({ user, data }) {
     <div className="space-y-5">
       <PageHeader
         title={`Halo, ${user.name}`}
-        description="Pantau tiket, beban teknisi, dan performa tim — mode lihat saja."
+        description="Pantau tiket, beban teknisi, dan performa tim."
         badge={<RoleBadge roleName={user.roleName} />}
       />
 

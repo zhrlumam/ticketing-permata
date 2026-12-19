@@ -14,6 +14,7 @@ import {
 import { ROLES } from "../lib/rbac-constants.js";
 import { createNetworkRouteSchema } from "../lib/validations/network-route.js";
 import { createNetworkPointSchema } from "../lib/validations/network-point.js";
+import { updateNetworkFileSchema } from "../lib/validations/network-file.js";
 import {
   extractKmlFromKmz,
   parseKmlText,
@@ -223,6 +224,24 @@ describe("validasi & permission jalur peta", () => {
         coordinates: [-7.12, 112.4],
       }).success,
       false
+    );
+  });
+
+  it("validasi edit nama peta menolak nama terlalu pendek/kosong", () => {
+    const ok = updateNetworkFileSchema.safeParse({
+      label: "  Peta Lamongan Baru  ",
+    });
+    assert.equal(ok.success, true);
+    assert.equal(ok.data.label, "Peta Lamongan Baru");
+
+    assert.equal(
+      updateNetworkFileSchema.safeParse({ label: "A" }).success,
+      false
+    );
+    assert.equal(updateNetworkFileSchema.safeParse({}).success, false);
+    assert.equal(
+      updateNetworkFileSchema.safeParse({ isActive: false }).success,
+      true
     );
   });
 

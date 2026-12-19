@@ -200,7 +200,7 @@ http://localhost:3000
 - **DIREKTUR OPERASIONAL** — monitoring tiket, teknisi, stok, pelanggan, layanan.
 - **HELPDESK** — pembuatan tiket, pelanggan, layanan, performa tiket.
 - **NOC** — antrian tiket, mengambil dan menyelesaikan tiket.
-- **TEKNISI** — tiket tersedia, tiket sendiri, material, performa tiket.
+- **TEKNISI** — tiket tersedia, tiket sendiri, material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket.
 
 ## Modul yang Sudah Tersedia
 

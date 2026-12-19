@@ -108,7 +108,7 @@ const WORKFLOW_ROWS = [
   {
     step: "02",
     badge: "PROSES",
-    badgeClass: "bg-warning-soft text-warning border-amber-500/25",
+    badgeClass: "bg-warning-soft text-warning border-warning/25",
     icon: Clock,
     label: "Dikerjakan Teknisi",
     note: "Teknisi menerima tugas, perbarui progres, dan catat material.",
@@ -116,7 +116,7 @@ const WORKFLOW_ROWS = [
   {
     step: "03",
     badge: "DONE",
-    badgeClass: "bg-success-soft text-success border-emerald-500/20",
+    badgeClass: "bg-success-soft text-success border-success/25",
     icon: CheckCircle2,
     label: "Pekerjaan Selesai",
     note: "Status ditutup, stok material berkurang otomatis, siap direkap.",

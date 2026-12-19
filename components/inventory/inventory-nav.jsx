@@ -10,6 +10,7 @@ import {
   Ruler,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { canAccessInventoryPath } from "@/lib/inventory-access";
 
 const TABS = [
   {
@@ -40,15 +41,18 @@ const TABS = [
   },
 ];
 
-export function InventorySubNav() {
+export function InventorySubNav({ roleName }) {
   const pathname = usePathname();
+  const visibleTabs = TABS.filter((tab) =>
+    canAccessInventoryPath(roleName, tab.href)
+  );
 
   return (
     <nav
       aria-label="Navigasi modul inventory"
       className="flex flex-wrap items-center gap-2 border-b border-border pb-3"
     >
-      {TABS.map((tab) => {
+      {visibleTabs.map((tab) => {
         const Icon = tab.icon;
         const active = tab.exact
           ? pathname === tab.href

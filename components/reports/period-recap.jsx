@@ -374,7 +374,7 @@ export function PeriodRecap({
       <DialogContent maxWidth="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Trash2 className="size-5 text-red-600" />
+            <Trash2 className="size-5 text-danger" />
             Hapus Rekap yang Disubmit?
           </DialogTitle>
           <DialogDescription>
@@ -416,7 +416,7 @@ export function PeriodRecap({
         </p>
 
         {deleteError ? (
-          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+          <p role="alert" className="rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 text-xs text-danger">
             {deleteError}
           </p>
         ) : null}
@@ -508,8 +508,8 @@ export function PeriodRecap({
             className={cn(
               "rounded-xl border px-4 py-3 text-xs",
               notice.ok
-                ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                : "border-red-300 bg-red-50 text-red-800"
+                ? "border-success/30 bg-success-soft text-success"
+                : "border-danger/30 bg-danger-soft text-danger"
             )}
           >
             {notice.text}
@@ -727,8 +727,8 @@ export function PeriodRecap({
           className={cn(
             "rounded-xl border px-4 py-3 text-xs",
             notice.ok
-              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-              : "border-red-300 bg-red-50 text-red-800"
+              ? "border-success/30 bg-success-soft text-success"
+              : "border-danger/30 bg-danger-soft text-danger"
           )}
         >
           {notice.text}{" "}
@@ -861,14 +861,14 @@ export function PeriodRecap({
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <AlertTriangle className="size-5 text-amber-600" />
+                  <AlertTriangle className="size-5 text-warning" />
                   Rentang Tanggal Tumpang Tindih
                 </DialogTitle>
                 <DialogDescription>
                   Rentang tanggal tiket ini sudah pernah disubmit sebelumnya.
                 </DialogDescription>
               </DialogHeader>
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+              <p className="rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning">
                 {overlapMessage}
               </p>
               <DialogFooter>
@@ -1062,8 +1062,8 @@ function MaterialFinanceSection({ materialFinance }) {
                         row.source === "GUDANG_KANTOR"
                           ? "bg-brand-soft text-primary"
                           : row.source === "PENGEMBALIAN"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-amber-100 text-amber-800"
+                            ? "bg-success-soft text-success"
+                            : "bg-warning-soft text-warning"
                       )}>
                         {row.sourceLabel}
                       </span>

@@ -2,6 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import { reportClientError } from "@/lib/client-error-report";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
+
+const ERROR_BASE_STYLES = `
+:root{--ge-bg:#f6f8fb;--ge-text:#0f172a;--ge-card:#ffffff;--ge-border:#dbe3ee;--ge-muted:#64748b;--ge-soft:#f1f5f9;--ge-danger:#b42318;--ge-btn:#1f4e78;--ge-btn-text:#ffffff;--ge-shadow:0 8px 30px rgba(15,23,42,.08);color-scheme:light}
+.dark{--ge-bg:#0f172a;--ge-text:#f8fafc;--ge-card:#1e293b;--ge-border:rgba(255,255,255,.12);--ge-muted:#94a3b8;--ge-soft:#273449;--ge-danger:#f87171;--ge-btn:#60a5fa;--ge-btn-text:#0b1220;--ge-shadow:0 8px 30px rgba(0,0,0,.35);color-scheme:dark}
+html,body{margin:0;min-height:100%}
+`;
 
 // global-error harus menyediakan <html> dan <body> sendiri karena
 // menggantikan root layout; gaya di sini inline agar tetap terbaca
@@ -23,7 +30,11 @@ export default function GlobalError({ error, retry }) {
     error && typeof error === "object" && "digest" in error ? String(error.digest) : null;
 
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <style dangerouslySetInnerHTML={{ __html: ERROR_BASE_STYLES }} />
+      </head>
       <body
         style={{
           margin: 0,
@@ -33,25 +44,25 @@ export default function GlobalError({ error, retry }) {
           justifyContent: "center",
           padding: "24px 16px",
           fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-          background: "#f6f8fb",
-          color: "#0f172a",
+          background: "var(--ge-bg)",
+          color: "var(--ge-text)",
         }}
       >
         <div
           style={{
             width: "100%",
             maxWidth: "420px",
-            background: "#ffffff",
-            border: "1px solid #dbe3ee",
+            background: "var(--ge-card)",
+            border: "1px solid var(--ge-border)",
             borderRadius: "14px",
             padding: "28px 24px",
             textAlign: "center",
-            boxShadow: "0 8px 30px rgba(15, 23, 42, 0.08)",
+            boxShadow: "var(--ge-shadow)",
           }}
         >
-          <p style={{ margin: 0, fontSize: "28px", fontWeight: 700, color: "#b42318" }}>500</p>
+          <p style={{ margin: 0, fontSize: "28px", fontWeight: 700, color: "var(--ge-danger)" }}>500</p>
           <h1 style={{ margin: "10px 0 0", fontSize: "20px" }}>Terjadi Kesalahan</h1>
-          <p style={{ margin: "10px 0 0", fontSize: "13px", lineHeight: 1.6, color: "#64748b" }}>
+          <p style={{ margin: "10px 0 0", fontSize: "13px", lineHeight: 1.6, color: "var(--ge-muted)" }}>
             Aplikasi mengalami gangguan yang tidak terduga. Detail teknisnya
             sudah dicatat di audit log.
           </p>
@@ -60,8 +71,8 @@ export default function GlobalError({ error, retry }) {
               style={{
                 margin: "14px 0 0",
                 fontSize: "11px",
-                color: "#64748b",
-                background: "#f1f5f9",
+                color: "var(--ge-muted)",
+                background: "var(--ge-soft)",
                 borderRadius: "8px",
                 padding: "8px 12px",
               }}
@@ -77,9 +88,9 @@ export default function GlobalError({ error, retry }) {
               width: "100%",
               padding: "10px 16px",
               borderRadius: "10px",
-              border: "1px solid #1f4e78",
-              background: "#1f4e78",
-              color: "#ffffff",
+              border: "1px solid var(--ge-btn)",
+              background: "var(--ge-btn)",
+              color: "var(--ge-btn-text)",
               fontSize: "14px",
               fontWeight: 600,
               cursor: "pointer",

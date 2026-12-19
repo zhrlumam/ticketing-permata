@@ -226,6 +226,7 @@ export function TicketsClient({
 
         const response = await fetch(`/api/tickets?${params.toString()}`, {
           signal,
+          cache: "no-store",
         });
         const payload = await response.json();
 
@@ -624,6 +625,11 @@ export function TicketsClient({
 
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                   <Badge variant="secondary">{ticket.typeLabel}</Badge>
+                  {ticket.hasHandover ? (
+                    <Badge variant="warning" className="text-[10px]">
+                      HANDOVER
+                    </Badge>
+                  ) : null}
                   {ticket.serviceSummary ? (
                     <span className="truncate font-medium text-foreground">
                       {ticket.serviceSummary}
@@ -745,9 +751,16 @@ export function TicketsClient({
                 {tickets.map((ticket) => (
                   <TableRow key={ticket.id}>
                     <TableCell className="text-primary">
-                      <p className="font-stat text-xs font-semibold">
-                        {ticket.ticketNumber}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-stat text-xs font-semibold">
+                          {ticket.ticketNumber}
+                        </p>
+                        {ticket.hasHandover ? (
+                          <Badge variant="warning" className="text-[9px]">
+                            HANDOVER
+                          </Badge>
+                        ) : null}
+                      </div>
                       <p className="text-[10px] font-normal text-muted-foreground">
                         {ticket.periodLabel}
                       </p>

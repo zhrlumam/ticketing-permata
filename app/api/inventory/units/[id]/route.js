@@ -9,13 +9,13 @@ import {
   deleteMaterialUnitWithAudit,
   updateMaterialUnitWithAudit,
 } from "@/lib/inventory-service";
-import { authorizeApi } from "@/lib/permissions";
+import { authorizeInventoryWriteApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { updateMaterialUnitSchema } from "@/lib/validations/material-unit";
 import { uuidParamSchema } from "@/lib/validations/user";
 
 export async function PATCH(request, context) {
-  const { user: actor, error } = await authorizeApi(
+  const { user: actor, error } = await authorizeInventoryWriteApi(
     PERMISSIONS.INVENTORY_MANAGE
   );
   if (error) {
@@ -60,7 +60,7 @@ export async function PATCH(request, context) {
 }
 
 export async function DELETE(request, context) {
-  const { user: actor, error } = await authorizeApi(
+  const { user: actor, error } = await authorizeInventoryWriteApi(
     PERMISSIONS.INVENTORY_DELETE
   );
   if (error) {

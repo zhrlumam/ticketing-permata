@@ -43,6 +43,7 @@ function extractFieldErrors(payload) {
 function CategoryDialogInner({ mode, category, onOpenChange, onSuccess }) {
   const isEdit = mode === "edit" && Boolean(category);
   const [form, setForm] = useState(() => ({
+    code: category?.code || "",
     name: category?.name || "",
     description: category?.description || "",
   }));
@@ -108,12 +109,32 @@ function CategoryDialogInner({ mode, category, onOpenChange, onSuccess }) {
         {errorMessage ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+            className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         ) : null}
+
+        <FormField
+          htmlFor="cat-code"
+          label="Kode Kategori Material"
+          required
+          error={fieldErrors.code}
+          hint="Dipakai sebagai awalan kode material otomatis. Contoh: FO, FOC, ONU."
+        >
+          <Input
+            id="cat-code"
+            value={form.code}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))
+            }
+            disabled={submitting}
+            placeholder="Contoh: FO"
+            maxLength={5}
+            required
+          />
+        </FormField>
 
         <FormField
           htmlFor="cat-name"
@@ -126,7 +147,7 @@ function CategoryDialogInner({ mode, category, onOpenChange, onSuccess }) {
             value={form.name}
             onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
             disabled={submitting}
-            placeholder="Contoh: Kabel Fiber Optik"
+            placeholder="Contoh: Kabel Fiber Optic"
             required
           />
         </FormField>
@@ -272,7 +293,7 @@ function LocationDialogInner({ mode, location, resellerOptions = [], onOpenChang
         {errorMessage ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+            className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{errorMessage}</span>
@@ -466,6 +487,9 @@ function ItemDialogInner({
   const [form, setForm] = useState(() => ({
     code: item?.code || "",
     name: item?.name || "",
+    brand: item?.brand || "",
+    serialNumber: item?.serialNumber || "",
+    minimumStock: item?.minimumStock ?? "0",
     unit: item?.unit || "",
     categoryId: item?.categoryId || categories[0]?.id || "",
     description: item?.description || "",
@@ -475,12 +499,26 @@ function ItemDialogInner({
   const [errorMessage, setErrorMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
 
+  const selectedCategory = useMemo(
+    () => categories.find((c) => c.id === form.categoryId) || null,
+    [categories, form.categoryId]
+  );
+  const categoryChangedOnEdit =
+    isEdit && item?.categoryId && form.categoryId !== item.categoryId;
+  const codePreview =
+    isEdit && !categoryChangedOnEdit
+      ? form.code || "-"
+      : selectedCategory?.code
+        ? `${selectedCategory.code}-XXXX`
+        : "Otomatis dari kategori";
+
   const categoryOptions = useMemo(
     () =>
       categories.map((c) => ({
         value: c.id,
-        label: c.name,
-        searchText: c.name,
+        label: c.code ? `${c.code} - ${c.name}` : c.name,
+        sublabel: c.code ? undefined : "Kode kategori belum diatur",
+        searchText: `${c.code || ""} ${c.name}`,
       })),
     [categories]
   );
@@ -541,7 +579,7 @@ function ItemDialogInner({
         {errorMessage ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+            className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{errorMessage}</span>
@@ -550,16 +588,36 @@ function ItemDialogInner({
 
         <div className="grid gap-3.5 sm:grid-cols-2">
           <FormField
+            htmlFor="item-category"
+            label="Kategori Material"
+            required
+            error={fieldErrors.categoryId}
+            className="sm:col-span-2"
+          >
+            <SearchableCombobox
+              id="item-category"
+              value={form.categoryId}
+              onChange={(val) => setForm((p) => ({ ...p, categoryId: val }))}
+              options={categoryOptions}
+              placeholder="Cari atau pilih kategori material..."
+              searchPlaceholder="Ketik kode atau nama kategori..."
+              emptyText="Kategori material belum tersedia."
+              disabled={submitting}
+            />
+          </FormField>
+
+          <FormField
             htmlFor="item-code"
             label="Kode Material"
             error={fieldErrors.code}
+            hint="Dibuat otomatis berdasarkan kode kategori material."
           >
             <Input
               id="item-code"
-              value={form.code}
-              onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
-              disabled={submitting}
-              placeholder="Contoh: MAT-DC-1C"
+              value={codePreview}
+              readOnly
+              disabled
+              placeholder="Pilih kategori terlebih dahulu"
             />
           </FormField>
 
@@ -619,21 +677,54 @@ function ItemDialogInner({
           </FormField>
 
           <FormField
-            htmlFor="item-category"
-            label="Kategori Material"
-            required
-            error={fieldErrors.categoryId}
-            className="sm:col-span-2"
+            htmlFor="item-brand"
+            label="Merek / Tipe"
+            error={fieldErrors.brand}
           >
-            <SearchableCombobox
-              id="item-category"
-              value={form.categoryId}
-              onChange={(val) => setForm((p) => ({ ...p, categoryId: val }))}
-              options={categoryOptions}
-              placeholder="Pilih kategori material..."
-              searchPlaceholder="Cari nama kategori..."
-              emptyText="Kategori material belum tersedia."
+            <Input
+              id="item-brand"
+              value={form.brand}
+              onChange={(e) => setForm((p) => ({ ...p, brand: e.target.value }))}
               disabled={submitting}
+              placeholder="Contoh: FiberHome / Dropcore"
+            />
+          </FormField>
+
+          <FormField
+            htmlFor="item-serial"
+            label="Serial Number"
+            error={fieldErrors.serialNumber}
+            hint="Opsional. Isi bila material memiliki nomor seri."
+          >
+            <Input
+              id="item-serial"
+              value={form.serialNumber}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, serialNumber: e.target.value }))
+              }
+              disabled={submitting}
+              placeholder="Contoh: SN123456789"
+            />
+          </FormField>
+
+          <FormField
+            htmlFor="item-min-stock"
+            label="Minimum (Safety) Stok"
+            required
+            error={fieldErrors.minimumStock}
+            hint="Batas minimum stok material."
+          >
+            <Input
+              id="item-min-stock"
+              type="number"
+              min="0"
+              step="0.001"
+              value={form.minimumStock}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, minimumStock: e.target.value }))
+              }
+              disabled={submitting}
+              required
             />
           </FormField>
         </div>
@@ -796,7 +887,7 @@ function SafetyStockDialogInner({
         {errorMessage ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+            className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{errorMessage}</span>
@@ -1030,7 +1121,7 @@ function MutationDialogInner({
         {errorMessage ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+            className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{errorMessage}</span>
@@ -1318,7 +1409,7 @@ function MaterialUnitDialogInner({
         {errorMessage ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+            className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{errorMessage}</span>

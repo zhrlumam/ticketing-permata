@@ -110,6 +110,7 @@ test("tambah teknisi ke tiket: ditugaskan, diambil, dan multi-teknisi", async ()
   assert.equal(savedTicket.status, "PROSES");
 
   // Teknisi pelaksana menambahkan teknisi kedua saat PROSES -> langsung DIAMBIL
+  // sehingga tiket dapat dieksekusi lebih dari satu teknisi.
   const secondAssignment = await addTicketTechnician({
     actor: tech1Actor,
     ticketId: ticket.id,

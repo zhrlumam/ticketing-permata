@@ -6,12 +6,14 @@ import {
   validationErrorResponse,
 } from "@/lib/api-response";
 import { updateSafetyStockWithAudit } from "@/lib/inventory-service";
-import { authorizeApi } from "@/lib/permissions";
+import { authorizeInventoryWriteApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { updateSafetyStockSchema } from "@/lib/validations/inventory";
 
 export async function PUT(request) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.INVENTORY_MANAGE);
+  const { user: actor, error } = await authorizeInventoryWriteApi(
+    PERMISSIONS.INVENTORY_MANAGE
+  );
   if (error) {
     return error;
   }

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { InventoryMutationDialog } from "@/components/inventory/inventory-dialogs";
 import { AddTechnicianDialog } from "@/components/tickets/add-technician-dialog";
+import { HandoverTicketDialog } from "@/components/tickets/handover-ticket-dialog";
 import { TicketEvidenceCamera } from "@/components/tickets/ticket-evidence-camera";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CopyTextButton } from "@/components/customers/copy-text-button";
@@ -44,6 +45,7 @@ import {
   SERVICE_CATEGORY_BADGE_VARIANTS,
   SERVICE_CATEGORY_LABELS,
 } from "@/lib/service-item-constants";
+import { TICKET_ACTIVITY_LABELS } from "@/lib/ticket-constants";
 import { cn } from "@/lib/utils";
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
@@ -447,6 +449,7 @@ export function TicketDetailView({
   canCorrectMaterial = false,
   canCaptureEvidence = false,
   canAssignTechnicians = false,
+  canHandover = false,
   isSuperAdmin = false,
   materialOptions = null,
   canMutateInventory = false,
@@ -525,6 +528,7 @@ export function TicketDetailView({
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [evidenceDialogOpen, setEvidenceDialogOpen] = useState(false);
   const [addTechnicianOpen, setAddTechnicianOpen] = useState(false);
+  const [handoverOpen, setHandoverOpen] = useState(false);
   const [deletingEvidenceId, setDeletingEvidenceId] = useState(null);
   // Material return state (pengembalian material ke gudang kantor)
   const [returnFormOpen, setReturnFormOpen] = useState(false);
@@ -541,13 +545,12 @@ export function TicketDetailView({
   const materialSearchTimerRef = useRef(null);
   const workNotesRef = useRef(null);
 
-  const visibleAssignments = ticket.assignments.filter(
+  const activeAssignments = ticket.assignments.filter(
     (assignment) => assignment.status !== "DIBATALKAN"
   );
-  const isAssignedToMe = ticket.assignments.some(
-    (assignment) =>
-      assignment.technicianId === currentUserId &&
-      assignment.status !== "DIBATALKAN"
+  const assignmentHistory = ticket.assignments;
+  const isAssignedToMe = activeAssignments.some(
+    (assignment) => assignment.technicianId === currentUserId
   );
 
   const canTakeNow = ticket.status === "BARU" && canTake;
@@ -1827,10 +1830,87 @@ export function TicketDetailView({
     }
   }
 
+  const hasTicketActions =
+    canHandover || canEditThisTicket || canTakeNow || canCompleteNow;
+
+  function renderTicketActionButtons({ fullWidth = false } = {}) {
+    const buttonClass = fullWidth
+      ? "w-full justify-center"
+      : "flex-1 justify-center sm:flex-none lg:hidden";
+    const buttonSize = fullWidth ? "sm" : "default";
+
+    return (
+      <>
+        {canHandover ? (
+          <Button
+            type="button"
+            variant="outline"
+            size={buttonSize}
+            className={buttonClass}
+            onClick={() => setHandoverOpen(true)}
+          >
+            <ArrowLeftRight className="size-4" />
+            Handover Ticket
+          </Button>
+        ) : null}
+        {canEditThisTicket ? (
+          <Link
+            href={`/dashboard/tickets/${ticket.id}/edit`}
+            className={cn(
+              buttonVariants({
+                variant: "outline",
+                size: buttonSize,
+              }),
+              buttonClass
+            )}
+          >
+            <Pencil className="size-4" />
+            Edit Tiket
+          </Link>
+        ) : null}
+        {canTakeNow ? (
+          <Button
+            type="button"
+            size={buttonSize}
+            className={buttonClass}
+            onClick={() => {
+              setActionError("");
+              setConfirmAction("take");
+            }}
+          >
+            <Wrench className="size-4" />
+            Ambil Tiket
+          </Button>
+        ) : null}
+        {canCompleteNow ? (
+          <Button
+            type="button"
+            size={buttonSize}
+            className={buttonClass}
+            onClick={() => {
+              if (hasUnsavedDraftMaterial) {
+                toast.error(
+                  "Simpan atau hapus baris material yang belum disimpan terlebih dahulu."
+                );
+                return;
+              }
+              setActionError("");
+              setConfirmAction("complete");
+            }}
+          >
+            <CheckCircle2 className="size-4" />
+            Selesaikan Tiket
+          </Button>
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <Link
         href="/dashboard/tickets"
+        prefetch={false}
         className={cn(buttonVariants({ variant: "link", size: "sm" }), "px-0")}
       >
         <ArrowLeft className="size-3.5" />
@@ -1841,57 +1921,18 @@ export function TicketDetailView({
         eyebrow="Detail Tiket"
         title={ticket.ticketNumber}
         description={`${ticket.typeLabel} · ${ticket.customerName}`}
-        badge={<StatusBadge status={ticket.status} />}
+        badge={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusBadge status={ticket.status} />
+            {ticket.hasHandover ? (
+              <Badge variant="warning" className="text-[10px]">
+                HANDOVER
+              </Badge>
+            ) : null}
+          </div>
+        }
         actions={
-          <>
-            {canEditThisTicket ? (
-              <Link
-                href={`/dashboard/tickets/${ticket.id}/edit`}
-                className={cn(
-                  buttonVariants({
-                    variant: "outline",
-                    size: "default",
-                  }),
-                  "flex-1 justify-center sm:flex-none"
-                )}
-              >
-                <Pencil className="size-4" />
-                Edit Tiket
-              </Link>
-            ) : null}
-            {canTakeNow ? (
-              <Button
-                type="button"
-                className="flex-1 justify-center sm:flex-none"
-                onClick={() => {
-                  setActionError("");
-                  setConfirmAction("take");
-                }}
-              >
-                <Wrench className="size-4" />
-                Ambil Tiket
-              </Button>
-            ) : null}
-            {canCompleteNow ? (
-              <Button
-                type="button"
-                className="flex-1 justify-center sm:flex-none"
-                onClick={() => {
-                  if (hasUnsavedDraftMaterial) {
-                    toast.error(
-                      "Simpan atau hapus baris material yang belum disimpan terlebih dahulu."
-                    );
-                    return;
-                  }
-                  setActionError("");
-                  setConfirmAction("complete");
-                }}
-              >
-                <CheckCircle2 className="size-4" />
-                Selesaikan Tiket
-              </Button>
-            ) : null}
-          </>
+          hasTicketActions ? renderTicketActionButtons() : null
         }
       />
 
@@ -1959,7 +2000,7 @@ export function TicketDetailView({
                             title="Kirim konfirmasi WA teknisi menuju lokasi"
                             className={cn(
                               buttonVariants({ variant: "outline", size: "xs" }),
-                              "inline-flex gap-1.5 border-emerald-200 bg-emerald-50/70 font-medium tabular-nums text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                              "inline-flex gap-1.5 border-success/25 bg-success-soft font-medium tabular-nums text-success hover:border-success/40 hover:bg-success-soft/80"
                             )}
                           >
                             <MessageCircle className="size-3.5" />
@@ -2113,7 +2154,9 @@ export function TicketDetailView({
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {(ticket.evidences || []).map((evidence) => {
                     const canDeleteEvidence =
-                      evidence.uploadedById === currentUserId || isSuperAdmin;
+                      isSuperAdmin ||
+                      (evidence.uploadedById === currentUserId &&
+                        (!isTechnician || isAssignedToMe));
                     return (
                       <div
                         key={evidence.id}
@@ -2276,7 +2319,7 @@ export function TicketDetailView({
                 ) : null}
 
                 {requiresCorrectionReason && canCorrectMaterial ? (
-                  <div className="space-y-1 rounded-xl border border-amber-200 bg-warning-soft px-3.5 py-2.5">
+                  <div className="space-y-1 rounded-xl border border-warning/25 bg-warning-soft px-3.5 py-2.5">
                     <label className="block text-xs font-semibold text-foreground">
                       Alasan Koreksi Material (Wajib)
                     </label>
@@ -2319,7 +2362,7 @@ export function TicketDetailView({
                     </div>
 
                     {materialsLoadError ? (
-                      <div className="rounded-xl border border-red-200 bg-danger-soft px-3 py-2 text-xs text-danger">
+                      <div className="rounded-xl border border-danger/25 bg-danger-soft px-3 py-2 text-xs text-danger">
                         {materialsLoadError}
                       </div>
                     ) : null}
@@ -2366,7 +2409,7 @@ export function TicketDetailView({
                     {materialError ? (
                       <div
                         role="alert"
-                        className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs text-danger"
+                        className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs text-danger"
                       >
                         <AlertCircle className="mt-0.5 size-4 shrink-0" />
                         <span>{materialError}</span>
@@ -2627,7 +2670,7 @@ export function TicketDetailView({
                       {returnError ? (
                         <div
                           role="alert"
-                          className="flex items-start gap-2 rounded-xl border border-red-200 bg-danger-soft px-3.5 py-2 text-xs text-danger"
+                          className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2 text-xs text-danger"
                         >
                           <AlertCircle className="mt-0.5 size-4 shrink-0" />
                           <span>{returnError}</span>
@@ -2771,14 +2814,59 @@ export function TicketDetailView({
               )}
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Aktivitas Tiket</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 sm:p-0">
+              {ticket.activities.length === 0 ? (
+                <EmptyState icon={Clock} title="Belum ada aktivitas" />
+              ) : (
+                <ul className="divide-y divide-border">
+                  {ticket.activities.map((activity) => (
+                    <li key={activity.id} className="px-4 py-3 sm:px-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-foreground">
+                          {TICKET_ACTIVITY_LABELS[activity.action] ||
+                            activity.action}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {formatDateTime(activity.createdAt)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {activity.actor?.name || "Sistem"}
+                        {activity.description
+                          ? ` · ${activity.description}`
+                          : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
         <div className="lg:col-span-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Status &amp; Pelaksana</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <div className="lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
+            <Card className="overflow-hidden">
+              <CardHeader>
+                <CardTitle>Status &amp; Pelaksana</CardTitle>
+              </CardHeader>
+            <CardContent className="p-0 sm:p-0">
+              {hasTicketActions ? (
+                <div className="hidden border-b border-border p-4 lg:block sm:p-5">
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Aksi Tiket
+                  </p>
+                  <div className="flex flex-col gap-2">
+                    {renderTicketActionButtons({ fullWidth: true })}
+                  </div>
+                </div>
+              ) : null}
+              <div className="p-4 sm:p-5">
               <dl className="space-y-3.5">
                 <DetailRow
                   label="STATUS"
@@ -2793,11 +2881,11 @@ export function TicketDetailView({
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Teknisi Pelaksana
                   </p>
-                  {visibleAssignments.length === 0 ? (
+                  {assignmentHistory.length === 0 ? (
                     <p className="text-sm text-foreground">Belum diambil</p>
                   ) : (
                     <ul className="space-y-2">
-                      {visibleAssignments.map((assignment) => (
+                      {assignmentHistory.map((assignment) => (
                         <li
                           key={assignment.id}
                           className="rounded-lg border border-border bg-muted/20 px-3 py-2"
@@ -2817,19 +2905,31 @@ export function TicketDetailView({
                               className="shrink-0 text-[10px]"
                             >
                               {assignment.status === "DIAMBIL"
-                                ? "Diambil"
+                                ? "PIC Aktif"
                                 : assignment.status === "SELESAI"
                                   ? "Selesai"
-                                  : "Ditugaskan"}
+                                  : assignment.status === "DIBATALKAN"
+                                    ? "Handover"
+                                    : "Ditugaskan"}
                             </Badge>
                           </div>
                           <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            {assignment.status === "SELESAI"
-                              ? `Selesai ${formatDateTime(assignment.completedAt)}`
-                              : assignment.acceptedAt
-                                ? `Diambil ${formatDateTime(assignment.acceptedAt)}`
-                                : "Menunggu diambil"}
+                            {assignment.status === "DIAMBIL"
+                              ? "Sedang menangani tiket"
+                              : assignment.status === "SELESAI"
+                                ? "Pekerjaan selesai"
+                                : assignment.status === "DIBATALKAN"
+                                  ? "Dialihkan melalui handover"
+                                  : "Menunggu diambil"}
                           </p>
+                          {assignment.notes ? (
+                            <p className="mt-1.5 whitespace-pre-line rounded-md bg-background/70 px-2 py-1.5 text-[11px] text-foreground">
+                              <span className="font-semibold">
+                                Catatan Serah Terima:
+                              </span>{" "}
+                              {assignment.notes}
+                            </p>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
@@ -2856,41 +2956,11 @@ export function TicketDetailView({
                   value={formatDateTime(ticket.createdAt)}
                 />
               </dl>
+              </div>
             </CardContent>
-          </Card>
+            </Card>
+          </div>
         </div>
-
-        <Card className="lg:col-span-8 lg:col-start-1 lg:row-start-2">
-          <CardHeader>
-            <CardTitle>Aktivitas Tiket</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0 sm:p-0">
-            {ticket.activities.length === 0 ? (
-              <EmptyState icon={Clock} title="Belum ada aktivitas" />
-            ) : (
-              <ul className="divide-y divide-border">
-                {ticket.activities.map((activity) => (
-                  <li key={activity.id} className="px-4 py-3 sm:px-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-foreground">
-                        {activity.action}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        {formatDateTime(activity.createdAt)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {activity.actor?.name || "Sistem"}
-                      {activity.description
-                        ? ` · ${activity.description}`
-                        : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
       </div>
 
       <ConfirmDialog
@@ -3050,8 +3120,26 @@ export function TicketDetailView({
         open={addTechnicianOpen}
         onOpenChange={setAddTechnicianOpen}
         ticketId={ticket.id}
-        assignedTechnicianIds={visibleAssignments.map((a) => a.technicianId)}
+        assignedTechnicianIds={activeAssignments.map((a) => a.technicianId)}
         onSaved={() => router.refresh()}
+      />
+
+      <HandoverTicketDialog
+        open={handoverOpen}
+        onOpenChange={setHandoverOpen}
+        ticketId={ticket.id}
+        currentUserId={currentUserId}
+        excludedUserIds={activeAssignments.map((a) => a.technicianId)}
+        onSaved={() => {
+          if (isTechnician) {
+            // Navigasi ulang + refresh agar daftar "Tiket Saya" tidak
+            // menampilkan tiket yang sudah diserahterimakan.
+            router.replace("/dashboard/tickets");
+            router.refresh();
+            return;
+          }
+          router.refresh();
+        }}
       />
 
       <TicketEvidenceCamera

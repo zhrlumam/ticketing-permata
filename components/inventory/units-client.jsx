@@ -411,7 +411,7 @@ export function UnitsClient({
         <DialogContent maxWidth="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trash2 className="size-5 text-red-600" />
+              <Trash2 className="size-5 text-danger" />
               Hapus Satuan Material?
             </DialogTitle>
             <DialogDescription>
@@ -435,7 +435,7 @@ export function UnitsClient({
             Tindakan ini tercatat di audit log.
           </p>
           {deleteError ? (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <p role="alert" className="rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 text-xs text-danger">
               {deleteError}
             </p>
           ) : null}

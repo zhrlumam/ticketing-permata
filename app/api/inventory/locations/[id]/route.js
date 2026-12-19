@@ -9,13 +9,15 @@ import {
   deleteStockLocationWithAudit,
   updateStockLocationWithAudit,
 } from "@/lib/inventory-service";
-import { authorizeApi } from "@/lib/permissions";
+import { authorizeInventoryWriteApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { updateStockLocationSchema } from "@/lib/validations/inventory";
 import { uuidParamSchema } from "@/lib/validations/user";
 
 export async function PATCH(request, context) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.INVENTORY_MANAGE);
+  const { user: actor, error } = await authorizeInventoryWriteApi(
+    PERMISSIONS.INVENTORY_MANAGE
+  );
   if (error) {
     return error;
   }
@@ -58,7 +60,9 @@ export async function PATCH(request, context) {
 }
 
 export async function DELETE(request, context) {
-  const { user: actor, error } = await authorizeApi(PERMISSIONS.INVENTORY_DELETE);
+  const { user: actor, error } = await authorizeInventoryWriteApi(
+    PERMISSIONS.INVENTORY_DELETE
+  );
   if (error) return error;
 
   const { id } = await context.params;

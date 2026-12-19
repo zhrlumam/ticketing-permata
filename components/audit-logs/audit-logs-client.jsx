@@ -252,8 +252,8 @@ export function AuditLogsClient({ data, filterOptions, canDeleteAuditLogs = fals
           className={cn(
             "rounded-xl border px-4 py-3 text-xs",
             notice.ok
-              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-              : "border-red-300 bg-red-50 text-red-800"
+              ? "border-success/30 bg-success-soft text-success"
+              : "border-danger/30 bg-danger-soft text-danger"
           )}
         >
           {notice.text}
@@ -747,7 +747,7 @@ export function AuditLogsClient({ data, filterOptions, canDeleteAuditLogs = fals
         <DialogContent maxWidth="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trash2 className="size-5 text-red-600" />
+              <Trash2 className="size-5 text-danger" />
               Hapus Audit Log per Tanggal
             </DialogTitle>
             <DialogDescription>
@@ -786,7 +786,7 @@ export function AuditLogsClient({ data, filterOptions, canDeleteAuditLogs = fals
           </div>
 
           {deleteFrom && deleteTo && deleteFrom > deleteTo ? (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <p role="alert" className="rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 text-xs text-danger">
               Tanggal mulai tidak boleh setelah tanggal akhir.
             </p>
           ) : null}
@@ -807,7 +807,7 @@ export function AuditLogsClient({ data, filterOptions, canDeleteAuditLogs = fals
           </p>
 
           {deleteError ? (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <p role="alert" className="rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 text-xs text-danger">
               {deleteError}
             </p>
           ) : null}

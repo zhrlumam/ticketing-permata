@@ -63,6 +63,7 @@ export function InventoryItemsClient({
   canManageInventory,
   canDeleteInventory = false,
   canMutateInventory,
+  roleName,
 }) {
   const toast = useToast();
 
@@ -231,8 +232,8 @@ export function InventoryItemsClient({
       { value: "all", label: "Semua Kategori", searchText: "semua kategori" },
       ...formOptions.categories.map((c) => ({
         value: c.id,
-        label: c.name,
-        searchText: c.name,
+        label: c.code ? `${c.code} - ${c.name}` : c.name,
+        searchText: `${c.code || ""} ${c.name}`,
       })),
     ],
     [formOptions.categories]
@@ -279,7 +280,7 @@ export function InventoryItemsClient({
         }
       />
 
-      <InventorySubNav />
+      <InventorySubNav roleName={roleName} />
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -340,7 +341,7 @@ export function InventoryItemsClient({
               setSearch("");
               setPage(1);
             }}
-            placeholder="Cari kode, nama material, satuan..."
+            placeholder="Cari kode, nama, merek, serial, kategori..."
             ariaLabel="Cari material"
           />
 
@@ -448,7 +449,21 @@ export function InventoryItemsClient({
                         {item.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
+                        {item.categoryCode ? `${item.categoryCode} · ` : ""}
                         {item.categoryName || item.category?.name || "-"} · Satuan: {item.unit}
+                      </p>
+                      {item.brand ? (
+                        <p className="text-xs text-muted-foreground">
+                          Merek / Tipe: {item.brand}
+                        </p>
+                      ) : null}
+                      {item.serialNumber ? (
+                        <p className="text-xs text-muted-foreground">
+                          SN: {item.serialNumber}
+                        </p>
+                      ) : null}
+                      <p className="text-xs text-muted-foreground">
+                        Min. stok: {item.minimumStock} {item.unit}
                       </p>
                     </div>
                     <StatusBadge isActive={item.isActive} />
@@ -476,55 +491,59 @@ export function InventoryItemsClient({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {canMutateInventory ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setMutationTargetItemId(item.id)}
-                      >
-                        <ArrowLeftRight className="size-3.5" />
-                        Mutasi
-                      </Button>
-                    ) : null}
-                    {canManageInventory ? (
-                      <>
+                  {canMutateInventory ||
+                  canManageInventory ||
+                  canDeleteInventory ? (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {canMutateInventory ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => setSafetyTarget(item)}
+                          onClick={() => setMutationTargetItemId(item.id)}
                         >
-                          <ShieldAlert className="size-3.5" />
-                          Safety
+                          <ArrowLeftRight className="size-3.5" />
+                          Mutasi
                         </Button>
+                      ) : null}
+                      {canManageInventory ? (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setSafetyTarget(item)}
+                          >
+                            <ShieldAlert className="size-3.5" />
+                            Safety
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditTarget(item)}
+                          >
+                            <Pencil className="size-3.5" />
+                            Edit
+                          </Button>
+                        </>
+                      ) : null}
+                      {canDeleteInventory ? (
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="destructive"
                           size="sm"
-                          onClick={() => setEditTarget(item)}
+                          onClick={() => {
+                            setDeleteError("");
+                            setDeleteTarget(item);
+                          }}
                         >
-                          <Pencil className="size-3.5" />
-                          Edit
+                          <Trash2 className="size-3.5" />
+                          Hapus
                         </Button>
-                      </>
-                    ) : null}
-                    {canDeleteInventory ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => {
-                          setDeleteError("");
-                          setDeleteTarget(item);
-                        }}
-                      >
-                        <Trash2 className="size-3.5" />
-                        Hapus
-                      </Button>
-                    ) : null}
-                  </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -557,10 +576,19 @@ export function InventoryItemsClient({
                         </p>
                         <p className="text-[11px] text-muted-foreground">
                           Satuan: {item.unit}
+                          {item.brand ? ` · Merek/Tipe: ${item.brand}` : ""}
+                          {item.serialNumber ? ` · SN: ${item.serialNumber}` : ""}
                         </p>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {item.categoryName || item.category?.name || "-"}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {item.categoryCode ? (
+                            <Badge variant="outline" className="font-stat text-[10px]">
+                              {item.categoryCode}
+                            </Badge>
+                          ) : null}
+                          <span>{item.categoryName || item.category?.name || "-"}</span>
+                        </div>
                       </TableCell>
                       <TableCell>
                         {item.balances.length === 0 ? (
@@ -587,7 +615,12 @@ export function InventoryItemsClient({
                         )}
                       </TableCell>
                       <TableCell className="font-stat text-xs font-semibold text-foreground">
-                        {item.totalStock} {item.unit}
+                        <p>
+                          {item.totalStock} {item.unit}
+                        </p>
+                        <p className="text-[10px] font-normal text-muted-foreground">
+                          Min. {item.minimumStock} {item.unit}
+                        </p>
                       </TableCell>
                       <TableCell>
                         <StatusBadge isActive={item.isActive} />
@@ -731,7 +764,7 @@ export function InventoryItemsClient({
         <DialogContent maxWidth="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trash2 className="size-5 text-red-600" />
+              <Trash2 className="size-5 text-danger" />
               Hapus Material?
             </DialogTitle>
             <DialogDescription>
@@ -765,7 +798,7 @@ export function InventoryItemsClient({
           </p>
 
           {deleteError ? (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <p role="alert" className="rounded-xl border border-danger/25 bg-danger-soft px-4 py-3 text-xs text-danger">
               {deleteError}
             </p>
           ) : null}

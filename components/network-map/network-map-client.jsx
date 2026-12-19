@@ -5,8 +5,6 @@ import {
   Crosshair,
   Download,
   Eraser,
-  Eye,
-  EyeOff,
   Loader2,
   MapPin,
   Maximize2,
@@ -20,6 +18,14 @@ import {
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -69,14 +75,15 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
   const [activeId, setActiveId] = useState(null);
 
   const [uploadedFiles, setUploadedFiles] = useState(initialFiles);
-  const [visibleFileIds, setVisibleFileIds] = useState(
-    () => new Set(initialFiles.filter((f) => f.isActive !== false).map((f) => f.id))
-  );
+  const [activeFileId, setActiveFileId] = useState(() => initialFiles[0]?.id || null);
   const [showUploads, setShowUploads] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [deletingFileId, setDeletingFileId] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef(null);
+  const [renamingFile, setRenamingFile] = useState(null);
+  const [renameLabel, setRenameLabel] = useState("");
+  const [savingRename, setSavingRename] = useState(false);
 
   const [drawing, setDrawing] = useState(false);
   const [draftPoints, setDraftPoints] = useState([]);
@@ -136,12 +143,17 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
     );
   }, [savedPoints, search]);
 
+  const activeFile = useMemo(
+    () => uploadedFiles.find((f) => f.id === activeFileId) || null,
+    [uploadedFiles, activeFileId]
+  );
+
   const visibleFiles = useMemo(
     () =>
-      uploadedFiles.filter(
-        (f) => showUploads && visibleFileIds.has(f.id) && f.isActive !== false
-      ),
-    [uploadedFiles, showUploads, visibleFileIds]
+      showUploads && activeFile && activeFile.isActive !== false
+        ? [activeFile]
+        : [],
+    [showUploads, activeFile]
   );
 
   // Pencarian ikut menembus isi file upload (nama jalur/titik di dalamnya).
@@ -175,18 +187,6 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
     }
     return result;
   }, [visibleFiles, search]);
-
-  const filteredFilesForList = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return uploadedFiles;
-    return uploadedFiles.filter(
-      (f) =>
-        f.label.toLowerCase().includes(q) ||
-        f.fileName.toLowerCase().includes(q) ||
-        (f.lines || []).some((l) => l.name.toLowerCase().includes(q)) ||
-        (f.points || []).some((p) => p.name.toLowerCase().includes(q))
-    );
-  }, [uploadedFiles, search]);
 
   const uploadTotals = useMemo(
     () => ({
@@ -672,12 +672,10 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
       }
       const created = payload.data || [];
       setUploadedFiles((prev) => [...created, ...prev]);
-      setVisibleFileIds((prev) => {
-        const next = new Set(prev);
-        created.forEach((f) => next.add(f.id));
-        return next;
-      });
-      if (created[0]) flyToBounds(created[0].bounds || created[0].lines?.[0]?.coordinates);
+      if (created[0]) {
+        setActiveFileId(created[0].id);
+        flyToBounds(created[0].bounds || created[0].lines?.[0]?.coordinates);
+      }
       const failedCount = payload.errors?.length || 0;
       toast.success(
         failedCount > 0
@@ -703,27 +701,65 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
         return;
       }
       setPendingDeleteFile(null);
-      setUploadedFiles((prev) => prev.filter((f) => f.id !== file.id));
-      setVisibleFileIds((prev) => {
-        const next = new Set(prev);
-        next.delete(file.id);
-        return next;
-      });
-      toast.success("File jalur berhasil dihapus dari peta.");
+      const remaining = uploadedFiles.filter((f) => f.id !== file.id);
+      setUploadedFiles(remaining);
+      if (activeFileId === file.id) {
+        setActiveFileId(remaining[0]?.id || null);
+      }
+      toast.success("Peta berhasil dihapus.");
     } catch {
-      toast.error("Gagal menghapus file jalur.");
+      toast.error("Gagal menghapus peta.");
     } finally {
       setDeletingFileId(null);
     }
   }
 
-  function toggleFileVisible(fileId) {
-    setVisibleFileIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(fileId)) next.delete(fileId);
-      else next.add(fileId);
-      return next;
-    });
+  function selectUploadedFile(file) {
+    setActiveFileId(file.id);
+    flyToBounds(file.bounds || file.lines?.flatMap((l) => l.coordinates) || file.points?.map((p) => p.coordinates));
+  }
+
+  function openRenameDialog(file) {
+    setRenamingFile(file);
+    setRenameLabel(file.label);
+  }
+
+  async function saveRename() {
+    if (!canManage || !renamingFile) return;
+    const label = renameLabel.trim();
+    if (label.length < 2) {
+      toast.error("Nama peta minimal 2 karakter.");
+      return;
+    }
+    if (label.length > 150) {
+      toast.error("Nama peta maksimal 150 karakter.");
+      return;
+    }
+    setSavingRename(true);
+    try {
+      const res = await fetch(`/api/network-files/${renamingFile.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload.success) {
+        toast.error(payload.message || "Gagal mengubah nama peta.");
+        return;
+      }
+      const updated = payload.data;
+      setUploadedFiles((prev) =>
+        prev.map((f) =>
+          f.id === renamingFile.id ? { ...f, ...updated, label: updated?.label || label } : f
+        )
+      );
+      setRenamingFile(null);
+      toast.success("Nama peta berhasil diperbarui.");
+    } catch {
+      toast.error("Gagal mengubah nama peta.");
+    } finally {
+      setSavingRename(false);
+    }
   }
 
   return (
@@ -732,7 +768,7 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
         <div>
           <h1 className="text-xl font-semibold">Peta Jaringan Permata</h1>
           <p className="text-sm text-muted-foreground">
-            Peta mulai kosong — upload file KML/KMZ jalur untuk menampilkannya, gambar jalur baru, atau tambah titik / ODP.
+            Upload file KML/KMZ jalur untuk menampilkannya, gambar jalur baru, atau tambah titik / ODP.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -746,16 +782,101 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
         </div>
       </div>
 
+      {/* Tab peta: satu tab untuk setiap peta yang telah diunggah dan disimpan. */}
+      <div className="rounded-xl border bg-card p-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Daftar peta jaringan"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
+          >
+            {uploadedFiles.map((file) => {
+              const active = file.id === activeFileId;
+              return (
+                <div
+                  key={file.id}
+                  className={cn(
+                    "flex min-w-0 items-center rounded-lg border transition-colors",
+                    active
+                      ? "border-primary bg-brand-soft/60 text-foreground shadow-sm"
+                      : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    title={file.label}
+                    onClick={() => selectUploadedFile(file)}
+                    className="max-w-[220px] truncate px-3 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {file.label}
+                  </button>
+                  {canManage ? (
+                    <span className="flex shrink-0 items-center gap-0.5 pr-1">
+                      <button
+                        type="button"
+                        title="Edit nama peta"
+                        aria-label={`Edit nama peta ${file.label}`}
+                        className="rounded p-1 hover:bg-background"
+                        onClick={() => openRenameDialog(file)}
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Hapus peta"
+                        aria-label={`Hapus peta ${file.label}`}
+                        disabled={deletingFileId === file.id}
+                        className="rounded p-1 text-destructive hover:bg-background disabled:opacity-50"
+                        onClick={() => setPendingDeleteFile(file)}
+                      >
+                        {deletingFileId === file.id ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="size-3.5" />
+                        )}
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+            {uploadedFiles.length === 0 ? (
+              <span className="px-2 py-1.5 text-sm text-muted-foreground">
+                Belum ada peta yang diunggah.
+              </span>
+            ) : null}
+          </div>
+          {canManage ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={uploading || routesUnavailable}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {uploading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Upload className="size-4" />
+              )}
+              {uploading ? "Mengupload…" : "Tambah Peta"}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
       <div className="flex flex-wrap gap-2 text-xs">
+        <span className="rounded-full bg-muted px-3 py-1 font-medium">{uploadedFiles.length} peta tersimpan</span>
         <span className="rounded-full bg-muted px-3 py-1 font-medium">{savedRoutes.length} jalur tersimpan</span>
         <span className="rounded-full bg-muted px-3 py-1 font-medium">{savedPoints.length} titik / ODP tersimpan</span>
         <span className="rounded-full bg-muted px-3 py-1 font-medium">
-          {uploadedFiles.length} file upload &middot; {uploadTotals.lines} jalur &middot; {uploadTotals.points} titik
+          {uploadTotals.lines} jalur &middot; {uploadTotals.points} titik dari peta
         </span>
       </div>
 
       {routesUnavailable ? (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
           Tabel jalur baru / file upload belum tersedia (migrasi database belum dijalankan).
           Jalankan migrasi terbaru lalu muat ulang halaman untuk menyimpan jalur baru
           dan mengupload file KML/KMZ.
@@ -789,7 +910,8 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
               </label>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={showUploads} onChange={(e) => setShowUploads(e.target.checked)} />
-                File upload ({filteredUploadLines.length} jalur dari {visibleFiles.length} file tampil)
+                Peta aktif ({activeFile ? activeFile.label : "belum ada peta"}) &mdash;{" "}
+                {filteredUploadLines.length} jalur
               </label>
             </div>
           </div>
@@ -809,14 +931,14 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-                <Upload className="size-4" /> Upload file jalur
+                <Upload className="size-4" /> Tambah peta (KML / KMZ)
               </h2>
               <span className="text-xs text-muted-foreground">maks. 20 file &middot; 10 MB/file</span>
             </div>
             <p className="mb-3 text-xs text-muted-foreground">
-              Pilih banyak file <span className="font-medium text-foreground">.kml / .kmz</span> sekaligus
-              (atau seret file ke kotak ini). Setiap file menjadi satu layer jalur di peta — periksa centang
-              per file untuk menampilkan/menyembunyikan saat mengecek jalur instalasi baru.
+              Pilih file <span className="font-medium text-foreground">.kml / .kmz</span> baru
+              (atau seret file ke kotak ini). Setiap file menjadi satu tab peta di bagian atas;
+              pindah antar-peta melalui tab dan kelola nama/hapus sesuai hak akses.
             </p>
             <input
               ref={fileInputRef}
@@ -834,76 +956,31 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
               onClick={() => fileInputRef.current?.click()}
             >
               {uploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-              {uploading ? "Mengupload & membaca file…" : "Pilih file KML / KMZ"}
+              {uploading ? "Mengupload & membaca file…" : "Tambah Peta (pilih file)"}
             </Button>
 
-            <ul className="mt-3 space-y-1">
-              {filteredFilesForList.map((file) => {
-                const visible = visibleFileIds.has(file.id);
-                return (
-                  <li key={file.id} className="rounded-lg px-2 py-1.5 text-sm hover:bg-muted">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={visible}
-                        onChange={() => toggleFileVisible(file.id)}
-                        title={visible ? "Sembunyikan layer ini" : "Tampilkan layer ini"}
-                      />
-                      <button
-                        type="button"
-                        className="min-w-0 flex-1 text-left"
-                        onClick={() => flyToBounds(file.bounds || file.lines?.flatMap((l) => l.coordinates))}
-                      >
-                        <span className="block truncate font-medium">{file.label}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {file.lineCount ?? file.lines?.length ?? 0} jalur &middot;{" "}
-                          {file.pointCount ?? file.points?.length ?? 0} titik &middot;{" "}
-                          {formatBytes(file.fileSize)}
-                          {file.uploadedByName ? ` &middot; ${file.uploadedByName}` : ""}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        title={visible ? "Sembunyikan" : "Tampilkan"}
-                        className="rounded p-1.5 hover:bg-background"
-                        onClick={() => toggleFileVisible(file.id)}
-                      >
-                        {visible ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
-                      </button>
-                      <a
-                        href={`/api/network-files/${file.id}`}
-                        title="Unduh kembali sebagai KML"
-                        className="rounded p-1.5 hover:bg-background"
-                      >
-                        <Download className="size-4" />
-                      </a>
-                      {canManage ? (
-                        <button
-                          type="button"
-                          title="Hapus file dari peta"
-                          disabled={deletingFileId === file.id}
-                          className="rounded p-1.5 text-destructive hover:bg-background disabled:opacity-50"
-                          onClick={() => setPendingDeleteFile(file)}
-                        >
-                          {deletingFileId === file.id ? (
-                            <Loader2 className="size-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="size-4" />
-                          )}
-                        </button>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-              {filteredFilesForList.length === 0 ? (
-                <li className="px-2 py-1 text-sm text-muted-foreground">
-                  {uploadedFiles.length === 0
-                    ? "Belum ada file yang diupload."
-                    : "Tidak ada file yang cocok dengan pencarian."}
-                </li>
-              ) : null}
-            </ul>
+            {activeFile ? (
+              <div className="mt-3 rounded-lg border bg-muted/30 p-2.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{activeFile.label}</p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      {activeFile.lineCount ?? activeFile.lines?.length ?? 0} jalur &middot;{" "}
+                      {activeFile.pointCount ?? activeFile.points?.length ?? 0} titik &middot;{" "}
+                      {formatBytes(activeFile.fileSize)}
+                      {activeFile.uploadedByName ? ` · ${activeFile.uploadedByName}` : ""}
+                    </p>
+                  </div>
+                  <a
+                    href={`/api/network-files/${activeFile.id}`}
+                    title="Unduh peta aktif sebagai KML"
+                    className="rounded p-1.5 hover:bg-background"
+                  >
+                    <Download className="size-4" />
+                  </a>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {canManage ? (
@@ -1300,10 +1377,10 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
         onOpenChange={(open) => {
           if (!open) setPendingDeleteFile(null);
         }}
-        title="Hapus File Upload?"
+        title="Hapus Peta?"
         description={
           pendingDeleteFile
-            ? `File "${pendingDeleteFile.label}" akan dihapus dari peta. Jalur di dalamnya ikut hilang dari halaman ini.`
+            ? `Peta "${pendingDeleteFile.label}" akan dihapus permanen. Jalur di dalamnya ikut hilang dari halaman ini.`
             : ""
         }
         confirmLabel="Hapus"
@@ -1311,6 +1388,63 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
         loading={deletingFileId !== null}
         onConfirm={() => pendingDeleteFile && deleteFile(pendingDeleteFile)}
       />
+      <Dialog
+        open={Boolean(renamingFile)}
+        onOpenChange={(open) => {
+          if (!open && !savingRename) setRenamingFile(null);
+        }}
+      >
+        <DialogContent maxWidth="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Nama Peta</DialogTitle>
+            <DialogDescription>
+              Nama tab mengikuti nama peta yang diisi di bawah ini.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveRename();
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-1.5">
+              <label
+                htmlFor="rename-map-label"
+                className="text-xs font-medium text-foreground"
+              >
+                Nama Peta
+              </label>
+              <Input
+                id="rename-map-label"
+                value={renameLabel}
+                onChange={(e) => setRenameLabel(e.target.value)}
+                disabled={savingRename}
+                maxLength={150}
+                placeholder="Contoh: Peta Jaringan Lamongan"
+                autoFocus
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={savingRename}
+                onClick={() => setRenamingFile(null)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={savingRename}>
+                {savingRename ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : null}
+                Simpan Nama
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={Boolean(pendingDeletePoint)}
         onOpenChange={(open) => {

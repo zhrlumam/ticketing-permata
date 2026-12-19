@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Menu, Search } from "lucide-react";
 import { NotificationDropdown } from "@/components/dashboard/notification-dropdown";
 import { ProfileDropdown } from "@/components/dashboard/profile-dropdown";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import {
   getBreadcrumbsFromPath,
   getPageTitleFromPath,
@@ -165,6 +166,8 @@ export function Topbar({
             ) : null}
           </div>
         ) : null}
+
+        <ThemeToggle />
 
         <NotificationDropdown
           canViewNotifications={canViewNotifications}

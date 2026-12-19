@@ -143,7 +143,7 @@ export function NotificationDropdown({
       >
         <Bell className="size-4 text-muted-foreground" />
         {unreadCount > 0 ? (
-          <span className="font-stat absolute -top-1 -right-1 flex min-w-4.5 items-center justify-center rounded-full bg-purple px-1 text-[10px] font-semibold text-white">
+          <span className="font-stat absolute -top-1 -right-1 flex min-w-4.5 items-center justify-center rounded-full bg-purple px-1 text-[10px] font-semibold text-white dark:text-slate-950">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         ) : null}
