@@ -30,7 +30,15 @@ async function TicketsContent({ searchParams }) {
   const canCreate = hasPermission(user, PERMISSIONS.TICKETS_CREATE);
   const canUseMaterial =
     canCreate && hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
-  const initialScope = canViewAll ? "all" : "available";
+  const isTechnician = user.roleName === ROLES.TEKNISI;
+  // Teknisi langsung diarahkan ke tiket miliknya; tiket tersedia sudah
+  // diprioritaskan di Dashboard Teknisi, tetapi filter Tersedia tetap dapat
+  // dipilih dari halaman Manajemen Tiket.
+  const initialScope = canViewAll
+    ? "all"
+    : isTechnician
+      ? "mine"
+      : "available";
 
   const [initialData, periodOptions, formOptions, materialOptions] =
     await Promise.all([
@@ -61,7 +69,7 @@ async function TicketsContent({ searchParams }) {
       canEdit={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
       currentUserId={user.id}
       currentUserName={user.name}
-      isTechnician={user.roleName === ROLES.TEKNISI}
+      isTechnician={isTechnician}
     />
   );
 }

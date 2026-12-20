@@ -3,6 +3,12 @@ import {
   PERMISSION_DEFINITIONS,
   ROLE_PERMISSIONS_MAP,
 } from "../../lib/rbac-constants.js";
+import {
+  MENU_CONFIGURED_PERMISSION_KEY,
+  getDefaultMenuPermissionKeysForRole,
+  getMenuConfiguredPermissionDefinition,
+  getMenuPermissionDefinitions,
+} from "../../lib/menu-access.js";
 
 export async function seedRbac(prisma) {
   const roleRecords = new Map();
@@ -31,6 +37,32 @@ export async function seedRbac(prisma) {
     permissionRecords.set(permission.key, permission);
   }
 
+  // Permission menu (menu.<key>) disiapkan di seed agar fresh install langsung
+  // memiliki konfigurasi sidebar default. Role yang sudah punya pengaturan menu
+  // tidak ditimpa saat seed ulang.
+  const menuPermissionDefinitions = [
+    ...getMenuPermissionDefinitions(),
+    getMenuConfiguredPermissionDefinition(),
+  ];
+  const menuPermissionRecords = new Map();
+  for (const menuDef of menuPermissionDefinitions) {
+    const permission = await prisma.permission.upsert({
+      where: { key: menuDef.key },
+      update: { description: menuDef.description },
+      create: {
+        key: menuDef.key,
+        description: menuDef.description,
+      },
+    });
+    menuPermissionRecords.set(permission.key, permission);
+  }
+
+  const configuredMenuPermissionId =
+    menuPermissionRecords.get(MENU_CONFIGURED_PERMISSION_KEY)?.id || null;
+  const allMenuPermissionIds = [...menuPermissionRecords.values()].map(
+    (permission) => permission.id
+  );
+
   for (const [roleName, permissionKeys] of Object.entries(
     ROLE_PERMISSIONS_MAP
   )) {
@@ -42,15 +74,16 @@ export async function seedRbac(prisma) {
       .filter(Boolean);
 
     await prisma.$transaction(async (tx) => {
-      // Permission menu (menu.*) dikelola lewat pengaturan menu per role;
-      // seed RBAC tidak boleh menghapus konfigurasi menu yang sudah tersimpan.
-      const menuPermissions = await tx.permission.findMany({
-        where: { key: { startsWith: "menu." } },
-        select: { id: true },
+      const existingMenuAssignmentCount = await tx.rolePermission.count({
+        where: {
+          roleId: role.id,
+          permission: { key: { startsWith: "menu." } },
+        },
       });
+
       const keepPermissionIds = [
         ...desiredPermissionIds,
-        ...menuPermissions.map((permission) => permission.id),
+        ...allMenuPermissionIds,
       ];
 
       await tx.rolePermission.deleteMany({
@@ -71,11 +104,35 @@ export async function seedRbac(prisma) {
           skipDuplicates: true,
         });
       }
+
+      if (existingMenuAssignmentCount === 0) {
+        const defaultMenuKeys = getDefaultMenuPermissionKeysForRole(
+          roleName,
+          permissionKeys
+        );
+        const defaultMenuRows = [
+          configuredMenuPermissionId,
+          ...defaultMenuKeys.map((key) => menuPermissionRecords.get(key)?.id),
+        ]
+          .filter(Boolean)
+          .map((permissionId) => ({
+            roleId: role.id,
+            permissionId,
+          }));
+
+        if (defaultMenuRows.length > 0) {
+          await tx.rolePermission.createMany({
+            data: defaultMenuRows,
+            skipDuplicates: true,
+          });
+        }
+      }
     });
   }
 
   return {
     roles: roleRecords.size,
     permissions: permissionRecords.size,
+    menuPermissions: menuPermissionDefinitions.length,
   };
 }

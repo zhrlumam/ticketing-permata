@@ -227,8 +227,8 @@ export function LocationsClient({
                       {loc.description}
                     </p>
                   ) : null}
-                  <div className="flex items-center justify-between pt-1">
-                    <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2 pt-1">
+                    <div className="flex min-w-0 flex-wrap gap-1.5">
                       <Badge
                         variant={loc.type === "RESELLER" ? "secondary" : "outline"}
                       >
@@ -244,7 +244,7 @@ export function LocationsClient({
                       </Badge>
                     </div>
                     {canManageInventory || canDeleteInventory ? (
-                      <div className="flex gap-2">
+                      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                         {canManageInventory ? (
                           <Button
                             type="button"

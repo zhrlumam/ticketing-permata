@@ -39,7 +39,7 @@ export function StatCard({
   const style = TONE_STYLES[tone] || TONE_STYLES.primary;
 
   return (
-    <div className={cn("surface-card p-4 sm:p-5", className)}>
+    <div className={cn("surface-card min-w-0 p-4 sm:p-5", className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">{title}</p>

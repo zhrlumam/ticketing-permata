@@ -296,6 +296,7 @@ export function TicketsClient({
     setType("all");
     setStatus("all");
     setPeriod("all");
+    setScope(initialScope);
     setPage(1);
   }
 
@@ -392,7 +393,9 @@ export function TicketsClient({
         description={
           canViewAll
             ? "Pantau seluruh tiket operasional, teknisi pelaksana, dan progres pekerjaan."
-            : "Ambil tiket BARU yang tersedia atau lanjutkan tiket yang sedang Anda kerjakan."
+            : scope === "mine"
+              ? "Pantau dan lanjutkan tiket yang sedang atau pernah Anda tangani."
+              : "Ambil tiket BARU yang tersedia atau lanjutkan tiket yang sedang Anda kerjakan."
         }
       />
 
@@ -600,11 +603,19 @@ export function TicketsClient({
         <Card>
           <EmptyState
             icon={Ticket}
-            title="Belum ada tiket"
+            title={
+              canViewAll
+                ? "Belum ada tiket"
+                : scope === "mine"
+                  ? "Belum ada tiket saya"
+                  : "Tidak ada tiket tersedia"
+            }
             description={
               canViewAll
                 ? "Tiket yang diterbitkan akan tampil di sini."
-                : "Belum ada tiket tersedia untuk diambil saat ini."
+                : scope === "mine"
+                  ? "Tiket yang sedang atau pernah Anda tangani akan tampil di sini."
+                  : "Belum ada tiket BARU yang tersedia untuk diambil saat ini."
             }
           />
         </Card>

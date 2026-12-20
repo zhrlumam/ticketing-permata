@@ -286,7 +286,7 @@ async function DashboardContent({ searchParams }) {
 
       {/* Grafik Periode & Distribusi Jenis Tiket */}
       {ticketStats ? (
-        <section className="grid gap-5 lg:grid-cols-12">
+        <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <TicketPeriodChart
             ticketTrend={ticketTrend}
             totalTickets={ticketStats.total}
@@ -300,7 +300,7 @@ async function DashboardContent({ searchParams }) {
 
       {/* Tiket Terbaru & Ringkasan Teknisi */}
       {recentTickets !== null || technicianWorkload !== null ? (
-        <section className="grid gap-5 lg:grid-cols-12">
+        <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {recentTickets !== null ? (
             <Card
               className={
@@ -396,7 +396,7 @@ async function DashboardContent({ searchParams }) {
                         key={tech.id}
                         className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
                           <UserAvatar
                             name={tech.name}
                             avatarUrl={tech.avatarUrl}
@@ -430,7 +430,7 @@ async function DashboardContent({ searchParams }) {
       ) : null}
 
       {/* Aktivitas Terbaru & Akses Modul Role */}
-      <section className="grid gap-5 lg:grid-cols-12">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <div>

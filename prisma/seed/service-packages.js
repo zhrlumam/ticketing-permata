@@ -35,7 +35,6 @@ export async function seedServicePackages(prisma) {
       update: {
         speedMbps: pkg.speedMbps,
         description: pkg.description,
-        isActive: true,
       },
       create: {
         ...pkg,

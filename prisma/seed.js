@@ -7,6 +7,7 @@ import { seedServiceItems } from "./seed/service-items.js";
 import { seedOdpTypes } from "./seed/odp-types.js";
 import { seedMaterialUnits } from "./seed/material-units.js";
 import { seedMaterialCategories } from "./seed/material-categories.js";
+import { seedStockLocations } from "./seed/stock-locations.js";
 
 const prisma = new PrismaClient();
 
@@ -15,7 +16,7 @@ async function main() {
 
   const rbac = await seedRbac(prisma);
   console.log(
-    `[rbac] ${rbac.roles} role dan ${rbac.permissions} permission siap.`
+    `[rbac] ${rbac.roles} role, ${rbac.permissions} permission fitur, dan ${rbac.menuPermissions} permission menu siap.`
   );
 
   let users = null;
@@ -24,7 +25,7 @@ async function main() {
     process.env.ALLOW_SEED_USERS === "true";
 
   if (usersAllowedInProduction) {
-    console.log("[users] Memproses akun pengguna dari environment...");
+    console.log("[users] Memproses akun pengguna awal dari daftar seed...");
     users = await seedUsers(prisma);
     console.log(
       `[users] ${users.created} dibuat, ${users.skipped} dilewati.`
@@ -52,10 +53,16 @@ async function main() {
     `[material-categories] ${materialCategories.count} kategori material siap.`
   );
 
+  const stockLocations = await seedStockLocations(prisma);
+  console.log(
+    `[stock-locations] ${stockLocations.count} gudang stock siap.`
+  );
+
   console.log("\n=== Seed Data Inti Selesai ===");
   console.log("Data yang di-seed:");
   console.log(`- Role: ${rbac.roles}`);
-  console.log(`- Permission: ${rbac.permissions}`);
+  console.log(`- Permission fitur: ${rbac.permissions}`);
+  console.log(`- Permission menu: ${rbac.menuPermissions}`);
   console.log(
     `- User: ${users ? `${users.created} dibuat, ${users.skipped} dilewati` : "dilewati"}`
   );
@@ -64,9 +71,11 @@ async function main() {
   console.log(`- Tipe ODP: ${odpTypes.count}`);
   console.log(`- Satuan material: ${materialUnits.count}`);
   console.log(`- Kategori material: ${materialCategories.count}`);
+  console.log(`- Gudang stock: ${stockLocations.count}`);
   console.log("\nTidak di-seed:");
-  console.log("- Gudang stock");
+  console.log("- Data material dan saldo stok");
   console.log("- Customer, Reseller, Area (gunakan UI atau import Excel)");
+  console.log("- Tiket, peta jaringan, dan data operasional");
 }
 
 main()

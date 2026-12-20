@@ -138,7 +138,7 @@ export function SearchableCombobox({
               <span className="block truncate font-medium text-foreground">
                 {selectedOption.label}
                 {selectedOption.sublabel ? (
-                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  <span className="ml-1.5 hidden text-xs font-normal text-muted-foreground sm:inline">
                     · {selectedOption.sublabel}
                   </span>
                 ) : null}

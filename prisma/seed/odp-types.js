@@ -9,10 +9,18 @@ export const ODP_TYPE_SEED = [
 
 export async function seedOdpTypes(prisma) {
   for (const name of ODP_TYPE_SEED) {
-    await prisma.odpType.upsert({
+    const existing = await prisma.odpType.findUnique({
       where: { name },
-      update: { isActive: true },
-      create: { name, isActive: true },
+      select: { id: true },
+    });
+
+    if (existing) {
+      // Jangan mengubah status aktif data yang sudah ada saat seed ulang.
+      continue;
+    }
+
+    await prisma.odpType.create({
+      data: { name, isActive: true },
     });
   }
 

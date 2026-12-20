@@ -312,7 +312,7 @@ export function TicketMaterialUsageSection({
                 </select>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-foreground">
                     Material (Nama / Kode)
@@ -408,7 +408,7 @@ export function TicketMaterialUsageSection({
                     <label className="block text-xs font-semibold text-foreground">
                       SN Modem (Wajib — {snCount} unit)
                     </label>
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {Array.from({ length: snCount }).map((_, snIndex) => (
                         <input
                           key={snIndex}

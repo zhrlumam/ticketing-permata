@@ -17,7 +17,8 @@ import {
 import { logoutAction } from "@/lib/actions/auth";
 import { requireAuth } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { PERMISSION_GROUPS } from "@/lib/rbac-constants";
+import { PERMISSION_GROUPS, ROLES } from "@/lib/rbac-constants";
+import { cn } from "@/lib/utils";
 
 export const metadata = {
   title: "Profil Pengguna",
@@ -57,7 +58,18 @@ async function ProfileContent() {
     return null;
   }
 
+  const isSuperAdmin = sessionUser.roleName === ROLES.SUPER_ADMIN;
   const activePermissionSet = new Set(sessionUser.permissions);
+  const activePermissionGroups = isSuperAdmin
+    ? PERMISSION_GROUPS.map((group) => ({
+        ...group,
+        items: group.keys.filter((key) => activePermissionSet.has(key)),
+      })).filter((group) => group.items.length > 0)
+    : [];
+  const activePermissionCount = activePermissionGroups.reduce(
+    (total, group) => total + group.items.length,
+    0
+  );
 
   return (
     <div className="space-y-6">
@@ -66,8 +78,13 @@ async function ProfileContent() {
         title="Profil Saya"
         description="Informasi identitas akun internal, ringkasan hak akses role, serta pembaruan profil dan password akun Anda sendiri."
         actions={
-          <form action={logoutAction}>
-            <Button type="submit" variant="outline" size="default">
+          <form action={logoutAction} className="w-full sm:w-auto">
+            <Button
+              type="submit"
+              variant="outline"
+              size="default"
+              className="w-full sm:w-auto"
+            >
               <LogOut className="size-4" />
               Keluar dari Sistem
             </Button>
@@ -77,28 +94,31 @@ async function ProfileContent() {
 
       <Card>
         <CardContent>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+          <div className="flex flex-col items-start gap-4 lg:flex-row lg:items-center lg:gap-6">
             <ProfileAvatarEditor
               name={profile.name}
               avatarUrl={getAvatarUrl(profile)}
             />
-            <div className="hidden h-16 w-px bg-border sm:block" aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-1.5">
+            <div
+              className="hidden h-16 w-px shrink-0 bg-border lg:block"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 w-full flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                <h3 className="text-xl font-bold leading-tight text-foreground">
+                <h3 className="min-w-0 break-words text-lg font-bold leading-tight text-foreground sm:text-xl">
                   {profile.name}
                 </h3>
                 <RoleBadge roleName={profile.role.name} />
                 <StatusBadge isActive={profile.isActive} />
               </div>
-              <p className="flex flex-wrap items-center gap-1.5 break-all text-sm text-muted-foreground">
-                <Mail className="size-4 shrink-0 text-primary" />
-                {profile.email}
+              <p className="flex min-w-0 items-start gap-1.5 text-sm text-muted-foreground">
+                <Mail className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span className="min-w-0 break-all">{profile.email}</span>
               </p>
               {profile.phone ? (
-                <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                  <Phone className="size-4 shrink-0 text-primary" />
-                  {profile.phone}
+                <p className="flex min-w-0 items-start gap-1.5 text-sm text-muted-foreground">
+                  <Phone className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <span className="min-w-0 break-all">{profile.phone}</span>
                 </p>
               ) : null}
               {profile.role.description ? (
@@ -106,17 +126,22 @@ async function ProfileContent() {
                   {profile.role.description}
                 </p>
               ) : null}
-              <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <CalendarDays className="size-3.5 shrink-0 text-primary" />
-                Bergabung sejak {DATE_FORMATTER.format(new Date(profile.createdAt))}
+              <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                <span>
+                  Bergabung sejak{" "}
+                  {DATE_FORMATTER.format(new Date(profile.createdAt))}
+                </span>
               </p>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-5">
+      <div className={cn("grid gap-6", isSuperAdmin && "lg:grid-cols-12")}>
+        <div
+          className={cn("space-y-6", isSuperAdmin && "lg:col-span-5")}
+        >
           <EditProfileCard
             initialProfile={{
               name: profile.name,
@@ -127,44 +152,41 @@ async function ProfileContent() {
           <ChangePasswordCard />
         </div>
 
-        <Card className="lg:col-span-7">
-          <CardHeader>
-            <CardTitle>
-              Daftar Permission Aktif ({sessionUser.permissions.length})
-            </CardTitle>
-            <CardDescription>
-              Seluruh permission di bawah ini divalidasi oleh server di setiap
-              halaman dan API endpoint.
-            </CardDescription>
-          </CardHeader>
+        {isSuperAdmin ? (
+          <Card className="lg:col-span-7">
+            <CardHeader>
+              <CardTitle>
+                Daftar Permission Aktif ({activePermissionCount})
+              </CardTitle>
+              <CardDescription>
+                Seluruh permission di bawah ini divalidasi oleh server di setiap
+                halaman dan API endpoint.
+              </CardDescription>
+            </CardHeader>
 
-          <CardContent className="space-y-4">
-            {PERMISSION_GROUPS.map((group) => {
-              const items = group.keys.filter((key) =>
-                activePermissionSet.has(key)
-              );
-              if (items.length === 0) return null;
-
-              return (
-                <div key={group.id}>
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {group.label}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {items.map((perm) => (
-                      <span
-                        key={perm}
-                        className="rounded-lg border border-border bg-background px-2.5 py-1 font-mono text-[11px] font-medium text-foreground"
-                      >
-                        {perm}
-                      </span>
-                    ))}
+            <CardContent className="space-y-4">
+              {activePermissionGroups.map((group) => {
+                return (
+                  <div key={group.id}>
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {group.label}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {group.items.map((perm) => (
+                        <span
+                          key={perm}
+                          className="max-w-full break-all rounded-lg border border-border bg-background px-2.5 py-1 font-mono text-[11px] font-medium text-foreground"
+                        >
+                          {perm}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+                );
+              })}
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </div>
   );

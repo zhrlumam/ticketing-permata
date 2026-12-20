@@ -283,7 +283,7 @@ export function ServiceItemsClient({
         }
       />
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           title="Total Layanan"
           value={items.length}

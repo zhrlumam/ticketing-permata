@@ -328,9 +328,9 @@ export function RolesClient({
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Daftar 5 Role */}
-        <aside className="space-y-3 lg:col-span-4">
+        <aside className="min-w-0 space-y-3 lg:col-span-4">
           {roles.map((role) => {
             const isSelected = role.id === selectedRole?.id;
             return (
@@ -339,7 +339,7 @@ export function RolesClient({
                 type="button"
                 onClick={() => handleSelectRole(role)}
                 className={cn(
-                  "w-full cursor-pointer rounded-2xl border p-4 text-left transition-all",
+                  "min-w-0 w-full cursor-pointer rounded-2xl border p-4 text-left transition-all",
                   isSelected
                     ? "border-primary bg-card ring-2 ring-primary/15 shadow-[0_6px_20px_rgba(67,53,167,0.08)]"
                     : "border-border bg-card hover:border-primary/35 hover:bg-brand-soft/20"

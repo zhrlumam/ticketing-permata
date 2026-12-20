@@ -30,7 +30,7 @@ export const SERVICE_ITEM_SEED = [
     name: "Krimping ulang RJ45",
     category: "RENDAH",
   },
-  { type: "MAINTENANCE", name: "Tambah Acces Point", category: "SEDANG" },
+  { type: "MAINTENANCE", name: "Tambah Access Point", category: "SEDANG" },
   { type: "LAPORAN_KHUSUS", name: "Upgrade" },
   { type: "LAPORAN_KHUSUS", name: "Downgrade" },
   { type: "LAPORAN_KHUSUS", name: "Berlangganan Kembali" },
@@ -49,7 +49,6 @@ export async function seedServiceItems(prisma) {
       },
       update: {
         category: item.category ?? null,
-        isActive: true,
       },
       create: {
         ...item,

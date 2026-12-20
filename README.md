@@ -89,37 +89,36 @@ Untuk development yang akan membuat migration baru:
 npx prisma migrate dev
 ```
 
-### 5. Konfigurasi akun pengguna seed
+### 5. Akun pengguna awal
 
-Isi variabel `SEED_*` di `.env`. Minimal `SEED_SUPERADMIN_*` wajib diisi.
+Data akun pengguna awal **tidak disimpan di `.env`**. Daftar akun bawaan berada di `prisma/seed/users.js` dan otomatis dibuat saat seed:
 
-Contoh:
+| Role | Nama | Email |
+|---|---|---|
+| SUPER ADMIN | Super Admin | `superadmin@pdn.id` |
+| DIREKTUR KEUANGAN | Shinta Risma I., S.T. | `shinta@pdn.id` |
+| DIREKTUR OPERASIONAL | Devit Arifin | `devit@pdn.id` |
+| KEPALA TEKNISI | M. Rizki Yudistira | `yudistira@pdn.id` |
+| NOC | M. Miftah F.U., S. Kom | `fatkhul@pdn.id` |
+| HELPDESK | Rizki Agung Permana | `031@pdn.id` |
+| TEKNISI | Andrian | `andrian@pdn.id` |
+| TEKNISI | Achmad Fikri Muzaki | `fikri@pdn.id` |
+| TEKNISI | Andrian Gilang A. | `gilang@pdn.id` |
+| TEKNISI | Achmad Miftakhul M. | `mifta@pdn.id` |
+| TEKNISI | Bahrul Halim | `halim@pdn.id` |
+| TEKNISI | Achmad Ashabul Kafi | `kafi@pdn.id` |
+| TEKNISI | M. Dicky Kurniawan | `dicky@pdn.id` |
+| TEKNISI | M. F. Bangun Dewa | `dewa@pdn.id` |
+| TEKNISI | Pujianto | `pujianto@pdn.id` |
+| TEKNISI | Suhandoko | `suhandoko@pdn.id` |
 
-```env
-SEED_SUPERADMIN_NAME="Super Admin"
-SEED_SUPERADMIN_EMAIL="superadmin@permataops.local"
-SEED_SUPERADMIN_PASSWORD="PasswordKuat123"
+Password awal semua akun:
 
-SEED_DIREKTUR_KEUANGAN_NAME="Direktur Keuangan"
-SEED_DIREKTUR_KEUANGAN_EMAIL="admin@permataops.local"
-SEED_DIREKTUR_KEUANGAN_PASSWORD="..."
-
-SEED_DIREKTUR_OPERASIONAL_NAME="Direktur Operasional"
-SEED_DIREKTUR_OPERASIONAL_EMAIL="manager@permataops.local"
-SEED_DIREKTUR_OPERASIONAL_PASSWORD="..."
-
-SEED_HELPDESK_NAME="Helpdesk"
-SEED_HELPDESK_EMAIL="helpdesk@permataops.local"
-SEED_HELPDESK_PASSWORD="..."
-
-SEED_NOC_NAME="NOC"
-SEED_NOC_EMAIL="noc@permataops.local"
-SEED_NOC_PASSWORD="..."
-
-SEED_TEKNISI_NAME="Teknisi Lapangan"
-SEED_TEKNISI_EMAIL="teknisi@permataops.local"
-SEED_TEKNISI_PASSWORD="..."
+```text
+PermataOps2026!
 ```
+
+Ganti password akun awal setelah login pertama. Di production, seed pengguna ditolak kecuali `ALLOW_SEED_USERS=true`.
 
 ### 6. Seed data inti
 
@@ -129,32 +128,36 @@ npx prisma db seed
 
 Perintah ini mengisi:
 
-- 6 role
-- 47 permission
-- Role permission mapping
-- Akun pengguna dari `SEED_*`
+- 7 role
+- 50 permission fitur
+- 27 permission menu (26 menu sidebar + penanda konfigurasi menu)
+- Mapping role-permission dan menu sidebar default per role
+- 16 akun pengguna awal (1 Super Admin + 15 akun sesuai role)
 - 15 paket internet
-- Master layanan tiket
-- Tipe ODP
-- Satuan material
+- 32 master layanan tiket
+- 6 tipe ODP
+- 8 satuan material
+- 12 kategori material
+- 1 gudang stock awal: `MGR - Made Great (Kantor)`
 
 Tidak di-seed:
 
-- Gudang stock
-- Kategori material
+- Data material dan saldo stok
 - Customer
 - Reseller
 - Area
+- Tiket, peta jaringan, dan data operasional
 
 Customer, Reseller, dan Area diisi melalui UI atau import Excel.
 
 Script bersifat idempotent:
 
-- Role dan permission di-upsert.
-- Paket, layanan, tipe ODP, dan satuan di-upsert.
-- User dengan email yang sudah ada dilewati.
+- Role, permission fitur, permission menu, paket, layanan, tipe ODP, satuan, kategori, dan gudang stock di-upsert.
+- Akun dengan email yang sudah ada dilewati.
+- Status aktif (`isActive`) data bawaan yang sudah ada tidak diubah saat seed ulang, sehingga data yang pernah dinonaktifkan tetap nonaktif.
+- Konfigurasi menu sidebar role yang sudah tersimpan tidak dihapus saat seed ulang.
 
-Untuk seed ulang akun pengguna saja:
+Untuk seed ulang akun pengguna awal saja:
 
 ```bash
 npm run seed:users
@@ -189,8 +192,8 @@ http://localhost:3000
 | `npx prisma generate` | Generate Prisma Client |
 | `npx prisma migrate deploy` | Menerapkan migration yang sudah ada |
 | `npx prisma migrate dev` | Membuat/menerapkan migration saat development |
-| `npx prisma db seed` | Seed role, permission, user, dan master data inti |
-| `npm run seed:users` | Seed akun pengguna saja dari `.env` |
+| `npx prisma db seed` | Seed role, permission fitur/menu, akun awal, dan master data inti |
+| `npm run seed:users` | Seed akun pengguna awal saja dari daftar di kode |
 | `npm run bootstrap:admin` | Membuat akun SUPER ADMIN pertama secara interaktif |
 
 ## Role
@@ -198,9 +201,10 @@ http://localhost:3000
 - **SUPER ADMIN** — sistem, pengguna, role/permission, audit.
 - **DIREKTUR KEUANGAN** — laporan material, laporan persediaan material dengan export Excel, pengelolaan master material (tambah/edit/kategori/satuan/gudang/safety stock/Serial Number), mutasi stok (masuk, keluar, transfer, penyesuaian), riwayat mutasi dengan audit trail, dan tiket read-only.
 - **DIREKTUR OPERASIONAL** — monitoring tiket, teknisi, stok, pelanggan, layanan.
-- **HELPDESK** — pembuatan tiket, pelanggan, layanan, performa tiket.
-- **NOC** — antrian tiket, mengambil dan menyelesaikan tiket.
+- **HELPDESK** — pembuatan tiket, pelanggan, layanan, performa tiket, performa teknisi.
+- **NOC** — antrian tiket, mengambil dan menyelesaikan tiket, Aktivitas/laporan harian NOC.
 - **TEKNISI** — tiket tersedia, tiket sendiri, material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket.
+- **KEPALA TEKNISI** — pengawasan read-only: dashboard monitoring tiket dan beban teknisi, performa teknisi, peta jaringan.
 
 ## Modul yang Sudah Tersedia
 
@@ -213,8 +217,10 @@ http://localhost:3000
   - HELPDESK
   - NOC
   - TEKNISI
-- Manajemen pengguna, role, dan permission.
-- Profil dan perubahan password.
+  - KEPALA TEKNISI
+- Manajemen pengguna, role, permission, dan pengaturan menu sidebar per role.
+- Profil, foto profil, dan perubahan password.
+- Tema Terang/Gelap/Sistem.
 - Notifikasi in-app.
 - Master area dan reseller multi-area.
 - Master pelanggan dan import pelanggan dari Excel.
@@ -224,8 +230,8 @@ http://localhost:3000
   - Instalasi
   - Maintenance
   - Terminasi / Pembukaan Jalur
-- Ambil tiket, progres, penyelesaian, dan aktivitas tiket.
-- Material tiket terhubung ke inventory.
+- Ambil tiket, progres, penyelesaian, aktivitas tiket, bukti foto, dan handover/serah terima tiket antar teknisi.
+- Material tiket terhubung ke inventory, termasuk pemakaian dan pengembalian material.
 - Inventory:
   - Kategori material
   - Satuan material
@@ -234,18 +240,20 @@ http://localhost:3000
   - Safety stock
   - Mutasi dan riwayat stok
 - Performa Tiket untuk TEKNISI dan HELPDESK.
-- Performa Teknisi untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, dan HELPDESK.
-- Laporan Penggunaan Material untuk DIREKTUR KEUANGAN.
+- Performa Teknisi untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, dan KEPALA TEKNISI.
+- Modul NOC: Aktivitas/laporan harian NOC dan Performa NOC.
+- Peta Jaringan: upload file, jalur kustom, titik jaringan.
+- Laporan Operasional dengan export Excel.
+- Laporan Penggunaan Material dengan export Excel.
 - Laporan Persediaan Material (laporan persediaan material + riwayat transaksi stok) untuk SUPER ADMIN dan DIREKTUR KEUANGAN, dengan export Excel.
-- Export laporan material ke Excel.
+- Omset per periode dengan import/export Excel, perbandingan periode, dan tagih via WhatsApp.
+- Rekap Periode.
 
 ## Belum Tersedia / Pending
 
-- Laporan Operasional.
-- Arsip Keuangan.
+- Arsip Keuangan (arsip laporan keuangan bulanan).
 - Approval/penerimaan laporan.
-- Monitoring mitra dan teknisi khusus di dashboard.
-- Integrasi WhatsApp.
+- Integrasi WhatsApp API otomatis (saat ini tagih via WhatsApp membuka tautan wa.me).
 
 ## Struktur Folder
 

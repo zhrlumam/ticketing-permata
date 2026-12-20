@@ -8,7 +8,6 @@ export async function seedMaterialUnits(prisma) {
       where: { name: unit.name },
       update: {
         description: unit.description,
-        isActive: true,
       },
       create: {
         ...unit,

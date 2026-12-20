@@ -120,7 +120,7 @@ Jangan meng-upgrade versi mayor dependency tanpa persetujuan.
 
 # 4. ROLE PENGGUNA
 
-Aplikasi memiliki enam role utama:
+Aplikasi memiliki tujuh role utama:
 
 1. SUPER ADMIN
 2. DIREKTUR KEUANGAN
@@ -128,6 +128,7 @@ Aplikasi memiliki enam role utama:
 4. HELPDESK
 5. NOC
 6. TEKNISI
+7. KEPALA TEKNISI
 
 ## Gambaran tanggung jawab
 
@@ -193,12 +194,21 @@ Aplikasi memiliki enam role utama:
 - Melihat menu **Material** pada sidebar dengan akses hanya ke **Data Material & Stok**, **Gudang Stock**, dan **Mutasi & Riwayat** (read-only).
 - Bersifat read-only pada modul material: tidak dapat menambah, mengubah, atau menghapus material/kategori/satuan/gudang, serta tidak dapat melakukan mutasi stok manual. Pembatasan ini divalidasi di halaman dan API, bukan hanya disembunyikan di UI.
 - Penggunaan material melalui tiket tetap berjalan sesuai mekanisme tiket yang ada.
+- Dapat melakukan handover/serah terima tiket `PROSES` yang sedang ditanganinya kepada teknisi aktif lain yang berwenang.
+
+### KEPALA TEKNISI
+- Role pengawasan read-only untuk operasional teknisi.
+- Melihat dashboard monitoring tiket dan beban kerja teknisi, termasuk ringkasan tiket, tiket terlambat/belum ditangani, dan riwayat handover.
+- Melihat daftar dan performa seluruh teknisi.
+- Melihat peta jaringan tanpa hak mengelola.
+- Tidak dapat membuat, mengubah, mengambil, menyelesaikan, atau menghandover tiket; tidak dapat mengelola master data, pengguna, maupun peta jaringan.
 
 ## Aturan permission
 
 - Gunakan tabel `Role`, `Permission`, dan `RolePermission`.
 - Setiap fitur memiliki permission yang jelas.
 - Validasi permission dan role harus dilakukan di server/API, bukan hanya menyembunyikan menu atau tombol di frontend.
+- Visibilitas menu sidebar diatur dalam dua lapis: permission fitur (`PERMISSIONS.*`) dan permission menu (`menu.<key>`) yang dapat diatur per role melalui halaman **Role & Permission** pada bagian **Pengaturan Menu Sidebar**. Menu yang diaktifkan otomatis memberikan permission fitur yang dibutuhkan. SUPER ADMIN selalu memiliki akses penuh ke semua menu.
 - Terapkan prinsip least privilege:
   - Helpdesk tidak memiliki hak maupun fitur untuk menunjuk teknisi secara manual pada tiket.
   - Semua pengguna aktif dengan izin `tickets.take` (Helpdesk, NOC, Teknisi) berhak mengambil tiket berstatus `BARU` tanpa validasi shift atau pembatasan jam kerja.
@@ -688,12 +698,12 @@ Inventory terdiri dari:
 
 Contoh gudang:
 - Kantor.
-- MGR.
+- MGR — Made Great (Kantor), gudang stock awal yang disiapkan seed.
 - Server.
 - Gudang Mitra.
 - Teknisi.
 
-Jangan mengasumsikan arti MGR tanpa konfirmasi.
+Gudang stock awal seed: `MGR` — `Made Great`, jenis `KANTOR`.
 
 ## Pengurangan stok otomatis
 
@@ -1004,21 +1014,21 @@ Isi grup:
 - PETA JARINGAN: Peta Jaringan (SUPER ADMIN).
 - INVENTORY: Material & Stok dengan submenu Data Material & Stok, Kategori Material,
   Satuan Material, Gudang Stock, Mutasi & Riwayat.
-- LAPORAN: Laporan Operasional, Laporan Material, Rekap Periode, Omset.
+- LAPORAN: Laporan Operasional, Laporan Material, Laporan Persediaan Material, Rekap Periode, Omset.
   Urutan ditampilkan sesuai prioritas role.
+  Laporan Material dan Laporan Persediaan Material mengikuti permission laporan material.
 - AKSES & SISTEM: Pengguna & Akses dengan submenu Daftar Pengguna,
   Role & Permission, Audit Log.
 - Profil Saya ditampilkan di footer akun sidebar.
 
-Urutan menu per role:
+Urutan menu per role (tampilan aktual mengikuti pengaturan menu sidebar per role):
 - SUPER ADMIN: Ringkasan → Tiket (Manajemen, Performa Teknisi) →
   NOC (Performa NOC, Aktivitas) →
   Pelanggan & Wilayah → Layanan & Jaringan →
-  Peta Jaringan → Inventory → Laporan (Operasional, Rekap Periode, Omset) →
-  Akses & Sistem. Laporan Material hanya tampil jika role memiliki
-  permission laporan material (saat ini khusus DIREKTUR KEUANGAN).
+  Peta Jaringan → Inventory → Laporan (Operasional, Material, Persediaan Material, Rekap Periode, Omset) →
+  Akses & Sistem.
 - DIREKTUR KEUANGAN: Ringkasan → Tiket (Manajemen, Performa Teknisi) → Inventory →
-  Laporan (Omset, Operasional, Material, Rekap Periode).
+  Laporan (Operasional, Material, Persediaan Material, Rekap Periode, Omset).
 - DIREKTUR OPERASIONAL: Ringkasan → Tiket (Manajemen, Performa Teknisi) →
   Pelanggan & Wilayah → Layanan & Jaringan → Inventory →
   Laporan (Operasional, Rekap Periode, Omset).
@@ -1027,6 +1037,7 @@ Urutan menu per role:
 - NOC: Ringkasan → Tiket (Manajemen) → NOC (Aktivitas).
 - TEKNISI: Ringkasan → Tiket (Manajemen, Performa) → Material
   (Data Material & Stok, Gudang Stock, Mutasi & Riwayat; read-only).
+- KEPALA TEKNISI: Ringkasan → Tiket (Manajemen, Performa Teknisi) → Peta Jaringan.
 
 ### Topbar
 

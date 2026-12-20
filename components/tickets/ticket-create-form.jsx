@@ -882,7 +882,7 @@ export function TicketCreateForm({
               </FormField>
 
               {selectedCustomer ? (
-                <div className="grid gap-2 rounded-xl border border-primary/20 bg-brand-soft/40 p-3 text-xs sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-primary/20 bg-brand-soft/40 p-3 text-xs sm:grid-cols-2">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       Pelanggan Terpilih
@@ -983,7 +983,7 @@ export function TicketCreateForm({
           </FormField>
 
           {selectedCustomer ? (
-            <div className="grid gap-2 rounded-xl border border-primary/20 bg-brand-soft/40 p-3 text-xs sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 rounded-xl border border-primary/20 bg-brand-soft/40 p-3 text-xs sm:grid-cols-2">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Pelanggan Terpilih
@@ -1795,7 +1795,7 @@ export function TicketCreateForm({
       <Card>
         <CardContent className="space-y-5">
           {isEdit ? (
-            <div className="grid gap-3 rounded-xl border border-border bg-background/60 p-3 text-xs sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-background/60 p-3 text-xs sm:grid-cols-3">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Nomor Tiket
@@ -1878,7 +1878,7 @@ export function TicketCreateForm({
                 diselesaikan (DONE) oleh teknisi.
               </div>
             ) : null}
-            <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {TYPE_FIELDS[type].map(renderField)}
             </div>
 
@@ -1906,7 +1906,7 @@ export function TicketCreateForm({
               <p className="mb-3 font-heading text-sm font-semibold text-foreground">
                 Data Tambahan Laporan
               </p>
-              <div className="grid gap-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 {EXTRA_FIELDS[type].map(renderField)}
               </div>
             </div>

@@ -4,7 +4,7 @@ export function Card({ className, ...props }) {
   return (
     <div
       data-slot="card"
-      className={cn("surface-card text-card-foreground", className)}
+      className={cn("surface-card min-w-0 text-card-foreground", className)}
       {...props}
     />
   );

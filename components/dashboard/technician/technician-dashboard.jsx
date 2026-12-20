@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   Clock,
   Inbox,
-  Plus,
   Ticket,
 } from "lucide-react";
 import { AvailableTicketsPanel } from "@/components/dashboard/technician/available-tickets-panel";
@@ -12,7 +11,6 @@ import { TechnicianActivityFeed } from "@/components/dashboard/technician/techni
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { RoleBadge } from "@/components/shared/status-badge";
-import { buttonVariants } from "@/components/ui/button";
 
 export function TechnicianDashboard({ user, data }) {
   const { summary, availableTickets, availableByType, myTickets, activities } =
@@ -24,15 +22,6 @@ export function TechnicianDashboard({ user, data }) {
         title={`Halo, ${user.name}`}
         description="Fokus tiket hari ini: ambil pekerjaan tersedia, lanjutkan tiket yang sedang dikerjakan, dan pantau aktivitas teknisi lain."
         badge={<RoleBadge roleName={user.roleName} />}
-        actions={
-          <Link
-            href="/dashboard/tickets"
-            className={buttonVariants({ variant: "default", size: "default" })}
-          >
-            <Plus className="size-4" />
-            Buat Tiket
-          </Link>
-        }
       />
 
       <section className="hidden gap-4 sm:grid sm:grid-cols-3">

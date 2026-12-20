@@ -97,7 +97,7 @@ export function ProfileAvatarEditor({
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-3">
+    <div className="flex max-w-full flex-wrap items-center gap-3">
       <UserAvatar name={name} avatarUrl={avatarUrl} className="size-16" />
       <input
         ref={inputRef}
@@ -106,8 +106,8 @@ export function ProfileAvatarEditor({
         className="hidden"
         onChange={handleFileChange}
       />
-      <div className="flex flex-col items-start gap-1.5">
-        <div className="flex items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-none">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
@@ -141,7 +141,7 @@ export function ProfileAvatarEditor({
             </Button>
           ) : null}
         </div>
-        <p className="whitespace-nowrap text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           JPG, PNG, WebP · maks. 2 MB
         </p>
       </div>

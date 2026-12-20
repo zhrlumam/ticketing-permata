@@ -5,26 +5,44 @@ import { strongPasswordSchema } from "../../lib/validations/user.js";
 
 const BCRYPT_ROUNDS = 12;
 
-const SEED_USER_DEFINITIONS = [
-  { roleName: ROLES.SUPER_ADMIN, prefix: "SEED_SUPERADMIN", required: true },
-  {
-    roleName: ROLES.DIREKTUR_KEUANGAN,
-    prefix: "SEED_DIREKTUR_KEUANGAN",
-    required: false,
-  },
-  {
-    roleName: ROLES.DIREKTUR_OPERASIONAL,
-    prefix: "SEED_DIREKTUR_OPERASIONAL",
-    required: false,
-  },
-  { roleName: ROLES.HELPDESK, prefix: "SEED_HELPDESK", required: false },
-  { roleName: ROLES.NOC, prefix: "SEED_NOC", required: false },
-  { roleName: ROLES.TEKNISI, prefix: "SEED_TEKNISI", required: false },
-  {
-    roleName: ROLES.KEPALA_TEKNISI,
-    prefix: "SEED_KEPALA_TEKNISI",
-    required: false,
-  },
+/**
+ * Akun awal aplikasi. Data sengaja disimpan di kode seed, bukan di .env,
+ * agar setup database baru cukup menjalankan `npx prisma db seed`.
+ * Ganti password akun awal setelah login pertama.
+ */
+export const INITIAL_SEED_PASSWORD = "PermataOps2026!";
+
+function initialUser(roleName, name, email) {
+  return {
+    roleName,
+    name,
+    email,
+    password: INITIAL_SEED_PASSWORD,
+    phone: null,
+  };
+}
+
+export const INITIAL_SEED_USERS = [
+  initialUser(ROLES.SUPER_ADMIN, "Super Admin", "superadmin@pdn.id"),
+  initialUser(
+    ROLES.DIREKTUR_KEUANGAN,
+    "Shinta Risma I., S.T.",
+    "shinta@pdn.id"
+  ),
+  initialUser(ROLES.DIREKTUR_OPERASIONAL, "Devit Arifin", "devit@pdn.id"),
+  initialUser(ROLES.KEPALA_TEKNISI, "M. Rizki Yudistira", "yudistira@pdn.id"),
+  initialUser(ROLES.NOC, "M. Miftah F.U., S. Kom", "fatkhul@pdn.id"),
+  initialUser(ROLES.HELPDESK, "Rizki Agung Permana", "031@pdn.id"),
+  initialUser(ROLES.TEKNISI, "Andrian", "andrian@pdn.id"),
+  initialUser(ROLES.TEKNISI, "Achmad Fikri Muzaki", "fikri@pdn.id"),
+  initialUser(ROLES.TEKNISI, "Andrian Gilang A.", "gilang@pdn.id"),
+  initialUser(ROLES.TEKNISI, "Achmad Miftakhul M.", "mifta@pdn.id"),
+  initialUser(ROLES.TEKNISI, "Bahrul Halim", "halim@pdn.id"),
+  initialUser(ROLES.TEKNISI, "Achmad Ashabul Kafi", "kafi@pdn.id"),
+  initialUser(ROLES.TEKNISI, "M. Dicky Kurniawan", "dicky@pdn.id"),
+  initialUser(ROLES.TEKNISI, "M. F. Bangun Dewa", "dewa@pdn.id"),
+  initialUser(ROLES.TEKNISI, "Pujianto", "pujianto@pdn.id"),
+  initialUser(ROLES.TEKNISI, "Suhandoko", "suhandoko@pdn.id"),
 ];
 
 const phoneSchema = z
@@ -60,47 +78,7 @@ const seedUserSchema = z.object({
   phone: phoneSchema,
 });
 
-function readSeedUser(definition) {
-  const name = process.env[`${definition.prefix}_NAME`];
-  const email = process.env[`${definition.prefix}_EMAIL`];
-  const password = process.env[`${definition.prefix}_PASSWORD`];
-  const phone = process.env[`${definition.prefix}_PHONE`];
-
-  const isProvided = [name, email, password].some(
-    (value) => typeof value === "string" && value.trim().length > 0
-  );
-
-  if (!isProvided) {
-    if (definition.required) {
-      throw new Error(
-        `Kredensial SUPER ADMIN wajib diisi melalui ${definition.prefix}_NAME, ${definition.prefix}_EMAIL, dan ${definition.prefix}_PASSWORD.`
-      );
-    }
-    return null;
-  }
-
-  const missing = [];
-  if (!name || !name.trim()) missing.push(`${definition.prefix}_NAME`);
-  if (!email || !email.trim()) missing.push(`${definition.prefix}_EMAIL`);
-  if (!password || !password.trim())
-    missing.push(`${definition.prefix}_PASSWORD`);
-
-  if (missing.length > 0) {
-    throw new Error(
-      `Konfigurasi role ${definition.roleName} tidak lengkap. Isi: ${missing.join(", ")}.`
-    );
-  }
-
-  return {
-    name,
-    email,
-    password,
-    phone,
-    roleName: definition.roleName,
-  };
-}
-
-function validateSeedUser(user) {
+function validateInitialUser(user) {
   const parsed = seedUserSchema.safeParse({
     name: user.name,
     email: user.email,
@@ -131,13 +109,11 @@ export async function seedUsers(prisma) {
     );
   }
 
-  const configuredUsers = SEED_USER_DEFINITIONS.map(readSeedUser).filter(
-    Boolean
-  );
+  const configuredUsers = INITIAL_SEED_USERS.map(validateInitialUser);
 
   const emailSet = new Set();
   for (const user of configuredUsers) {
-    const key = String(user.email).trim().toLowerCase();
+    const key = user.email.toLowerCase();
     if (emailSet.has(key)) {
       throw new Error(
         `Email duplikat pada konfigurasi seed: ${user.email}. Gunakan email berbeda untuk setiap role.`
@@ -164,11 +140,10 @@ export async function seedUsers(prisma) {
 
   for (const user of configuredUsers) {
     const role = roleMap.get(user.roleName);
-    const normalizedEmail = String(user.email).trim().toLowerCase();
 
     const existing = await prisma.user.findFirst({
       where: {
-        email: { equals: normalizedEmail, mode: "insensitive" },
+        email: { equals: user.email, mode: "insensitive" },
       },
       select: {
         id: true,
@@ -190,20 +165,14 @@ export async function seedUsers(prisma) {
       continue;
     }
 
-    // Validasi kredensial hanya untuk akun baru agar konfigurasi akun lama
-    // yang sudah ada tidak menggagalkan seed.
-    const validatedUser = validateSeedUser(user);
-    const passwordHash = await bcrypt.hash(
-      validatedUser.password,
-      BCRYPT_ROUNDS
-    );
+    const passwordHash = await bcrypt.hash(user.password, BCRYPT_ROUNDS);
 
     await prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
-          name: validatedUser.name,
-          email: validatedUser.email,
-          phone: validatedUser.phone,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
           password: passwordHash,
           isActive: true,
           roleId: role.id,
@@ -243,7 +212,7 @@ export async function seedUsers(prisma) {
 
   if (superAdminCount === 0) {
     throw new Error(
-      "Tidak ada akun SUPER ADMIN di database setelah seed. Periksa konfigurasi SEED_SUPERADMIN_*."
+      "Tidak ada akun SUPER ADMIN di database setelah seed. Periksa konfigurasi seed users."
     );
   }
 
