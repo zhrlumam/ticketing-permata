@@ -198,7 +198,7 @@ http://localhost:3000
 
 ## Deploy dengan PM2 (VPS)
 
-`ecosystem.config.js` menjalankan Next.js mode production dalam 1 instance (`fork`) dengan nama `permata-ops`.
+`ecosystem.config.cjs` menjalankan Next.js mode production dalam 1 instance (`fork`) dengan nama `permata-ops`.
 
 ```bash
 yarn install --immutable
@@ -207,7 +207,7 @@ yarn prisma migrate deploy
 cp .env.example .env && nano .env
 yarn build
 
-pm2 start ecosystem.config.js
+pm2 start ecosystem.config.cjs
 pm2 save
 pm2 startup    # jalankan perintah yang dicetak agar otomatis start saat reboot
 
@@ -219,7 +219,7 @@ pm2 status
 - Jika memakai Nginx/Caddy sebagai reverse proxy, batasi ke loopback:
 
 ```bash
-BIND_HOST=127.0.0.1 pm2 start ecosystem.config.js --update-env
+BIND_HOST=127.0.0.1 pm2 start ecosystem.config.cjs --update-env
 ```
 
 - File `.env` dimuat otomatis oleh Next.js dari `cwd` (`__dirname`).

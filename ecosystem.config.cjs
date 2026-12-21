@@ -9,14 +9,14 @@
  *   cp .env.example .env && nano .env
  *
  * Menjalankan:
- *   pm2 start ecosystem.config.js
+ *   pm2 start ecosystem.config.cjs
  *   pm2 save
  *   pm2 startup    # ikuti perintah yang dicetak agar auto-start saat reboot
  *
  * Operasional:
  *   pm2 logs permata-ops
  *   pm2 restart permata-ops
- *   pm2 reload ecosystem.config.js --update-env
+ *   pm2 reload ecosystem.config.cjs --update-env
  *
  * Catatan:
  * - Script memakai binary Next.js langsung (bukan lewat yarn) agar PM2 tidak
@@ -24,7 +24,7 @@
  * - 1 instance mode fork; Next.js sudah melayani request secara async.
  * - Default bind ke 0.0.0.0 sehingga bisa diakses lewat http://IP_VPS:3000.
  *   Jika memakai Nginx/Caddy sebagai reverse proxy, batasi ke loopback:
- *     BIND_HOST=127.0.0.1 pm2 start ecosystem.config.js --update-env
+ *     BIND_HOST=127.0.0.1 pm2 start ecosystem.config.cjs --update-env
  * - File .env dimuat otomatis oleh Next.js dari folder cwd (__dirname).
  */
 
