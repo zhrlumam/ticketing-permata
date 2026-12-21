@@ -16,6 +16,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
+import { PwaInstallButton } from "@/components/landing/pwa-install-button";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
 import { buttonVariants } from "@/components/ui/button";
 import { LANDING_NAV_LINKS } from "@/lib/landing-navigation";
@@ -153,7 +154,7 @@ export default function LandingPage() {
                   href="/login"
                   className={cn(
                     buttonVariants({ variant: "default", size: "lg" }),
-                    "w-full justify-center px-6 sm:w-auto"
+                    "w-full justify-center px-6 sm:w-auto",
                   )}
                 >
                   Masuk ke Sistem
@@ -164,7 +165,7 @@ export default function LandingPage() {
                   href="#fitur"
                   className={cn(
                     buttonVariants({ variant: "outline", size: "lg" }),
-                    "w-full justify-center px-5 sm:w-auto"
+                    "w-full justify-center px-5 sm:w-auto",
                   )}
                 >
                   Lihat Modul
@@ -210,7 +211,7 @@ export default function LandingPage() {
                             <span
                               className={cn(
                                 "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                                row.badgeClass
+                                row.badgeClass,
                               )}
                             >
                               {row.badge}
@@ -262,7 +263,7 @@ export default function LandingPage() {
                         aria-hidden="true"
                         className={cn(
                           "flex size-9 shrink-0 items-center justify-center rounded-xl",
-                          feature.tone
+                          feature.tone,
                         )}
                       >
                         <Icon className="size-4" />
@@ -304,22 +305,13 @@ export default function LandingPage() {
               </h2>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
                 Hak akses terpisah untuk Helpdesk, Teknisi, NOC, Direktur
-                Operasional, Direktur Keuangan, dan Super Admin dengan audit
-                log tercatat.
+                Operasional, Direktur Keuangan, dan Super Admin dengan audit log
+                tercatat.
               </p>
             </div>
 
-            <div className="shrink-0">
-              <Link
-                href="/login"
-                className={cn(
-                  buttonVariants({ variant: "default", size: "lg" }),
-                  "w-full justify-center px-6 sm:w-auto"
-                )}
-              >
-                Masuk Sekarang
-                <ArrowRight className="size-4" />
-              </Link>
+            <div className="w-full shrink-0 sm:w-auto">
+              <PwaInstallButton />
             </div>
           </div>
         </section>
@@ -368,7 +360,7 @@ export default function LandingPage() {
           </a>{" "}
           &amp;{" "}
           <a
-            href="https://id.linkedin.com/in/rizkiiaprm"
+            href="https://id.linkedin.com/in/rizkiiaprmn"
             target="_blank"
             rel="noreferrer"
             className="font-medium text-primary underline-offset-2 hover:underline"
