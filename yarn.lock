@@ -5696,9 +5696,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"permataops@workspace:.":
+"permata-ops@workspace:.":
   version: 0.0.0-use.local
-  resolution: "permataops@workspace:."
+  resolution: "permata-ops@workspace:."
   dependencies:
     "@base-ui/react": "npm:^1.9.0"
     "@prisma/client": "npm:^6.19.3"

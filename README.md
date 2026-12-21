@@ -26,7 +26,7 @@ Sistem manajemen operasional untuk tiket pekerjaan, teknisi, pelanggan, mitra, i
 ### 1. Masuk ke folder proyek
 
 ```bash
-cd ticketing-permata
+cd permata-ops
 ```
 
 ### 2. Install dependency
