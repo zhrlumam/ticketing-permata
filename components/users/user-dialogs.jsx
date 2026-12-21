@@ -302,7 +302,13 @@ export function CreateUserDialog({
   );
 }
 
-function EditUserForm({ user, assignableRoles, onOpenChange, onSuccess }) {
+function EditUserForm({
+  user,
+  assignableRoles,
+  canEditEmail = false,
+  onOpenChange,
+  onSuccess,
+}) {
   const [name, setName] = useState(user.name || "");
   const [email, setEmail] = useState(user.email || "");
   const [phone, setPhone] = useState(user.phone || "");
@@ -368,6 +374,11 @@ function EditUserForm({ user, assignableRoles, onOpenChange, onSuccess }) {
         htmlFor="edit-email"
         label="Email"
         required
+        hint={
+          canEditEmail
+            ? undefined
+            : "Hanya SUPER ADMIN yang dapat mengubah email pengguna."
+        }
         error={fieldErrors.email}
       >
         <Input
@@ -375,7 +386,7 @@ function EditUserForm({ user, assignableRoles, onOpenChange, onSuccess }) {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          disabled={submitting}
+          disabled={submitting || !canEditEmail}
           required
         />
       </FormField>
@@ -462,7 +473,8 @@ export function EditUserDialog({
         <DialogHeader>
           <DialogTitle>Edit Data Pengguna</DialogTitle>
           <DialogDescription>
-            Perbarui nama, email, nomor telepon, atau role pengguna.
+            Perbarui nama, nomor telepon, atau role pengguna. Email hanya dapat
+            diubah oleh SUPER ADMIN.
           </DialogDescription>
         </DialogHeader>
 
@@ -471,6 +483,7 @@ export function EditUserDialog({
             key={user.id}
             user={user}
             assignableRoles={assignableRoles}
+            canEditEmail={actorRoleName === ROLES.SUPER_ADMIN}
             onOpenChange={onOpenChange}
             onSuccess={onSuccess}
           />

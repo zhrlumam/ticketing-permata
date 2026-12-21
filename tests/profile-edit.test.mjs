@@ -50,32 +50,33 @@ async function createTempUser({ email, isActive = true, roleName }) {
 }
 
 test("pengguna role mana pun dapat memperbarui profilnya sendiri", async (t) => {
-  const existingUser = await prisma.user.findFirst({
-    select: { id: true, email: true },
-  });
-  assert.ok(existingUser, "Butuh minimal satu user di database untuk pengujian.");
-
-  await t.test("schema profil menolak email tidak valid dan menerima telepon kosong", () => {
-    const invalid = updateOwnProfileSchema.safeParse({
+  await t.test("schema profil hanya menerima nama dan telepon, menolak email", () => {
+    const withEmail = updateOwnProfileSchema.safeParse({
       name: "Nama Test",
-      email: "bukan-email",
+      email: "baru@contoh.id",
       phone: null,
     });
-    assert.equal(invalid.success, false);
+    assert.equal(withEmail.success, false);
+
+    const invalidName = updateOwnProfileSchema.safeParse({
+      name: "X",
+      phone: null,
+    });
+    assert.equal(invalidName.success, false);
 
     const valid = updateOwnProfileSchema.safeParse({
       name: "Nama Test",
-      email: " BARU@Contoh.ID ",
       phone: " ",
     });
     assert.equal(valid.success, true);
-    assert.equal(valid.data.email, "baru@contoh.id");
     assert.equal(valid.data.phone, null);
+    assert.equal("email" in valid.data, false);
   });
 
-  await t.test("teknisi dapat mengubah nama, email, dan telepon sendiri", async () => {
+  await t.test("teknisi dapat mengubah nama dan telepon, tetapi email tetap", async () => {
+    const originalEmail = `${RUN_ID.toLowerCase()}-teknisi@contoh.id`;
     const technician = await createTempUser({
-      email: `${RUN_ID.toLowerCase()}-teknisi@contoh.id`,
+      email: originalEmail,
       roleName: "TEKNISI",
     });
 
@@ -90,7 +91,7 @@ test("pengguna role mana pun dapat memperbarui profilnya sendiri", async (t) => 
     });
 
     assert.equal(updated.name, `${RUN_ID} Teknisi Baru`);
-    assert.equal(updated.email, `${RUN_ID.toLowerCase()}-teknisi-baru@contoh.id`);
+    assert.equal(updated.email, originalEmail);
     assert.equal(updated.phone, "081200001111");
 
     const stored = await prisma.user.findUnique({
@@ -99,7 +100,7 @@ test("pengguna role mana pun dapat memperbarui profilnya sendiri", async (t) => 
     });
     assert.deepEqual(stored, {
       name: `${RUN_ID} Teknisi Baru`,
-      email: `${RUN_ID.toLowerCase()}-teknisi-baru@contoh.id`,
+      email: originalEmail,
       phone: "081200001111",
     });
 
@@ -108,25 +109,6 @@ test("pengguna role mana pun dapat memperbarui profilnya sendiri", async (t) => 
       select: { id: true },
     });
     assert.ok(audit, "Audit log pembaruan profil tidak ditemukan.");
-  });
-
-  await t.test("email yang sudah dipakai pengguna lain ditolak", async () => {
-    const user = await createTempUser({
-      email: `${RUN_ID.toLowerCase()}-duplicate@contoh.id`,
-    });
-
-    await assert.rejects(
-      updateOwnProfileWithAudit({
-        actorId: user.id,
-        data: {
-          name: "Nama Test",
-          email: existingUser.email,
-          phone: null,
-        },
-        meta: {},
-      }),
-      (error) => error.statusCode === 409
-    );
   });
 
   await t.test("akun nonaktif tidak dapat memperbarui profil", async () => {
@@ -140,7 +122,6 @@ test("pengguna role mana pun dapat memperbarui profilnya sendiri", async (t) => 
         actorId: inactive.id,
         data: {
           name: "Nama Test",
-          email: `${RUN_ID.toLowerCase()}-inactive-baru@contoh.id`,
           phone: null,
         },
         meta: {},

@@ -19,7 +19,6 @@ export function EditProfileCard({ initialProfile }) {
   const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState(initialProfile?.name || "");
-  const [email, setEmail] = useState(initialProfile?.email || "");
   const [phone, setPhone] = useState(initialProfile?.phone || "");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -37,7 +36,6 @@ export function EditProfileCard({ initialProfile }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          email: email.trim(),
           phone: phone.trim() || null,
         }),
       });
@@ -61,7 +59,6 @@ export function EditProfileCard({ initialProfile }) {
 
       if (payload.data) {
         setName(payload.data.name || "");
-        setEmail(payload.data.email || "");
         setPhone(payload.data.phone || "");
       }
       toast.success(payload.message || "Profil Anda berhasil diperbarui.");
@@ -84,8 +81,8 @@ export function EditProfileCard({ initialProfile }) {
         <div>
           <CardTitle>Edit Profil Saya</CardTitle>
           <CardDescription>
-            Perbarui nama, email, dan nomor telepon akun Anda sendiri.
-            Perubahan email berlaku untuk login berikutnya.
+            Perbarui nama dan nomor telepon akun Anda sendiri. Email hanya
+            dapat diubah oleh SUPER ADMIN melalui menu Pengguna.
           </CardDescription>
         </div>
       </CardHeader>
@@ -122,19 +119,14 @@ export function EditProfileCard({ initialProfile }) {
           <FormField
             htmlFor="profile-email"
             label="Email"
-            required
-            hint="Dipakai untuk masuk ke sistem."
-            error={fieldErrors.email}
+            hint="Email tidak dapat diubah dari profil. Hubungi SUPER ADMIN melalui menu Pengguna."
           >
             <Input
               id="profile-email"
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={submitting}
-              autoComplete="email"
-              placeholder="email@perusahaan.id"
-              required
+              value={initialProfile?.email || ""}
+              disabled
+              readOnly
             />
           </FormField>
 
@@ -156,8 +148,8 @@ export function EditProfileCard({ initialProfile }) {
           </FormField>
 
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Peran dan status aktif akun hanya dapat diubah oleh administrator
-            melalui menu Pengguna.
+            Peran, status aktif, dan email akun hanya dapat diubah oleh SUPER
+            ADMIN melalui menu Pengguna.
           </p>
 
           <Button type="submit" disabled={submitting}>
