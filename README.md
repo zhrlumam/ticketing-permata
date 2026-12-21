@@ -196,6 +196,39 @@ http://localhost:3000
 | `yarn seed:users` | Seed akun pengguna awal saja dari daftar di kode |
 | `yarn bootstrap:admin` | Membuat akun SUPER ADMIN pertama secara interaktif |
 
+## Deploy dengan PM2 (VPS)
+
+`ecosystem.config.js` menjalankan Next.js mode production dalam 1 instance (`fork`) dengan nama `permata-ops`.
+
+```bash
+yarn install --immutable
+yarn prisma generate
+yarn prisma migrate deploy
+cp .env.example .env && nano .env
+yarn build
+
+pm2 start ecosystem.config.js
+pm2 save
+pm2 startup    # jalankan perintah yang dicetak agar otomatis start saat reboot
+
+pm2 logs permata-ops
+pm2 status
+```
+
+- Default bind ke `0.0.0.0` port `3000`; ubah lewat environment variable `PORT` atau `BIND_HOST`.
+- Jika memakai Nginx/Caddy sebagai reverse proxy, batasi ke loopback:
+
+```bash
+BIND_HOST=127.0.0.1 pm2 start ecosystem.config.js --update-env
+```
+
+- File `.env` dimuat otomatis oleh Next.js dari `cwd` (`__dirname`).
+- Update aplikasi:
+
+```bash
+git pull && yarn install --immutable && yarn prisma generate && yarn prisma migrate deploy && yarn build && pm2 restart permata-ops --update-env
+```
+
 ## Role
 
 - **SUPER ADMIN** — sistem, pengguna, role/permission, audit.
