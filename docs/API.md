@@ -789,7 +789,7 @@ Pedoman:
 - **Aditif:** field baru bisa ditambahkan kapan saja (mis. field tambahan pada response 200). Pemanggil harus mengabaikan field yang tidak dikenal — klien contoh sudah melakukannya.
 - **`threadId` (ditambahkan di dokumen v1.1):** field **opsional** di request `POST /send`. Request tanpa `threadId` berperilaku sama persis dengan sebelumnya (payload Telegram tanpa `message_thread_id`, key idempotency lama). Response sukses/gagal tidak berubah bentuk. Di mode WhatsApp field ini divalidasi tetapi tidak dipakai.
 - **Jangan andalkan:** teks pesan error bebas (`issues[].message`, log), urutan field JSON, atau header selain yang disebut di dokumen ini — kecuali pesan issue `threadId must be a positive integer` yang dijamin untuk validasi `threadId`.
-- **Verifikasi kontrak:** `npm test` di repo ops-notifier menjalankan unit test untuk seluruh response `POST /send` mode Telegram-only (sukses, duplikat, `502`, `504`, `400`, dsb.), dukungan `threadId` (validasi, `message_thread_id`, idempotency per topic), serta endpoint `/status`, `/qr`, `/groups`.
+- **Verifikasi kontrak:** `yarn test` di repo ops-notifier menjalankan unit test untuk seluruh response `POST /send` mode Telegram-only (sukses, duplikat, `502`, `504`, `400`, dsb.), dukungan `threadId` (validasi, `message_thread_id`, idempotency per topic), serta endpoint `/status`, `/qr`, `/groups`.
 
 ---
 

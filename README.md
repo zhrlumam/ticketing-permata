@@ -17,7 +17,7 @@ Sistem manajemen operasional untuk tiket pekerjaan, teknisi, pelanggan, mitra, i
 ## Prasyarat
 
 - Node.js 20.9 atau lebih baru
-- npm
+- Yarn 4 (aktifkan dengan `corepack enable`)
 - PostgreSQL 14 atau lebih baru
 - Database kosong bernama `ticketing_permata` (atau nama lain, sesuaikan `DATABASE_URL`)
 
@@ -32,7 +32,7 @@ cd ticketing-permata
 ### 2. Install dependency
 
 ```bash
-npm install
+yarn install
 ```
 
 ### 3. Siapkan environment
@@ -79,14 +79,14 @@ CREATE DATABASE ticketing_permata;
 Lalu jalankan:
 
 ```bash
-npx prisma generate
-npx prisma migrate deploy
+yarn prisma generate
+yarn prisma migrate deploy
 ```
 
 Untuk development yang akan membuat migration baru:
 
 ```bash
-npx prisma migrate dev
+yarn prisma migrate dev
 ```
 
 ### 5. Akun pengguna awal
@@ -123,7 +123,7 @@ Ganti password akun awal setelah login pertama. Di production, seed pengguna dit
 ### 6. Seed data inti
 
 ```bash
-npx prisma db seed
+yarn prisma db seed
 ```
 
 Perintah ini mengisi:
@@ -160,19 +160,19 @@ Script bersifat idempotent:
 Untuk seed ulang akun pengguna awal saja:
 
 ```bash
-npm run seed:users
+yarn seed:users
 ```
 
 Alternatif untuk akun SUPER ADMIN pertama:
 
 ```bash
-npm run bootstrap:admin
+yarn bootstrap:admin
 ```
 
 ### 7. Jalankan aplikasi
 
 ```bash
-npm run dev
+yarn dev
 ```
 
 Buka:
@@ -185,16 +185,16 @@ http://localhost:3000
 
 | Perintah | Fungsi |
 | --- | --- |
-| `npm run dev` | Menjalankan server pengembangan |
-| `npm run build` | Build produksi |
-| `npm run start` | Menjalankan hasil build |
-| `npm run lint` | Menjalankan ESLint |
-| `npx prisma generate` | Generate Prisma Client |
-| `npx prisma migrate deploy` | Menerapkan migration yang sudah ada |
-| `npx prisma migrate dev` | Membuat/menerapkan migration saat development |
-| `npx prisma db seed` | Seed role, permission fitur/menu, akun awal, dan master data inti |
-| `npm run seed:users` | Seed akun pengguna awal saja dari daftar di kode |
-| `npm run bootstrap:admin` | Membuat akun SUPER ADMIN pertama secara interaktif |
+| `yarn dev` | Menjalankan server pengembangan |
+| `yarn build` | Build produksi |
+| `yarn start` | Menjalankan hasil build |
+| `yarn lint` | Menjalankan ESLint |
+| `yarn prisma generate` | Generate Prisma Client |
+| `yarn prisma migrate deploy` | Menerapkan migration yang sudah ada |
+| `yarn prisma migrate dev` | Membuat/menerapkan migration saat development |
+| `yarn prisma db seed` | Seed role, permission fitur/menu, akun awal, dan master data inti |
+| `yarn seed:users` | Seed akun pengguna awal saja dari daftar di kode |
+| `yarn bootstrap:admin` | Membuat akun SUPER ADMIN pertama secara interaktif |
 
 ## Role
 
@@ -283,7 +283,7 @@ Contoh: 20 Desember 2026 – 19 Januari 2027.
 
 - Jangan commit file `.env`.
 - Gunakan `.env.example` sebagai acuan variabel environment.
-- Jalankan `npm run lint` dan `npm run build` sebelum commit.
+- Jalankan `yarn lint` dan `yarn build` sebelum commit.
 - Baca `DESIGN.md` sebelum mengubah aturan bisnis atau permission.
 - Halaman lama `/dashboard/tickets/new` sudah dihapus dan dialihkan ke `/dashboard/tickets`.
 

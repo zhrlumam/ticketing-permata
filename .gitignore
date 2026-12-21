@@ -10,6 +10,9 @@
 !.yarn/releases
 !.yarn/versions
 
+# Repo ini memakai Yarn 4 (yarn.lock); abaikan lockfile npm agar tidak tertukar.
+package-lock.json
+
 # testing
 /coverage
 

@@ -7,7 +7,7 @@ const BCRYPT_ROUNDS = 12;
 
 /**
  * Akun awal aplikasi. Data sengaja disimpan di kode seed, bukan di .env,
- * agar setup database baru cukup menjalankan `npx prisma db seed`.
+ * agar setup database baru cukup menjalankan `yarn prisma db seed`.
  * Ganti password akun awal setelah login pertama.
  */
 export const INITIAL_SEED_PASSWORD = "Permataops!23";
@@ -129,7 +129,7 @@ export async function seedUsers(prisma) {
   for (const user of configuredUsers) {
     if (!roleMap.has(user.roleName)) {
       throw new Error(
-        `Role "${user.roleName}" belum tersedia. Jalankan "npx prisma db seed" lalu ulangi.`,
+        `Role "${user.roleName}" belum tersedia. Jalankan "yarn prisma db seed" lalu ulangi.`,
       );
     }
   }

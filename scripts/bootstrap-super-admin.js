@@ -137,7 +137,7 @@ async function main() {
 
   if (!superAdminRole) {
     console.error(
-      "Gagal: Role SUPER ADMIN tidak ditemukan. Jalankan `npx prisma db seed` terlebih dahulu."
+      "Gagal: Role SUPER ADMIN tidak ditemukan. Jalankan `yarn prisma db seed` terlebih dahulu."
     );
     process.exitCode = 1;
     return;

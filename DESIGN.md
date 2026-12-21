@@ -99,7 +99,7 @@ Jangan menyelesaikan konflik dengan mengubah database atau aturan bisnis secara 
 | Authentication | Auth.js / NextAuth |
 | Password Hash | bcryptjs |
 | Validation | Zod |
-| Package Manager | npm |
+| Package Manager | Yarn 4 (Berry) |
 
 Gunakan versi aktual dari package.json sebagai acuan.
 
