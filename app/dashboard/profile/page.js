@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { logoutAction } from "@/lib/actions/auth";
+import { LogoutForm } from "@/components/auth/logout-form";
 import { requireAuth } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { PERMISSION_GROUPS, ROLES } from "@/lib/rbac-constants";
@@ -78,7 +78,7 @@ async function ProfileContent() {
         title="Profil Saya"
         description="Informasi identitas akun internal, ringkasan hak akses role, serta pembaruan profil dan password akun Anda sendiri."
         actions={
-          <form action={logoutAction} className="w-full sm:w-auto">
+          <LogoutForm className="w-full sm:w-auto">
             <Button
               type="submit"
               variant="outline"
@@ -88,7 +88,7 @@ async function ProfileContent() {
               <LogOut className="size-4" />
               Keluar dari Sistem
             </Button>
-          </form>
+          </LogoutForm>
         }
       />
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, LogOut, ShieldAlert } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { logoutAction } from "@/lib/actions/auth";
+import { LogoutForm } from "@/components/auth/logout-form";
 import { cn } from "@/lib/utils";
 
 export const metadata = {
@@ -35,7 +35,7 @@ export default function UnauthorizedPage() {
             Dashboard
           </Link>
 
-          <form action={logoutAction} className="w-full sm:w-auto">
+          <LogoutForm className="w-full sm:w-auto">
             <Button
               type="submit"
               variant="destructive"
@@ -45,7 +45,7 @@ export default function UnauthorizedPage() {
               <LogOut className="size-4" />
               Keluar
             </Button>
-          </form>
+          </LogoutForm>
         </div>
       </div>
     </main>

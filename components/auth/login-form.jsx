@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { signIn } from "next-auth/react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -13,16 +14,66 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
-import { loginAction } from "@/lib/actions/auth";
-
-const initialState = { error: null };
+import { loginSchema } from "@/lib/validations/auth";
 
 export function LoginForm({ callbackUrl = "/dashboard" }) {
-  const [state, formAction, isPending] = useActionState(
-    loginAction,
-    initialState
-  );
+  const [error, setError] = useState(null);
+  const [isPending, setIsPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (isPending) return;
+
+    setError(null);
+    const formData = new FormData(event.currentTarget);
+    const rawEmail = formData.get("email");
+    const rawPassword = formData.get("password");
+    const rememberMe = formData.get("rememberMe") === "on";
+
+    const parsed = loginSchema.safeParse({
+      email: typeof rawEmail === "string" ? rawEmail : "",
+      password: typeof rawPassword === "string" ? rawPassword : "",
+    });
+
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || "Input tidak valid.");
+      return;
+    }
+
+    setIsPending(true);
+    try {
+      const result = await signIn("credentials", {
+        email: parsed.data.email,
+        password: parsed.data.password,
+        rememberMe: rememberMe ? "true" : "false",
+        redirect: false,
+        redirectTo: callbackUrl,
+      });
+
+      if (result?.ok) {
+        // Navigasi relatif di client agar origin + port aktif (termasuk di balik NAT) tetap terbawa.
+        window.location.assign(callbackUrl);
+        return;
+      }
+
+      if (
+        result?.code === "account_inactive" ||
+        result?.error === "account_inactive"
+      ) {
+        setError(
+          "Akun Anda berstatus nonaktif. Silakan hubungi Super Admin."
+        );
+      } else if (result?.error === "CredentialsSignin") {
+        setError("Email atau password tidak sesuai.");
+      } else {
+        setError("Gagal melakukan autentikasi. Silakan coba lagi.");
+      }
+    } catch {
+      setError("Gagal melakukan autentikasi. Silakan coba lagi.");
+    }
+    setIsPending(false);
+  }
 
   return (
     <div className="surface-card w-full max-w-md overflow-hidden p-5 sm:p-7">
@@ -41,19 +92,17 @@ export function LoginForm({ callbackUrl = "/dashboard" }) {
         </p>
       </div>
 
-      {state?.error ? (
+      {error ? (
         <div
           role="alert"
           className="mb-4 flex items-start gap-2.5 rounded-xl border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <span>{state.error}</span>
+          <span>{error}</span>
         </div>
       ) : null}
 
-      <form action={formAction} className="space-y-4">
-        <input type="hidden" name="callbackUrl" value={callbackUrl} />
-
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <label
             htmlFor="email"

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronDown, LogOut, Shield, User } from "lucide-react";
 import { RoleBadge } from "@/components/shared/status-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
-import { logoutAction } from "@/lib/actions/auth";
+import { LogoutForm } from "@/components/auth/logout-form";
 import { cn } from "@/lib/utils";
 
 export function ProfileDropdown({ user }) {
@@ -114,7 +114,7 @@ export function ProfileDropdown({ user }) {
           </div>
 
           <div className="border-t border-border p-1.5">
-            <form action={logoutAction}>
+            <LogoutForm>
               <button
                 type="submit"
                 role="menuitem"
@@ -123,7 +123,7 @@ export function ProfileDropdown({ user }) {
                 <LogOut className="size-4" />
                 Keluar dari Sistem
               </button>
-            </form>
+            </LogoutForm>
           </div>
         </div>
       ) : null}

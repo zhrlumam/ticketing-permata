@@ -30,7 +30,7 @@ import { BrandIdentity } from "@/components/shared/brand-identity";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
-import { logoutAction } from "@/lib/actions/auth";
+import { LogoutForm } from "@/components/auth/logout-form";
 import { cn } from "@/lib/utils";
 
 const ICONS = {
@@ -287,7 +287,7 @@ export function SidebarContent({
           ) : null}
         </Link>
 
-        <form action={logoutAction}>
+        <LogoutForm>
           <Button
             type="submit"
             variant="outline"
@@ -301,7 +301,7 @@ export function SidebarContent({
             <LogOut className="size-4" />
             {!collapsed ? <span>Keluar</span> : null}
           </Button>
-        </form>
+        </LogoutForm>
       </div>
     </div>
   );
