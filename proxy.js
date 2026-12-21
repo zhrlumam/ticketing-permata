@@ -62,6 +62,8 @@ export default auth((req) => {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // Endpoint Auth.js (/api/auth/*) tidak perlu melewati middleware auth;
+    // mencegah pemanggilan getSession ganda yang menulis ulang cookie CSRF.
+    "/((?!api/auth|_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

@@ -51,7 +51,7 @@ export function LoginForm({ callbackUrl = "/dashboard" }) {
         redirectTo: callbackUrl,
       });
 
-      if (result?.ok) {
+      if (result?.ok && !result?.error) {
         // Navigasi relatif di client agar origin + port aktif (termasuk di balik NAT) tetap terbawa.
         window.location.assign(callbackUrl);
         return;
@@ -66,6 +66,14 @@ export function LoginForm({ callbackUrl = "/dashboard" }) {
         );
       } else if (result?.error === "CredentialsSignin") {
         setError("Email atau password tidak sesuai.");
+      } else if (result?.error === "MissingCSRF") {
+        setError(
+          "Sesi login kedaluwarsa. Muat ulang halaman lalu coba lagi."
+        );
+      } else if (result?.error === "Configuration") {
+        setError(
+          "Konfigurasi autentikasi server bermasalah. Hubungi administrator."
+        );
       } else {
         setError("Gagal melakukan autentikasi. Silakan coba lagi.");
       }
