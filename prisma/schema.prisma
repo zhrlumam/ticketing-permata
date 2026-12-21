@@ -134,6 +134,7 @@ model User {
   networkPoints         NetworkPoint[]
   nocDailyReports       NocDailyReport[] @relation("NocDailyReportCreator")
   nocActivities         NocActivity[]    @relation("NocActivityCreator")
+  nocReportAttachments  NocReportAttachment[] @relation("NocReportAttachmentUploader")
 
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
@@ -1110,6 +1111,7 @@ model NocDailyReport {
   id              String   @id @default(uuid()) @db.Uuid
   workDescription String
   ipAddresses     String[] @default([])
+  networkEntries  Json?
   devices         String[] @default([])
   revisionNote    String?
 
@@ -1119,9 +1121,31 @@ model NocDailyReport {
   createdById String @db.Uuid
   createdBy   User   @relation("NocDailyReportCreator", fields: [createdById], references: [id], onDelete: Cascade)
 
+  attachments NocReportAttachment[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([activityId])
   @@index([createdById])
+}
+
+model NocReportAttachment {
+  id          String   @id @default(uuid()) @db.Uuid
+  fileName    String
+  mimeType    String
+  fileSize    Int
+  storagePath String
+  caption     String?
+
+  reportId String         @db.Uuid
+  report   NocDailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  uploadedById String? @db.Uuid
+  uploadedBy   User?   @relation("NocReportAttachmentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([reportId])
+  @@index([uploadedById])
 }

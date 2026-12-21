@@ -177,7 +177,7 @@ export function UnitsClient({
 
       <InventorySubNav />
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard
           title="Total Satuan"
           value={units.length}
@@ -195,8 +195,8 @@ export function UnitsClient({
       </section>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex-1 sm:max-w-md">
+        <div className="flex flex-col gap-2.5 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
+          <div className="min-w-0 flex-1 sm:max-w-md">
             <SearchInput
               value={search}
               onChange={(e) => {
@@ -212,7 +212,7 @@ export function UnitsClient({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <EntriesSelector
               value={limit}
               disabled={loading}
@@ -226,7 +226,7 @@ export function UnitsClient({
               variant="outline"
               onClick={() => refresh()}
               disabled={loading}
-              className="w-full sm:w-auto"
+              className="flex-1 sm:flex-none"
             >
               <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
               Muat Ulang
@@ -272,7 +272,7 @@ export function UnitsClient({
               {paged.map((unit) => (
                 <div key={unit.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-stat text-sm font-semibold text-foreground">
                         {unit.name}
                       </p>
@@ -288,23 +288,24 @@ export function UnitsClient({
                     <Badge variant="outline">
                       {unit.itemsCount} material
                     </Badge>
-                    {canManageInventory || canDeleteInventory ? (
-                      <div className="flex gap-2">
-                        {canManageInventory ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setEditTarget(unit)}
-                          >
-                            <Pencil className="size-3.5" />
-                            Edit
-                          </Button>
-                        ) : null}
-                        {renderDeleteButton(unit, "sm")}
-                      </div>
-                    ) : null}
                   </div>
+                  {canManageInventory || canDeleteInventory ? (
+                    <div className="flex items-center gap-2 border-t border-border/60 pt-2.5">
+                      {canManageInventory ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 sm:flex-none"
+                          onClick={() => setEditTarget(unit)}
+                        >
+                          <Pencil className="size-3.5" />
+                          Edit
+                        </Button>
+                      ) : null}
+                      {renderDeleteButton(unit, "sm")}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>

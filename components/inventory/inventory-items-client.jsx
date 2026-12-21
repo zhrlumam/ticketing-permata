@@ -259,11 +259,12 @@ export function InventoryItemsClient({
         title="Data Material & Stok"
         description="Sumber utama material yang digunakan teknisi di lapangan. Stok tersimpan per gudang dan berkurang otomatis saat tiket DONE."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             {canMutateInventory ? (
               <Button
                 type="button"
                 variant="outline"
+                className="w-full sm:w-auto"
                 onClick={() => setMutationTargetItemId("")}
               >
                 <ArrowLeftRight className="size-4" />
@@ -271,7 +272,11 @@ export function InventoryItemsClient({
               </Button>
             ) : null}
             {canManageInventory ? (
-              <Button type="button" onClick={() => setCreateOpen(true)}>
+              <Button
+                type="button"
+                className="w-full sm:w-auto"
+                onClick={() => setCreateOpen(true)}
+              >
                 <Plus className="size-4" />
                 Tambah Material
               </Button>
@@ -282,7 +287,7 @@ export function InventoryItemsClient({
 
       <InventorySubNav roleName={roleName} />
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           title="Total Material"
           value={summary.totalItems ?? summary.total ?? 0}
@@ -330,8 +335,9 @@ export function InventoryItemsClient({
             }}
           />
         </div>
-        <div className="grid gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
+        <div className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
           <SearchInput
+            className="col-span-2 lg:col-span-1"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -346,6 +352,7 @@ export function InventoryItemsClient({
           />
 
           <SearchableCombobox
+            className="col-span-1"
             value={categoryId}
             onChange={(val) => {
               setCategoryId(val || "all");
@@ -358,6 +365,7 @@ export function InventoryItemsClient({
           />
 
           <SearchableCombobox
+            className="col-span-1"
             value={locationId}
             onChange={(val) => {
               setLocationId(val || "all");
@@ -370,6 +378,7 @@ export function InventoryItemsClient({
           />
 
           <FilterDropdown
+            className="col-span-1"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
@@ -388,7 +397,7 @@ export function InventoryItemsClient({
             variant="outline"
             onClick={() => refreshAll()}
             disabled={loading}
-            className="w-full"
+            className="col-span-1 w-full"
           >
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
             Muat Ulang
@@ -494,12 +503,13 @@ export function InventoryItemsClient({
                   {canMutateInventory ||
                   canManageInventory ||
                   canDeleteInventory ? (
-                    <div className="flex flex-wrap items-center justify-end gap-2">
+                    <div className="grid grid-cols-2 gap-2 border-t border-border/60 pt-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
                       {canMutateInventory ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
+                          className="w-full sm:w-auto"
                           onClick={() => setMutationTargetItemId(item.id)}
                         >
                           <ArrowLeftRight className="size-3.5" />
@@ -512,6 +522,7 @@ export function InventoryItemsClient({
                             type="button"
                             variant="outline"
                             size="sm"
+                            className="w-full sm:w-auto"
                             onClick={() => setSafetyTarget(item)}
                           >
                             <ShieldAlert className="size-3.5" />
@@ -521,6 +532,7 @@ export function InventoryItemsClient({
                             type="button"
                             variant="outline"
                             size="sm"
+                            className="w-full sm:w-auto"
                             onClick={() => setEditTarget(item)}
                           >
                             <Pencil className="size-3.5" />
@@ -533,6 +545,7 @@ export function InventoryItemsClient({
                           type="button"
                           variant="destructive"
                           size="sm"
+                          className="w-full sm:w-auto"
                           onClick={() => {
                             setDeleteError("");
                             setDeleteTarget(item);

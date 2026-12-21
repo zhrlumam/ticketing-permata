@@ -151,7 +151,15 @@ export function NocFormClient({
         ...(activity.reports || []).flatMap((report) => [
           report.workDescription,
           ...(report.ipAddresses || []),
+          ...(report.networkEntries || []).flatMap((entry) => [
+            entry?.type,
+            entry?.value,
+            entry?.subnet,
+            entry?.gateway,
+            entry?.note,
+          ]),
           ...(report.devices || []),
+          ...(report.attachments || []).map((attachment) => attachment?.caption),
           report.revisionNote,
         ]),
       ]
@@ -355,7 +363,11 @@ export function NocFormClient({
         }
         actions={
           canManage ? (
-            <Button type="button" onClick={openCreateActivityDialog}>
+            <Button
+              type="button"
+              onClick={openCreateActivityDialog}
+              className="w-full sm:w-auto"
+            >
               <Plus className="size-4" />
               Tambah Kegiatan
             </Button>
@@ -412,7 +424,131 @@ export function NocFormClient({
               className="py-10"
             />
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              <div className="divide-y divide-border md:hidden">
+                {filteredActivities.map((activity) => (
+                  <div key={activity.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                          <span className="font-medium">
+                            {formatReportDate(activity.activityDate)}
+                          </span>
+                          {activity.createdByName ? (
+                            <>
+                              <span aria-hidden="true">•</span>
+                              <span className="truncate">
+                                {activity.createdByName}
+                              </span>
+                            </>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 break-words text-sm font-semibold leading-snug text-foreground">
+                          {activity.title}
+                        </p>
+                        {activity.description ? (
+                          <p className="mt-1 line-clamp-2 whitespace-pre-line break-words text-xs text-muted-foreground">
+                            {activity.description}
+                          </p>
+                        ) : null}
+                      </div>
+                      {canManage ? (
+                        <span className="inline-flex shrink-0 items-center gap-1.5">
+                          <select
+                            value={activity.status || "BERLANGSUNG"}
+                            disabled={
+                              updatingStatusId === activity.id ||
+                              savingActivity ||
+                              deleting
+                            }
+                            onChange={(e) =>
+                              handleStatusChange(activity, e.target.value)
+                            }
+                            aria-label={`Ubah status ${activity.title}`}
+                            title="Ubah status langsung"
+                            className="h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-[11px] font-medium text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {STATUS_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                          {updatingStatusId === activity.id ? (
+                            <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                          ) : null}
+                        </span>
+                      ) : (
+                        <Badge
+                          variant={getStatusMeta(activity.status).variant}
+                          className="shrink-0"
+                        >
+                          {getStatusMeta(activity.status).label}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
+                      <span className="inline-flex min-w-0 items-start gap-1">
+                        <MapPin className="mt-0.5 size-3.5 shrink-0" />
+                        <span className="break-words">
+                          {activity.location || "Tanpa lokasi"}
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <ListChecks className="size-3.5 shrink-0" />
+                        {activity.reportCount ??
+                          activity.reports?.length ??
+                          0}{" "}
+                        pekerjaan
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/dashboard/noc-form/${activity.id}`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "h-10 min-w-0 flex-1 rounded-xl"
+                        )}
+                      >
+                        <ClipboardList className="size-3.5" />
+                        Lihat Detail
+                      </Link>
+                      {canManage ? (
+                        <>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="outline"
+                            onClick={() => handleStartEditActivity(activity)}
+                            disabled={savingActivity || deleting}
+                            aria-label="Edit kegiatan NOC"
+                            title="Edit kegiatan"
+                            className="size-10 rounded-xl"
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="outline"
+                            onClick={() => setDeletingActivity(activity)}
+                            disabled={savingActivity || deleting}
+                            aria-label="Hapus kegiatan NOC"
+                            title="Hapus kegiatan"
+                            className="size-10 rounded-xl text-danger hover:bg-danger-soft hover:text-danger"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto md:block">
               <Table className="min-w-[860px]">
                 <TableHeader>
                   <TableRow>
@@ -541,7 +677,8 @@ export function NocFormClient({
                   ))}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

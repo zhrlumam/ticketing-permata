@@ -229,7 +229,7 @@ export function UsersClient({
       />
 
       {/* Ringkasan Pengguna */}
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           title="Total Pengguna"
           value={summary.total}
@@ -245,6 +245,7 @@ export function UsersClient({
           tone="success"
         />
         <StatCard
+          className="col-span-2 sm:col-span-1"
           title="Akun Nonaktif"
           value={summary.inactive}
           subtitle="Akses masuk dinonaktifkan sementara"
@@ -255,8 +256,8 @@ export function UsersClient({
 
       {/* Tabel & Filter Pengguna */}
       <Card className="overflow-hidden">
-        <div className="grid gap-3 border-b border-border bg-muted/25 p-4 sm:grid-cols-12 sm:px-6">
-          <div className="flex items-center sm:col-span-12">
+        <div className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-12 sm:gap-3 sm:px-6">
+          <div className="order-1 col-span-1 flex min-w-0 items-center sm:order-none sm:col-span-12">
             <EntriesSelector
               value={limit}
               disabled={loading}
@@ -273,7 +274,7 @@ export function UsersClient({
             />
           </div>
 
-          <div className="sm:col-span-5">
+          <div className="order-3 col-span-2 min-w-0 sm:order-none sm:col-span-5">
             <SearchInput
               value={search}
               onChange={(e) => {
@@ -289,7 +290,7 @@ export function UsersClient({
             />
           </div>
 
-          <div className="sm:col-span-3">
+          <div className="order-4 col-span-1 min-w-0 sm:order-none sm:col-span-3">
             <FilterDropdown
               value={roleId}
               onChange={(e) => {
@@ -301,7 +302,7 @@ export function UsersClient({
             />
           </div>
 
-          <div className="sm:col-span-2">
+          <div className="order-5 col-span-1 min-w-0 sm:order-none sm:col-span-2">
             <FilterDropdown
               value={status}
               onChange={(e) => {
@@ -313,7 +314,7 @@ export function UsersClient({
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 sm:col-span-2">
+          <div className="order-2 col-span-1 flex items-center justify-end gap-2 sm:order-none sm:col-span-2">
             {hasActiveFilters ? (
               <Button
                 type="button"
@@ -418,7 +419,7 @@ export function UsersClient({
                       <StatusBadge isActive={item.isActive} />
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
                       <RoleBadge roleName={item.role?.name} />
                       <span>
                         {item.phone || "Tanpa telepon"} ·{" "}
@@ -426,12 +427,12 @@ export function UsersClient({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="grid grid-cols-2 gap-2 border-t border-border/60 pt-2.5 sm:flex sm:flex-wrap sm:items-center">
                       <Link
                         href={`/dashboard/users/${item.id}`}
                         className={cn(
                           buttonVariants({ variant: "outline", size: "sm" }),
-                          "gap-1"
+                          "w-full justify-center gap-1 sm:w-auto"
                         )}
                       >
                         <Eye className="size-3.5" />
@@ -444,6 +445,7 @@ export function UsersClient({
                             type="button"
                             variant="outline"
                             size="sm"
+                            className="w-full justify-center sm:w-auto"
                             onClick={() => setEditTarget(item)}
                           >
                             <Pencil className="size-3.5" />
@@ -453,6 +455,7 @@ export function UsersClient({
                             type="button"
                             variant="outline"
                             size="sm"
+                            className="w-full justify-center sm:w-auto"
                             onClick={() => setAvatarTarget(item)}
                           >
                             <Camera className="size-3.5" />
@@ -462,6 +465,7 @@ export function UsersClient({
                             type="button"
                             variant="outline"
                             size="sm"
+                            className="w-full justify-center sm:w-auto"
                             onClick={() => setResetTarget(item)}
                           >
                             <KeyRound className="size-3.5" />
@@ -471,6 +475,7 @@ export function UsersClient({
                             type="button"
                             variant={item.isActive ? "destructive" : "outline"}
                             size="sm"
+                            className="col-span-2 w-full justify-center sm:col-span-1 sm:w-auto"
                             disabled={isSelf && item.isActive}
                             onClick={() => setStatusTarget(item)}
                           >

@@ -140,7 +140,7 @@ export function AreasClient({ initialAreas, canManageAreas }) {
         }
       />
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard
           title="Total Area"
           value={areas.length}
@@ -158,12 +158,12 @@ export function AreasClient({ initialAreas, canManageAreas }) {
       </section>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/25 p-4 sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
+          <div className="order-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:order-none sm:gap-2 sm:text-sm">
             <span>Show</span>
             <FilterDropdown
               ariaLabel="Jumlah data per halaman"
-              className="w-20"
+              className="w-16 sm:w-20"
               value={String(limit)}
               onChange={(e) => {
                 setLimit(Number(e.target.value));
@@ -178,7 +178,7 @@ export function AreasClient({ initialAreas, canManageAreas }) {
             />
             <span>entries</span>
           </div>
-          <div className="flex-1 sm:max-w-md">
+          <div className="order-3 col-span-2 min-w-0 flex-1 sm:order-none sm:max-w-md">
             <SearchInput
               value={search}
               onChange={(e) => {
@@ -199,7 +199,7 @@ export function AreasClient({ initialAreas, canManageAreas }) {
             variant="outline"
             onClick={() => refresh()}
             disabled={loading}
-            className="w-full sm:w-auto"
+            className="order-2 col-span-1 w-full sm:order-none sm:w-auto"
           >
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
             Muat Ulang
@@ -252,7 +252,7 @@ export function AreasClient({ initialAreas, canManageAreas }) {
                         {area.name}
                       </p>
                     </div>
-                    <Badge variant="secondary">
+                    <Badge variant="secondary" className="shrink-0">
                       {area.resellersCount} reseller
                     </Badge>
                   </div>
@@ -260,11 +260,12 @@ export function AreasClient({ initialAreas, canManageAreas }) {
                     {area.customersCount} pelanggan terhubung
                   </p>
                   {canManageAreas ? (
-                    <div className="flex justify-end gap-2">
+                    <div className="flex items-center gap-2 border-t border-border/60 pt-2.5">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="flex-1 sm:flex-none"
                         onClick={() => setEditTarget(area)}
                       >
                         <Pencil className="size-3.5" />

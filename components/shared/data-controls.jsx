@@ -61,14 +61,19 @@ export function EntriesSelector({
   className,
 }) {
   return (
-    <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}>
+    <div
+      className={cn(
+        "flex items-center gap-1.5 text-xs text-muted-foreground sm:gap-2 sm:text-sm",
+        className
+      )}
+    >
       <span>Show</span>
       <FilterDropdown
         value={String(value)}
         onChange={(e) => onChange(Number(e.target.value))}
         ariaLabel="Jumlah data per halaman"
         disabled={disabled}
-        className="w-20"
+        className="w-16 sm:w-20"
         options={options}
       />
       <span>entries</span>
@@ -165,21 +170,36 @@ export function Pagination({
       )}
     >
       {limit ? (
-        <span>
-          Showing{" "}
-          <strong className="font-semibold text-foreground">
-            {startEntry.toLocaleString("en-US")}
-          </strong>{" "}
-          to{" "}
-          <strong className="font-semibold text-foreground">
-            {endEntry.toLocaleString("en-US")}
-          </strong>{" "}
-          of{" "}
-          <strong className="font-semibold text-foreground">
-            {totalItems.toLocaleString("en-US")}
-          </strong>{" "}
-          entries
-        </span>
+        <>
+          <span className="sm:hidden">
+            <strong className="font-semibold text-foreground">
+              {startEntry.toLocaleString("id-ID")}
+            </strong>
+            {"–"}
+            <strong className="font-semibold text-foreground">
+              {endEntry.toLocaleString("id-ID")}
+            </strong>{" "}
+            dari{" "}
+            <strong className="font-semibold text-foreground">
+              {totalItems.toLocaleString("id-ID")}
+            </strong>
+          </span>
+          <span className="hidden sm:inline">
+            Showing{" "}
+            <strong className="font-semibold text-foreground">
+              {startEntry.toLocaleString("en-US")}
+            </strong>{" "}
+            to{" "}
+            <strong className="font-semibold text-foreground">
+              {endEntry.toLocaleString("en-US")}
+            </strong>{" "}
+            of{" "}
+            <strong className="font-semibold text-foreground">
+              {totalItems.toLocaleString("en-US")}
+            </strong>{" "}
+            entries
+          </span>
+        </>
       ) : (
         <span>
           <strong className="font-semibold text-foreground">{currentCount}</strong>{" "}

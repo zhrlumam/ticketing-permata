@@ -283,7 +283,7 @@ export function ServiceItemsClient({
         }
       />
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           title="Total Layanan"
           value={items.length}
@@ -299,6 +299,7 @@ export function ServiceItemsClient({
           tone="success"
         />
         <StatCard
+          className="col-span-2 sm:col-span-1"
           title="Jenis Terisi"
           value={`${usedTypes}/4`}
           subtitle="Maintenance, Laporan Khusus, Instalasi, Terminasi"
@@ -308,12 +309,12 @@ export function ServiceItemsClient({
       </section>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/25 p-4 sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
+          <div className="order-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:order-none sm:gap-2 sm:text-sm">
             <span>Show</span>
             <FilterDropdown
               ariaLabel="Jumlah data per halaman"
-              className="w-20"
+              className="w-16 sm:w-20"
               value={String(limit)}
               onChange={(e) => {
                 setLimit(Number(e.target.value));
@@ -328,8 +329,8 @@ export function ServiceItemsClient({
             />
             <span>entries</span>
           </div>
-          <div className="flex flex-1 flex-col gap-3 sm:max-w-2xl sm:flex-row sm:items-center">
-            <div className="flex-1">
+          <div className="order-3 col-span-2 flex min-w-0 flex-1 flex-col gap-2.5 sm:order-none sm:max-w-2xl sm:flex-row sm:items-center sm:gap-3">
+            <div className="min-w-0 flex-1">
               <SearchInput
                 value={search}
                 onChange={(e) => {
@@ -364,7 +365,7 @@ export function ServiceItemsClient({
             variant="outline"
             onClick={() => refresh()}
             disabled={loading}
-            className="w-full sm:w-auto"
+            className="order-2 col-span-1 w-full sm:order-none sm:w-auto"
           >
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
             Muat Ulang
@@ -407,7 +408,7 @@ export function ServiceItemsClient({
               {paginated.map((item) => (
                 <div key={item.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground">
                         {item.name}
                       </p>
@@ -430,11 +431,12 @@ export function ServiceItemsClient({
                     />
                   </div>
                   {canManageServiceItems ? (
-                    <div className="flex justify-end gap-2">
+                    <div className="flex items-center gap-2 border-t border-border/60 pt-2.5">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="flex-1 sm:flex-none"
                         onClick={() => setEditTarget(item)}
                       >
                         <Pencil className="size-3.5" />

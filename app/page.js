@@ -358,7 +358,23 @@ export default function LandingPage() {
           </nav>
         </div>
         <p className="mx-auto max-w-6xl px-4 pb-2 text-[11px] text-muted-foreground sm:px-6">
-          develop moch zuhrul umam &amp; Rizki Agung Permana
+          <a
+            href="https://zuhrulumamdev.vercel.app/"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Moch Zuhrul Umam
+          </a>{" "}
+          &amp;{" "}
+          <a
+            href="https://id.linkedin.com/in/rizkiiaprm"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Rizki Agung Permana
+          </a>
         </p>
       </footer>
     </div>

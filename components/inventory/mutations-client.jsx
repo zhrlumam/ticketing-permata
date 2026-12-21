@@ -258,8 +258,9 @@ export function MutationsClient({
             }}
           />
         </div>
-        <div className="grid gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
+        <div className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
           <SearchInput
+            className="col-span-2 lg:col-span-1"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -274,6 +275,7 @@ export function MutationsClient({
           />
 
           <FilterDropdown
+            className="col-span-1"
             value={type}
             onChange={(e) => {
               setType(e.target.value);
@@ -284,6 +286,7 @@ export function MutationsClient({
           />
 
           <SearchableCombobox
+            className="col-span-1"
             value={itemId}
             onChange={(val) => {
               setItemId(val || "all");
@@ -296,6 +299,7 @@ export function MutationsClient({
           />
 
           <SearchableCombobox
+            className="col-span-1"
             value={locationId}
             onChange={(val) => {
               setLocationId(val || "all");
@@ -312,7 +316,7 @@ export function MutationsClient({
             variant="outline"
             onClick={() => refreshAll()}
             disabled={loading}
-            className="w-full"
+            className="col-span-1 w-full"
           >
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
             Muat Ulang

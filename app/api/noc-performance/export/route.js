@@ -283,7 +283,7 @@ export async function GET(request) {
           "Nama / Uraian Pekerjaan",
           "Kegiatan",
           "NOC",
-          "Jumlah IP",
+          "Jumlah IP / VLAN",
           "Jumlah Perangkat",
           "Catatan",
         ],

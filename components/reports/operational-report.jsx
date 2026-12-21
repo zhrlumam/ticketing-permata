@@ -63,7 +63,88 @@ function TotalRow({ children }) {
   );
 }
 
-function PaginatedTable({ header, rows, renderRow, totalRow, tableClassName }) {
+function MobileRow({ index, title, badge, children }) {
+  return (
+    <div className="space-y-2 px-4 py-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-1.5">
+          {typeof index === "number" ? (
+            <span className="mt-px shrink-0 font-stat text-[11px] text-muted-foreground">
+              {index + 1}.
+            </span>
+          ) : null}
+          <p className="min-w-0 break-words text-xs font-semibold text-foreground">
+            {title}
+          </p>
+        </div>
+        {badge ? (
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-stat text-[10px] font-semibold text-muted-foreground">
+            {badge}
+          </span>
+        ) : null}
+      </div>
+      {children ? <div className="space-y-1.5">{children}</div> : null}
+    </div>
+  );
+}
+
+function MobileField({ label, value, strong = false }) {
+  return (
+    <div className="flex items-start justify-between gap-3 text-[11px]">
+      <span className="min-w-0 text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          "shrink-0 text-right font-stat text-foreground",
+          strong && "font-semibold"
+        )}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function MobileBreakdown({ items }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5">
+      {items.map((item, index) => (
+        <div
+          key={`${item.label}-${index}`}
+          className="flex items-center justify-between gap-2 text-[11px]"
+        >
+          <dt className="min-w-0 truncate text-muted-foreground">
+            {item.label}
+          </dt>
+          <dd className="shrink-0 font-stat font-semibold text-foreground">
+            {item.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function MobileTotal({ label = "Total", value, breakdown }) {
+  return (
+    <div className="space-y-2 bg-muted/40 px-4 py-3 md:hidden">
+      <div className="flex items-center justify-between gap-3 text-xs font-semibold text-foreground">
+        <span>{label}</span>
+        <span className="shrink-0 font-stat">{value}</span>
+      </div>
+      {breakdown ? <MobileBreakdown items={breakdown} /> : null}
+    </div>
+  );
+}
+
+function PaginatedTable({
+  header,
+  rows,
+  renderRow,
+  totalRow,
+  tableClassName,
+  renderMobileRow,
+  mobileTotal,
+}) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const totalPages = Math.max(Math.ceil(rows.length / pageSize), 1);
@@ -73,7 +154,7 @@ function PaginatedTable({ header, rows, renderRow, totalRow, tableClassName }) {
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="hidden overflow-x-auto md:block">
         <Table className={tableClassName}>
           <TableHeader>{header}</TableHeader>
           <TableBody>
@@ -82,6 +163,14 @@ function PaginatedTable({ header, rows, renderRow, totalRow, tableClassName }) {
           </TableBody>
         </Table>
       </div>
+      {renderMobileRow ? (
+        <div className="divide-y divide-border md:hidden">
+          {pagedRows.map((row, index) =>
+            renderMobileRow(row, start + index)
+          )}
+          {mobileTotal}
+        </div>
+      ) : null}
       <div className="border-t border-border px-4 py-3 sm:px-5">
         <TablePagination
           total={rows.length}
@@ -320,7 +409,7 @@ function FeeSalesCard({ schedule, totalFee }) {
             Fee sales per tiket instalasi berdasarkan kecepatan paket.
           </p>
         </div>
-        <div className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2 text-right">
+        <div className="w-full rounded-xl border border-border/70 bg-muted/20 px-3 py-2 text-left sm:w-auto sm:text-right">
           <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
             Total Fee Sales
           </p>
@@ -330,7 +419,7 @@ function FeeSalesCard({ schedule, totalFee }) {
         </div>
       </CardHeader>
       <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
           {schedule.map((item) => (
             <li
               key={item.speedMbps}
@@ -399,6 +488,21 @@ function InstalasiSection({ data }) {
               </TableCell>
             </TotalRow>
           }
+          renderMobileRow={(row, index) => (
+            <MobileRow key={row.name} index={index} title={row.name}>
+              <MobileField label="Jumlah tiket" value={formatNumber(row.count)} />
+              <MobileField
+                label="Total fee"
+                value={formatRupiah(row.totalFee)}
+                strong
+              />
+            </MobileRow>
+          )}
+          mobileTotal={
+            <MobileTotal
+              value={`${formatNumber(data.salesTotal)} tiket · ${formatRupiah(data.salesTotalFee)}`}
+            />
+          }
         />
       </TableCard>
 
@@ -450,6 +554,29 @@ function InstalasiSection({ data }) {
                 </TableCell>
               </TotalRow>
             }
+            renderMobileRow={(row, index) => (
+              <MobileRow
+                key={row.name}
+                index={index}
+                title={row.name}
+                badge={`${formatNumber(row.count)} tiket`}
+              >
+                <MobileField
+                  label="Fee per tiket"
+                  value={row.fee ? formatRupiah(row.fee) : "-"}
+                />
+                <MobileField
+                  label="Total fee"
+                  value={formatRupiah(row.totalFee)}
+                  strong
+                />
+              </MobileRow>
+            )}
+            mobileTotal={
+              <MobileTotal
+                value={`${formatNumber(data.packageTotal)} tiket · ${formatRupiah(data.packageTotalFee)}`}
+              />
+            }
           />
         </TableCard>
 
@@ -481,6 +608,17 @@ function InstalasiSection({ data }) {
                   {formatNumber(data.statusTotal)}
                 </TableCell>
               </TotalRow>
+            }
+            renderMobileRow={(row, index) => (
+              <MobileRow
+                key={row.name}
+                index={index}
+                title={row.name}
+                badge={`${formatNumber(row.count)} tiket`}
+              />
+            )}
+            mobileTotal={
+              <MobileTotal value={`${formatNumber(data.statusTotal)} tiket`} />
             }
           />
         </TableCard>
@@ -527,6 +665,17 @@ function LaporanKhususSection({ data }) {
                 {formatNumber(data.total)}
               </TableCell>
             </TotalRow>
+          }
+          renderMobileRow={(row, index) => (
+            <MobileRow
+              key={row.name}
+              index={index}
+              title={row.name}
+              badge={`${formatNumber(row.count)} laporan`}
+            />
+          )}
+          mobileTotal={
+            <MobileTotal value={`${formatNumber(data.total)} laporan`} />
           }
         />
       </TableCard>
@@ -588,6 +737,32 @@ function LaporanKhususSection({ data }) {
                 </TableCell>
               ))}
             </TotalRow>
+          }
+          renderMobileRow={(row, index) => (
+            <MobileRow
+              key={row.id}
+              index={index}
+              title={row.name}
+              badge={`${formatNumber(row.total)} laporan`}
+            >
+              {data.types.length > 0 ? (
+                <MobileBreakdown
+                  items={data.types.map((type) => ({
+                    label: type.name,
+                    value: formatNumber(row.counts[type.name] || 0),
+                  }))}
+                />
+              ) : null}
+            </MobileRow>
+          )}
+          mobileTotal={
+            <MobileTotal
+              value={`${formatNumber(data.mitraTotal.total)} laporan`}
+              breakdown={data.types.map((type) => ({
+                label: type.name,
+                value: formatNumber(data.mitraTotal.counts[type.name] || 0),
+              }))}
+            />
           }
         />
       </TableCard>
@@ -663,6 +838,41 @@ function GangguanSection({ data }) {
               ))}
             </TotalRow>
           }
+          renderMobileRow={(row, index) => (
+            <MobileRow
+              key={row.name}
+              index={index}
+              title={row.name}
+              badge={`${formatNumber(row.count)} gangguan`}
+            >
+              <MobileBreakdown
+                items={data.mitraColumns.map((column, columnIndex) => ({
+                  label:
+                    column.name === "Tanpa Mitra"
+                      ? column.name
+                      : `Mitra ${column.name}`,
+                  value: formatNumber(row.byMitra[columnIndex] || 0),
+                }))}
+              />
+            </MobileRow>
+          )}
+          mobileTotal={
+            <MobileTotal
+              value={`${formatNumber(data.total)} gangguan`}
+              breakdown={data.mitraColumns.map((column, index) => ({
+                label:
+                  column.name === "Tanpa Mitra"
+                    ? column.name
+                    : `Mitra ${column.name}`,
+                value: formatNumber(
+                  data.types.reduce(
+                    (sum, row) => sum + (row.byMitra[index] || 0),
+                    0
+                  )
+                ),
+              }))}
+            />
+          }
         />
       </TableCard>
 
@@ -714,6 +924,28 @@ function GangguanSection({ data }) {
                 </TableCell>
               </TotalRow>
             }
+            renderMobileRow={(row, index) => (
+              <MobileRow key={row.id} index={index} title={row.name}>
+                <MobileField
+                  label="Gangguan"
+                  value={formatNumber(row.gangguan)}
+                  strong
+                />
+                <MobileField
+                  label="Pelanggan"
+                  value={formatNumber(row.customers)}
+                />
+                <MobileField
+                  label="Persentase"
+                  value={row.percentageLabel}
+                />
+              </MobileRow>
+            )}
+            mobileTotal={
+              <MobileTotal
+                value={`${formatNumber(data.mitraTotal.gangguan)} gangguan · ${data.mitraTotal.percentageLabel}`}
+              />
+            }
           />
         </TableCard>
 
@@ -745,6 +977,19 @@ function GangguanSection({ data }) {
                   {formatNumber(data.categoryTotal)}
                 </TableCell>
               </TotalRow>
+            }
+            renderMobileRow={(row, index) => (
+              <MobileRow
+                key={row.key}
+                index={index}
+                title={row.name}
+                badge={`${formatNumber(row.count)} gangguan`}
+              />
+            )}
+            mobileTotal={
+              <MobileTotal
+                value={`${formatNumber(data.categoryTotal)} gangguan`}
+              />
             }
           />
         </TableCard>
@@ -789,6 +1034,17 @@ function TerminasiSection({ data }) {
             </TableCell>
           </TotalRow>
         }
+        renderMobileRow={(row, index) => (
+          <MobileRow
+            key={row.name}
+            index={index}
+            title={row.name}
+            badge={`${formatNumber(row.count)} terminasi`}
+          />
+        )}
+        mobileTotal={
+          <MobileTotal value={`${formatNumber(data.total)} terminasi`} />
+        }
       />
     </TableCard>
   );
@@ -816,7 +1072,8 @@ export function OperationalReport({ report, periodOptions, canExport }) {
             <a
               href={exportHref}
               className={cn(
-                buttonVariants({ variant: "default", size: "default" })
+                buttonVariants({ variant: "default", size: "default" }),
+                "w-full justify-center sm:w-auto"
               )}
             >
               <Download className="size-4" />
@@ -843,7 +1100,7 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               id="operational-period"
               name="period"
               defaultValue={report.periodKey}
-              className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+              className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 sm:h-10"
             >
               {periodOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -853,11 +1110,12 @@ export function OperationalReport({ report, periodOptions, canExport }) {
             </select>
           </div>
 
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
             <button
               type="submit"
               className={cn(
-                buttonVariants({ variant: "default", size: "default" })
+                buttonVariants({ variant: "default", size: "default" }),
+                "h-11 w-full justify-center sm:h-10 sm:w-auto"
               )}
             >
               Terapkan
@@ -865,7 +1123,8 @@ export function OperationalReport({ report, periodOptions, canExport }) {
             <Link
               href="/dashboard/reports/operational"
               className={cn(
-                buttonVariants({ variant: "outline", size: "default" })
+                buttonVariants({ variant: "outline", size: "default" }),
+                "h-11 w-full justify-center sm:h-10 sm:w-auto"
               )}
             >
               Reset
@@ -874,13 +1133,14 @@ export function OperationalReport({ report, periodOptions, canExport }) {
         </form>
 
         <CardContent className="space-y-4 p-4 sm:p-5">
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               title="Total Tiket Selesai"
               value={formatNumber(report.summary.totalTickets)}
               subtitle="Seluruh jenis tiket DONE"
               icon={Ticket}
               tone="primary"
+              className="p-3.5 sm:p-5"
             />
             <StatCard
               title="Instalasi Baru"
@@ -888,6 +1148,7 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               subtitle={`${formatNumber(report.summary.mitraCount)} mitra reseller`}
               icon={Package}
               tone="sky"
+              className="p-3.5 sm:p-5"
             />
             <StatCard
               title="Laporan Khusus"
@@ -895,6 +1156,7 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               subtitle="Seluruh jenis laporan khusus"
               icon={ClipboardList}
               tone="purple"
+              className="p-3.5 sm:p-5"
             />
             <StatCard
               title="Gangguan"
@@ -902,10 +1164,11 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               subtitle="Tiket maintenance selesai"
               icon={AlertTriangle}
               tone="warning"
+              className="p-3.5 sm:p-5"
             />
           </section>
 
-          <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-muted/30 p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/30 p-1 sm:flex sm:flex-wrap">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -916,17 +1179,19 @@ export function OperationalReport({ report, periodOptions, canExport }) {
                   onClick={() => setActiveTab(tab.id)}
                   aria-pressed={active}
                   className={cn(
-                    "flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition",
+                    "flex min-w-0 items-center justify-between gap-1.5 rounded-lg px-2.5 py-2.5 text-left text-[11px] font-semibold transition sm:justify-start sm:gap-2 sm:px-3 sm:py-2 sm:text-xs",
                     active
                       ? "bg-card text-primary shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  <Icon className="size-3.5" />
-                  {tab.label}
+                  <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                    <Icon className="size-3.5 shrink-0" />
+                    <span className="truncate">{tab.label}</span>
+                  </span>
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.5 font-stat text-[10px]",
+                      "shrink-0 rounded-full px-1.5 py-0.5 font-stat text-[10px]",
                       active
                         ? "bg-brand-soft text-primary"
                         : "bg-muted text-muted-foreground"

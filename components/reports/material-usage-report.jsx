@@ -76,7 +76,7 @@ function ResellerMaterialSection({ summary }) {
           />
         ) : (
           <>
-            <div className="overflow-x-auto border-b border-border">
+            <div className="hidden overflow-x-auto border-b border-border md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -116,6 +116,34 @@ function ResellerMaterialSection({ summary }) {
               </Table>
             </div>
 
+            <div className="divide-y divide-border border-b border-border md:hidden">
+              {resellers.map((reseller) => (
+                <div key={reseller.key} className="space-y-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 text-sm font-semibold text-foreground">
+                      {reseller.name}
+                    </p>
+                    <Badge variant="secondary" className="shrink-0">
+                      {reseller.ticketCount} tiket
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {reseller.lineCount} baris pemakaian
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {reseller.items.map((item) => (
+                      <Badge key={item.key} variant="outline">
+                        {item.name} · {item.quantityLabel} {item.unit}
+                        {item.returnedTotal > 0
+                          ? ` (retur ${item.returnedLabel})`
+                          : ""}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <div className="p-4 sm:p-5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Matriks Material × Reseller
@@ -124,7 +152,7 @@ function ResellerMaterialSection({ summary }) {
                 Angka bersih setelah dikurangi retur yang terhubung ke
                 pemakaian reseller tersebut.
               </p>
-              <div className="mt-2 overflow-x-auto">
+              <div className="mt-2 hidden overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -193,6 +221,77 @@ function ResellerMaterialSection({ summary }) {
                   </TableBody>
                 </Table>
               </div>
+
+              <div className="mt-2 space-y-2 md:hidden">
+                {materials.map((material) => (
+                  <div
+                    key={material.key}
+                    className="rounded-xl border border-border bg-background/60 p-3 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 font-semibold text-foreground">
+                        <span className="font-stat mr-1 text-primary">
+                          {material.code || "-"}
+                        </span>
+                        {material.name}
+                        <span className="ml-1 font-normal text-muted-foreground">
+                          ({material.unit})
+                        </span>
+                      </p>
+                      <span className="font-stat shrink-0 font-semibold">
+                        {material.totalLabel}
+                      </span>
+                    </div>
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                      {resellerColumns.map((column) => (
+                        <div
+                          key={column.key}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <dt className="min-w-0 truncate text-muted-foreground">
+                            {column.name}
+                          </dt>
+                          <dd className="font-stat font-medium">
+                            {material.byReseller[column.key] ?? "-"}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ))}
+                <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs">
+                  <div className="flex items-start justify-between gap-2 font-semibold">
+                    <span>Total</span>
+                    <span className="font-stat text-right">
+                      {totals.totalByUnit
+                        .map((entry) => `${entry.totalLabel} ${entry.unit}`)
+                        .join(" · ") || "-"}
+                    </span>
+                  </div>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                    {resellerColumns.map((column) => {
+                      const reseller = resellers.find(
+                        (item) => item.key === column.key
+                      );
+                      return (
+                        <div
+                          key={column.key}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <dt className="min-w-0 truncate text-muted-foreground">
+                            {column.name}
+                          </dt>
+                          <dd className="font-stat text-right font-medium">
+                            {reseller?.totalByUnit
+                              .map((entry) => `${entry.totalLabel} ${entry.unit}`)
+                              .join(" · ") || "-"}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </div>
+              </div>
             </div>
           </>
         )}
@@ -241,7 +340,7 @@ export function MaterialUsageReport({
         />
 
         <CardContent className="space-y-4 p-4 sm:p-5">
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard
               title="Pemakaian Material"
               value={summary.usageCount}

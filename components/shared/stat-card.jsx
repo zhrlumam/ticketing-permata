@@ -39,11 +39,13 @@ export function StatCard({
   const style = TONE_STYLES[tone] || TONE_STYLES.primary;
 
   return (
-    <div className={cn("surface-card min-w-0 p-4 sm:p-5", className)}>
-      <div className="flex items-start justify-between gap-3">
+    <div className={cn("surface-card min-w-0 p-3.5 sm:p-5", className)}>
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{title}</p>
-          <p className="font-stat mt-1.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          <p className="text-[11px] leading-snug font-medium text-muted-foreground sm:text-xs">
+            {title}
+          </p>
+          <p className="font-stat mt-1.5 text-lg font-semibold tracking-tight text-foreground sm:text-2xl">
             {value}
           </p>
         </div>
@@ -51,7 +53,7 @@ export function StatCard({
         {Icon ? (
           <div
             className={cn(
-              "flex size-9 shrink-0 items-center justify-center rounded-xl",
+              "flex size-8 shrink-0 items-center justify-center rounded-xl sm:size-9",
               style.iconWrap
             )}
           >

@@ -141,8 +141,8 @@ export function LocationsClient({
       <InventorySubNav roleName={roleName} />
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex-1 sm:max-w-md">
+        <div className="flex flex-col gap-2.5 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
+          <div className="min-w-0 flex-1 sm:max-w-md">
             <SearchInput
               value={search}
               onChange={(e) => {
@@ -158,7 +158,7 @@ export function LocationsClient({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <EntriesSelector
               value={limit}
               disabled={loading}
@@ -172,7 +172,7 @@ export function LocationsClient({
               variant="outline"
               onClick={() => refresh()}
               disabled={loading}
-              className="w-full sm:w-auto"
+              className="flex-1 sm:flex-none"
             >
               <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
               Muat Ulang
@@ -212,7 +212,7 @@ export function LocationsClient({
               {paged.map((loc) => (
                 <div key={loc.id} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-stat text-xs font-semibold text-primary">
                         {loc.code || "Tanpa Kode"}
                       </p>
@@ -227,52 +227,52 @@ export function LocationsClient({
                       {loc.description}
                     </p>
                   ) : null}
-                  <div className="flex flex-wrap items-start justify-between gap-2 pt-1">
-                    <div className="flex min-w-0 flex-wrap gap-1.5">
-                      <Badge
-                        variant={loc.type === "RESELLER" ? "secondary" : "outline"}
-                      >
-                        {loc.typeLabel || (loc.type === "RESELLER" ? "Reseller" : "Kantor")}
-                        {loc.type === "RESELLER" && loc.resellerName
-                          ? `: ${loc.resellerName}`
-                          : ""}
-                      </Badge>
-                      <Badge variant="outline">
-                        {loc.type === "RESELLER"
-                          ? "Tanpa saldo stok"
-                          : `${loc.balancesCount} material tersimpan`}
-                      </Badge>
-                    </div>
-                    {canManageInventory || canDeleteInventory ? (
-                      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                        {canManageInventory ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setEditTarget(loc)}
-                          >
-                            <Pencil className="size-3.5" />
-                            Edit
-                          </Button>
-                        ) : null}
-                        {canDeleteInventory ? (
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => {
-                              setDeleteError("");
-                              setDeleteTarget(loc);
-                            }}
-                          >
-                            <Trash2 className="size-3.5" />
-                            Hapus
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
+                  <div className="flex min-w-0 flex-wrap gap-1.5">
+                    <Badge
+                      variant={loc.type === "RESELLER" ? "secondary" : "outline"}
+                    >
+                      {loc.typeLabel || (loc.type === "RESELLER" ? "Reseller" : "Kantor")}
+                      {loc.type === "RESELLER" && loc.resellerName
+                        ? `: ${loc.resellerName}`
+                        : ""}
+                    </Badge>
+                    <Badge variant="outline">
+                      {loc.type === "RESELLER"
+                        ? "Tanpa saldo stok"
+                        : `${loc.balancesCount} material tersimpan`}
+                    </Badge>
                   </div>
+                  {canManageInventory || canDeleteInventory ? (
+                    <div className="flex items-center gap-2 border-t border-border/60 pt-2.5">
+                      {canManageInventory ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 sm:flex-none"
+                          onClick={() => setEditTarget(loc)}
+                        >
+                          <Pencil className="size-3.5" />
+                          Edit
+                        </Button>
+                      ) : null}
+                      {canDeleteInventory ? (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          className="flex-1 sm:flex-none"
+                          onClick={() => {
+                            setDeleteError("");
+                            setDeleteTarget(loc);
+                          }}
+                        >
+                          <Trash2 className="size-3.5" />
+                          Hapus
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>

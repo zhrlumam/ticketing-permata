@@ -230,7 +230,7 @@ function BreakdownTable({ title, description, rows, badge, showDelta = false }) 
         {badge ? <Badge variant="outline">{badge}</Badge> : null}
       </CardHeader>
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
+        <div className="hidden overflow-x-auto md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -298,6 +298,66 @@ function BreakdownTable({ title, description, rows, badge, showDelta = false }) 
               ) : null}
             </TableBody>
           </Table>
+        </div>
+
+        <div className="divide-y divide-border md:hidden">
+          {rows.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+              Belum ada data.
+            </p>
+          ) : (
+            rows.map((row, index) => (
+              <div key={row.name} className="space-y-2 p-4 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 font-semibold text-foreground">
+                    <span className="font-stat mr-1.5 text-muted-foreground">
+                      {index + 1}.
+                    </span>
+                    {row.name}
+                  </p>
+                  <span className="font-stat shrink-0 font-semibold text-foreground">
+                    {formatRupiah(row.total)}
+                  </span>
+                </div>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Pelanggan</dt>
+                    <dd className="font-stat">{formatNumber(row.count)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Kontribusi</dt>
+                    <dd className="font-stat">
+                      {total > 0
+                        ? formatPercent((row.total / total) * 100)
+                        : "0,00%"}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Rata-rata</dt>
+                    <dd className="font-stat">
+                      {row.count > 0
+                        ? formatRupiah(Math.round(row.total / row.count))
+                        : "—"}
+                    </dd>
+                  </div>
+                  {hasDelta ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-muted-foreground">Δ</dt>
+                      <dd>
+                        <DeltaCell row={row} />
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </div>
+            ))
+          )}
+          {rows.length > 0 ? (
+            <div className="flex items-center justify-between gap-2 bg-muted/40 p-4 text-xs font-semibold">
+              <span>Total</span>
+              <span className="font-stat">{formatRupiah(total)}</span>
+            </div>
+          ) : null}
         </div>
       </CardContent>
     </Card>
@@ -372,7 +432,7 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
   }
 
   const inputClass =
-    "h-10 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15";
+    "h-11 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 sm:h-10";
 
   function formatFileSize(bytes) {
     if (!bytes) return "0 KB";
@@ -397,8 +457,8 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <div className="w-full space-y-1.5 sm:w-52 sm:shrink-0">
+        <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3">
+          <div className="col-span-2 w-full space-y-1.5 sm:w-52 sm:shrink-0">
             <label htmlFor="revenue-period-upload" className="block text-[11px] font-semibold">
               Periode Omset
             </label>
@@ -410,7 +470,7 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
               className={inputClass}
             />
           </div>
-          <div className="w-full min-w-0 flex-1 space-y-1.5 sm:max-w-md">
+          <div className="col-span-2 w-full min-w-0 flex-1 space-y-1.5 sm:max-w-md">
             <span className="block text-[11px] font-semibold">
               File Excel (.xlsx)
             </span>
@@ -422,14 +482,14 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
               onChange={(event) => setFile(event.target.files?.[0] || null)}
               className="hidden"
             />
-            <div className="flex h-10 items-center gap-2">
+            <div className="flex min-h-11 items-center gap-2 sm:min-h-0">
               <button
                 type="button"
                 disabled={isUploading}
                 onClick={() => fileInputRef.current?.click()}
                 className={cn(
                   buttonVariants({ variant: "outline", size: "default" }),
-                  "h-10 shrink-0 gap-2 px-4"
+                  "h-11 shrink-0 gap-2 px-4 sm:h-10"
                 )}
               >
                 <FileUp className="size-4" />
@@ -465,7 +525,7 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
             disabled={isUploading}
             className={cn(
               buttonVariants({ variant: "default", size: "default" }),
-              "h-10 shrink-0 gap-2 px-4 disabled:cursor-not-allowed disabled:opacity-60"
+              "col-span-2 h-11 w-full shrink-0 gap-2 px-4 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10 sm:w-auto"
             )}
           >
             <Upload className="size-4" />
@@ -554,13 +614,15 @@ function paginateRows(rows, page, limit) {
 
 function TableToolbar({ limit, onLimitChange, query, onQueryChange, placeholder, ariaLabel }) {
   return (
-    <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <div className="grid grid-cols-2 items-center gap-2 border-b border-border bg-muted/25 p-3.5 sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
       <EntriesSelector
         value={limit}
         onChange={(value) => onLimitChange(value)}
       />
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">Search:</span>
+      <div className="col-span-1 flex min-w-0 items-center gap-2">
+        <span className="hidden text-sm text-muted-foreground sm:inline">
+          Search:
+        </span>
         <SearchInput
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
@@ -629,7 +691,8 @@ function RevenueEntriesTable({ entries, periodLabel }) {
               : "Tidak ada pelanggan yang cocok dengan pencarian."}
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -676,6 +739,40 @@ function RevenueEntriesTable({ entries, periodLabel }) {
               </TableBody>
             </Table>
           </div>
+
+          <div className="divide-y divide-border md:hidden">
+            {visible.map((entry, index) => (
+              <div
+                key={`${entry.rowNumber}-${index}`}
+                className="space-y-1.5 p-4 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 font-semibold text-foreground">
+                    {entry.customerName}
+                    {entry.isDuplicateUsername ? (
+                      <Badge variant="outline" className="ml-2 align-middle">
+                        Dobel
+                      </Badge>
+                    ) : null}
+                  </p>
+                  <span className="font-stat shrink-0 font-semibold text-foreground">
+                    {formatRupiah(entry.amount)}
+                  </span>
+                </div>
+                <p className="font-stat text-muted-foreground">
+                  {entry.username || "-"}
+                </p>
+                <div className="flex flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                  <span>{entry.resellerName}</span>
+                  <span>·</span>
+                  <span>{entry.packageName || "-"}</span>
+                  <span>·</span>
+                  <span>{entry.areaCode || "Tanpa Data"}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
         )}
         <Pagination
           page={effectivePage}
@@ -806,7 +903,7 @@ function CustomerComparisonCard({ comparison, periodLabel }) {
           </p>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -888,6 +985,70 @@ function CustomerComparisonCard({ comparison, periodLabel }) {
                 </TableBody>
               </Table>
             </div>
+
+            <div className="divide-y divide-border md:hidden">
+              {visible.map((customer, index) => {
+                const contact = resolveWhatsappContact(customer.phone);
+                return (
+                  <div
+                    key={`${customer.username || customer.customerName}-${index}`}
+                    className="space-y-2 p-4 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-foreground">
+                          {customer.customerName}
+                        </p>
+                        <p className="font-stat text-muted-foreground">
+                          {customer.username || "-"}
+                        </p>
+                      </div>
+                      <span className="font-stat shrink-0 font-semibold text-warning">
+                        {formatRupiah(customer.amount)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                      <span>{customer.resellerName}</span>
+                      <span>·</span>
+                      <span>{customer.areaCode}</span>
+                      <span>·</span>
+                      <span>{customer.packageName || "-"}</span>
+                    </div>
+                    <div>
+                      <p className="font-stat text-foreground">
+                        {contact.phone || "—"}
+                      </p>
+                      {contact.status !== "valid" ? (
+                        <p className="mt-0.5 text-[11px] font-medium text-warning">
+                          {contact.message}
+                        </p>
+                      ) : null}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 w-full justify-center gap-1.5 whitespace-nowrap px-3 text-xs sm:h-8"
+                      disabled={contact.status !== "valid"}
+                      title={
+                        contact.status === "valid"
+                          ? undefined
+                          : contact.message
+                      }
+                      onClick={() => {
+                        setWhatsappTarget(customer);
+                        setWhatsappMessage(
+                          buildPaymentReminderMessage(customer.customerName)
+                        );
+                      }}
+                    >
+                      <WhatsAppIcon className="size-3.5 shrink-0" />
+                      Tagih via WhatsApp
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
           </>
         )}
         <Pagination
@@ -912,7 +1073,7 @@ function CustomerComparisonCard({ comparison, periodLabel }) {
   );
 }
 
-function DeletePeriodButton({ periodKey, periodLabel, entryCount, totalAmount }) {
+function DeletePeriodButton({ periodKey, periodLabel, entryCount, totalAmount, className }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -946,7 +1107,10 @@ function DeletePeriodButton({ periodKey, periodLabel, entryCount, totalAmount })
       <button
         type="button"
         onClick={() => setConfirmOpen(true)}
-        className={cn(buttonVariants({ variant: "destructive", size: "default" }))}
+        className={cn(
+          buttonVariants({ variant: "destructive", size: "default" }),
+          className
+        )}
       >
         <Trash2 className="size-4" />
         Hapus Periode
@@ -989,7 +1153,13 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
         }
         actions={
           canExport && exportHref ? (
-            <a href={exportHref} className={cn(buttonVariants({ variant: "default", size: "default" }))}>
+            <a
+              href={exportHref}
+              className={cn(
+                buttonVariants({ variant: "default", size: "default" }),
+                "w-full justify-center sm:w-auto"
+              )}
+            >
               <Download className="size-4" />
               Export Excel
             </a>
@@ -1009,9 +1179,9 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
             <form
               method="get"
               action="/dashboard/reports/revenue"
-              className="flex flex-col gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-end sm:px-5"
+              className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
             >
-              <div className="w-full space-y-1 sm:w-auto sm:min-w-52">
+              <div className="col-span-2 w-full space-y-1 sm:w-auto sm:min-w-52">
                 <label htmlFor="revenue-period" className="block text-[11px] font-semibold">
                   Periode Omset
                 </label>
@@ -1019,7 +1189,7 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
                   id="revenue-period"
                   name="period"
                   defaultValue={report.periodKey}
-                  className="h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                  className="h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 sm:h-10"
                 >
                   {report.periodOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -1028,16 +1198,22 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
                   ))}
                 </select>
               </div>
-              <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className="col-span-2 grid grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
                 <button
                   type="submit"
-                  className={cn(buttonVariants({ variant: "default", size: "default" }))}
+                  className={cn(
+                    buttonVariants({ variant: "default", size: "default" }),
+                    "w-full sm:w-auto"
+                  )}
                 >
                   Terapkan
                 </button>
                 <Link
                   href="/dashboard/reports/revenue"
-                  className={cn(buttonVariants({ variant: "outline", size: "default" }))}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "default" }),
+                    "w-full sm:w-auto"
+                  )}
                 >
                   Reset
                 </Link>
@@ -1047,16 +1223,17 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
                     periodLabel={report.periodLabel}
                     entryCount={report.summary.entryCount}
                     totalAmount={report.summary.totalAmount}
+                    className="col-span-2 w-full sm:col-span-1 sm:w-auto"
                   />
                 ) : null}
               </div>
-              <p className="text-xs text-muted-foreground sm:ml-auto">
+              <p className="col-span-2 text-xs text-muted-foreground sm:ml-auto">
                 {report.import.fileName} · oleh {report.import.uploadedByName}
               </p>
             </form>
 
             <CardContent className="space-y-4 p-4 sm:p-5">
-              <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 <StatCard
                   title="Total Omset"
                   value={formatRupiah(report.summary.totalAmount)}

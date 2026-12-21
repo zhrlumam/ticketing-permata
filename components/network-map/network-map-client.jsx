@@ -771,11 +771,11 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
             Upload file KML/KMZ jalur untuk menampilkannya, gambar jalur baru, atau tambah titik / ODP.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={locateMe}>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={locateMe}>
             <Crosshair className="size-4" /> Posisi saya
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={toggleMapFocus}>
+          <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={toggleMapFocus}>
             {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             {isFullscreen ? "Keluar fokus" : "Fokus peta"}
           </Button>
@@ -784,7 +784,7 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
 
       {/* Tab peta: satu tab untuk setiap peta yang telah diunggah dan disimpan. */}
       <div className="rounded-xl border bg-card p-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div
             role="tablist"
             aria-label="Daftar peta jaringan"
@@ -854,6 +854,7 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
               size="sm"
               disabled={uploading || routesUnavailable}
               onClick={() => fileInputRef.current?.click()}
+              className="w-full sm:w-auto"
             >
               {uploading ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -885,7 +886,7 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
 
       <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
         {/* Panel kiri */}
-        <div className="flex max-h-[78vh] flex-col gap-4 overflow-y-auto pr-1">
+        <div className="order-2 flex min-w-0 flex-col gap-4 pr-1 lg:order-none lg:max-h-[78vh] lg:overflow-y-auto">
           <div className="rounded-xl border p-3">
             <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Cari jalur / titik
@@ -986,7 +987,7 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
           {canManage ? (
             <>
           <div className="rounded-xl border p-3">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold">
                 <Pencil className="size-4" /> Gambar jalur baru
               </h2>
@@ -1063,7 +1064,7 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
           </div>
 
           <div className="rounded-xl border p-3">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold">
                 <MapPin className="size-4" /> Tambah titik / ODP
               </h2>
@@ -1326,7 +1327,7 @@ export function NetworkMapClient({ initialRoutes, initialFiles = [], initialPoin
         {/* Peta */}
         <div
           ref={mapWrapRef}
-          className="relative min-h-[55vh] overflow-hidden rounded-xl border bg-background lg:min-h-0 [&:fullscreen]:h-full [&:fullscreen]:min-h-full [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
+          className="relative order-1 h-[55vh] min-h-[320px] overflow-hidden rounded-xl border bg-background lg:order-none lg:h-auto lg:min-h-0 [&:fullscreen]:h-full [&:fullscreen]:min-h-full [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
         >
           {!mapReady ? (
             <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-muted/60 text-sm text-muted-foreground">

@@ -135,8 +135,8 @@ export function CategoriesClient({
       <InventorySubNav />
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex-1 sm:max-w-md">
+        <div className="flex flex-col gap-2.5 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
+          <div className="min-w-0 flex-1 sm:max-w-md">
             <SearchInput
               value={search}
               onChange={(e) => {
@@ -152,7 +152,7 @@ export function CategoriesClient({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <EntriesSelector
               value={limit}
               disabled={loading}
@@ -166,7 +166,7 @@ export function CategoriesClient({
               variant="outline"
               onClick={() => refresh()}
               disabled={loading}
-              className="w-full sm:w-auto"
+              className="flex-1 sm:flex-none"
             >
               <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
               Muat Ulang
@@ -218,7 +218,9 @@ export function CategoriesClient({
                         </p>
                       </div>
                     </div>
-                    <Badge variant="secondary">{cat.itemsCount} item</Badge>
+                    <Badge variant="secondary" className="shrink-0">
+                      {cat.itemsCount} item
+                    </Badge>
                   </div>
                   {cat.description ? (
                     <p className="text-xs text-muted-foreground">
@@ -226,12 +228,13 @@ export function CategoriesClient({
                     </p>
                   ) : null}
                   {canManageInventory || canDeleteInventory ? (
-                    <div className="flex justify-end gap-2">
+                    <div className="flex items-center gap-2 border-t border-border/60 pt-2.5">
                       {canManageInventory ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
+                          className="flex-1 sm:flex-none"
                           onClick={() => setEditTarget(cat)}
                         >
                           <Pencil className="size-3.5" />
@@ -243,6 +246,7 @@ export function CategoriesClient({
                           type="button"
                           variant="destructive"
                           size="sm"
+                          className="flex-1 sm:flex-none"
                           onClick={() => {
                             setDeleteError("");
                             setDeleteTarget(cat);

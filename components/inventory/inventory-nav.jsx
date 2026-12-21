@@ -50,7 +50,7 @@ export function InventorySubNav({ roleName }) {
   return (
     <nav
       aria-label="Navigasi modul inventory"
-      className="flex flex-wrap items-center gap-2 border-b border-border pb-3"
+      className="grid grid-cols-2 gap-2 border-b border-border pb-3 sm:flex sm:flex-wrap sm:items-center"
     >
       {visibleTabs.map((tab) => {
         const Icon = tab.icon;
@@ -64,14 +64,14 @@ export function InventorySubNav({ roleName }) {
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition sm:text-sm",
+              "inline-flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition last:col-span-2 sm:px-3.5 sm:text-sm sm:last:col-span-1",
               active
                 ? "bg-primary text-primary-foreground"
                 : "border border-border bg-card text-foreground hover:border-primary/40 hover:bg-brand-soft/40"
             )}
           >
             <Icon className="size-4 shrink-0" />
-            <span>{tab.label}</span>
+            <span className="truncate">{tab.label}</span>
           </Link>
         );
       })}

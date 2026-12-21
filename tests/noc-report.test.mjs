@@ -208,3 +208,128 @@ test("validasi pekerjaan NOC: kegiatan wajib dipilih, uraian wajib, banyak IP & 
     false
   );
 });
+
+test("validasi entri jaringan dinamis: IP Address dan VLAN dengan keterangan", () => {
+  const parsed = createNocReportSchema.parse({
+    activityId: ACTIVITY_ID,
+    workDescription: "Konfigurasi VLAN dan IP",
+    networkEntries: [
+      { type: "VLAN", value: "  VLAN 513  ", note: "  VLAN Lab Komputer  " },
+      { type: "IP", value: "10.20.0.5/24", note: "IP Gateway" },
+      { type: "IP", value: "10.20.0.5/24", note: "duplikat" },
+      { type: "VLAN", value: "", note: "kosong" },
+    ],
+  });
+
+  assert.deepEqual(parsed.networkEntries, [
+    {
+      type: "VLAN",
+      value: "VLAN 513",
+      subnet: null,
+      gateway: null,
+      note: "VLAN Lab Komputer",
+    },
+    {
+      type: "IP",
+      value: "10.20.0.5/24",
+      subnet: null,
+      gateway: null,
+      note: "IP Gateway",
+    },
+  ]);
+
+  assert.equal(
+    createNocReportSchema.safeParse({
+      activityId: ACTIVITY_ID,
+      workDescription: "Konfigurasi",
+      networkEntries: [{ type: "IP", value: "bukan-ip" }],
+    }).success,
+    false
+  );
+
+  assert.equal(
+    createNocReportSchema.safeParse({
+      activityId: ACTIVITY_ID,
+      workDescription: "Konfigurasi",
+      networkEntries: [{ type: "VLAN", value: "VLAN 513" }],
+    }).success,
+    true
+  );
+
+  const withSubnetGateway = createNocReportSchema.parse({
+    activityId: ACTIVITY_ID,
+    workDescription: "Penambahan IP Address",
+    networkEntries: [
+      {
+        type: "IP",
+        value: "10.20.0.5",
+        subnet: "/24",
+        gateway: "10.20.0.1",
+        note: "IP Siswa",
+      },
+      {
+        type: "IP",
+        value: "10.20.0.6",
+        subnet: "255.255.255.0",
+        gateway: "10.20.0.1",
+      },
+    ],
+  });
+  assert.deepEqual(withSubnetGateway.networkEntries[0], {
+    type: "IP",
+    value: "10.20.0.5",
+    subnet: "/24",
+    gateway: "10.20.0.1",
+    note: "IP Siswa",
+  });
+
+  assert.equal(
+    createNocReportSchema.safeParse({
+      activityId: ACTIVITY_ID,
+      workDescription: "Konfigurasi",
+      networkEntries: [
+        { type: "IP", value: "10.20.0.5", subnet: "999.999.999.999" },
+      ],
+    }).success,
+    false
+  );
+
+  assert.equal(
+    createNocReportSchema.safeParse({
+      activityId: ACTIVITY_ID,
+      workDescription: "Konfigurasi",
+      networkEntries: [
+        { type: "IP", value: "10.20.0.5", gateway: "bukan-gateway" },
+      ],
+    }).success,
+    false
+  );
+
+  const customType = createNocReportSchema.parse({
+    activityId: ACTIVITY_ID,
+    workDescription: "Pemasangan Subnet dan Gateway",
+    networkEntries: [
+      { type: "  Subnet  ", value: "255.255.255.0", note: "Netmask" },
+      { type: "Gateway", value: "10.20.0.1", note: "Gateway utama" },
+      { type: "Lainnya", value: "ODP-PMT-01", note: "ODP depan sekolah" },
+    ],
+  });
+  assert.deepEqual(customType.networkEntries[0], {
+    type: "Subnet",
+    value: "255.255.255.0",
+    subnet: null,
+    gateway: null,
+    note: "Netmask",
+  });
+  assert.equal(customType.networkEntries[1].type, "Gateway");
+  assert.equal(customType.networkEntries[2].type, "Lainnya");
+
+  assert.equal(
+    createNocReportSchema.safeParse({
+      activityId: ACTIVITY_ID,
+      workDescription: "Konfigurasi",
+      networkEntries: [{ type: "IP Address", value: "bukan-ip" }],
+    }).success,
+    false
+  );
+});

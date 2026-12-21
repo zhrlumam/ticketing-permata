@@ -92,7 +92,7 @@ function buildExportHref(recap, resellerFilter = "ALL") {
 }
 
 const inputClass =
-  "h-10 w-full cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15";
+  "h-11 w-full min-w-0 cursor-pointer rounded-xl border border-input bg-card px-3 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 sm:h-10";
 
 // Bilah geser horizontal pada tabel lebar disembunyikan; konten tetap
 // bisa digeser dengan sentuhan/trackpad bila melebihi lebar layar.
@@ -121,7 +121,7 @@ function SubmissionsSection({
     <Card className="overflow-hidden">
       <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
       <CardContent className="p-0">
-        <div className={`overflow-x-auto ${NO_SCROLLBAR}`}>
+        <div className={`hidden overflow-x-auto md:block ${NO_SCROLLBAR}`}>
           <table className="w-full min-w-[640px] text-left text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/30 text-muted-foreground">
@@ -179,6 +179,79 @@ function SubmissionsSection({
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div className="divide-y divide-border md:hidden">
+          {submissions.map((s) => (
+            <div key={s.id} className="space-y-2.5 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">
+                    {RECAP_TYPES[s.type] || s.type}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{s.periodLabel}</p>
+                </div>
+                <span className="font-stat shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                  {s.total} tiket
+                </span>
+              </div>
+              <dl className="space-y-1 text-xs">
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="shrink-0 text-muted-foreground">Tanggal Tiket</dt>
+                  <dd className="text-right font-semibold text-foreground">
+                    {formatTicketRange(s.dateFrom, s.dateTo)}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="shrink-0 text-muted-foreground">Disubmit oleh</dt>
+                  <dd className="text-right text-foreground">{s.submittedByName}</dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="shrink-0 text-muted-foreground">Waktu Kirim</dt>
+                  <dd className="text-right text-foreground">
+                    {formatSubmittedAt(s.submittedAt)}
+                  </dd>
+                </div>
+              </dl>
+              <div className="grid grid-cols-2 gap-2 border-t border-border/60 pt-2.5 sm:flex sm:flex-wrap sm:items-center">
+                <Link
+                  href={`/dashboard/reports/recap?submission=${s.id}`}
+                  className={cn(
+                    buttonVariants({ variant: "default", size: "sm" }),
+                    "w-full justify-center sm:w-auto"
+                  )}
+                >
+                  <Eye className="size-3.5" />
+                  Lihat Rekap
+                </Link>
+                {canExport ? (
+                  <a
+                    href={`/api/reports/recap/export?submission=${s.id}`}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "w-full justify-center sm:w-auto"
+                    )}
+                  >
+                    <Download className="size-3.5" />
+                    Excel
+                  </a>
+                ) : null}
+                {onDeleteRequest && canDeleteSubmission?.(s) ? (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteRequest(s)}
+                    className={cn(
+                      buttonVariants({ variant: "destructive", size: "sm" }),
+                      "w-full justify-center sm:w-auto"
+                    )}
+                  >
+                    <Trash2 className="size-3.5" />
+                    Hapus
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ))}
         </div>
       </CardContent>
     </Card>
@@ -519,9 +592,9 @@ export function PeriodRecap({
           <form
             method="get"
             action="/dashboard/reports/recap"
-            className="flex flex-col gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-end sm:px-5"
+            className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
           >
-            <div className="w-full space-y-1 sm:w-auto sm:min-w-52">
+            <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-52">
               <label htmlFor="recap-list-period" className="block text-[11px] font-semibold">Periode</label>
               <select id="recap-list-period" name="period" defaultValue={listPeriodKey} className={inputClass}>
                 <option value="all">Semua Periode</option>
@@ -530,7 +603,7 @@ export function PeriodRecap({
                 ))}
               </select>
             </div>
-            <div className="w-full space-y-1 sm:w-auto sm:min-w-52">
+            <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-52">
               <label htmlFor="recap-list-type" className="block text-[11px] font-semibold">Jenis Tiket</label>
               <select id="recap-list-type" name="type" defaultValue={listType} className={inputClass}>
                 {TYPE_OPTIONS.map((o) => (
@@ -538,7 +611,13 @@ export function PeriodRecap({
                 ))}
               </select>
             </div>
-            <button type="submit" className={cn(buttonVariants({ variant: "default", size: "default" }))}>
+            <button
+              type="submit"
+              className={cn(
+                buttonVariants({ variant: "default", size: "default" }),
+                "col-span-2 w-full sm:w-auto"
+              )}
+            >
               Terapkan
             </button>
           </form>
@@ -648,11 +727,14 @@ export function PeriodRecap({
             : `Detail tiket ${typeLabel(recap.type)} periode ${recap.periodLabel}. Tanggal yang dipakai adalah tanggal selesai tiket.`
         }
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <button
               type="button"
               onClick={handleCopy}
-              className={cn(buttonVariants({ variant: "outline", size: "default" }))}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "default" }),
+                "w-full justify-center sm:w-auto"
+              )}
             >
               {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
               {copied ? "Tersalin" : "Salin Teks"}
@@ -660,7 +742,10 @@ export function PeriodRecap({
             {canExport ? (
               <a
                 href={buildExportHref(recap, resellerFilter)}
-                className={cn(buttonVariants({ variant: "default", size: "default" }))}
+                className={cn(
+                  buttonVariants({ variant: "default", size: "default" }),
+                  "w-full justify-center sm:w-auto"
+                )}
               >
                 <Download className="size-4" />
                 Export Excel
@@ -673,7 +758,10 @@ export function PeriodRecap({
                   setDeleteError("");
                   setDeleteTarget(recap);
                 }}
-                className={cn(buttonVariants({ variant: "destructive", size: "default" }))}
+                className={cn(
+                  buttonVariants({ variant: "destructive", size: "default" }),
+                  "w-full justify-center sm:w-auto"
+                )}
               >
                 <Trash2 className="size-4" />
                 Hapus Rekap
@@ -684,7 +772,10 @@ export function PeriodRecap({
                 type="button"
                 onClick={openSubmitDialog}
                 disabled={sending}
-                className={cn(buttonVariants({ variant: "default", size: "default" }))}
+                className={cn(
+                  buttonVariants({ variant: "default", size: "default" }),
+                  "col-span-2 w-full justify-center sm:col-span-1 sm:w-auto"
+                )}
               >
                 <Send className="size-4" />
                 {sending
@@ -777,9 +868,9 @@ export function PeriodRecap({
           <form
             method="get"
             action="/dashboard/reports/recap"
-            className="flex flex-col gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-end sm:px-5"
+            className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
           >
-            <div className="w-full space-y-1 sm:w-auto sm:min-w-44">
+            <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
               <label htmlFor="recap-period" className="block text-[11px] font-semibold">Periode</label>
               <select id="recap-period" name="period" defaultValue={recap.periodKey} className={inputClass}>
                 {periodOptions.map((o) => (
@@ -787,7 +878,7 @@ export function PeriodRecap({
                 ))}
               </select>
             </div>
-            <div className="w-full space-y-1 sm:w-auto sm:min-w-44">
+            <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
               <label htmlFor="recap-type" className="block text-[11px] font-semibold">Jenis Tiket</label>
               <select id="recap-type" name="type" defaultValue={recap.type} className={inputClass}>
                 {TYPE_OPTIONS.map((o) => (
@@ -795,17 +886,17 @@ export function PeriodRecap({
                 ))}
               </select>
             </div>
-            <div className="w-full space-y-1 sm:w-auto">
+            <div className="col-span-1 min-w-0 space-y-1 sm:w-auto">
               <label htmlFor="recap-from" className="block text-[11px] font-semibold">Dari Tanggal</label>
               <input id="recap-from" name="from" type="date" defaultValue={recap.dateFrom} className={inputClass} />
             </div>
-            <div className="w-full space-y-1 sm:w-auto">
+            <div className="col-span-1 min-w-0 space-y-1 sm:w-auto">
               <label htmlFor="recap-to" className="block text-[11px] font-semibold">Sampai Tanggal</label>
               <input id="recap-to" name="to" type="date" defaultValue={recap.dateTo} className={inputClass} />
             </div>
-            <div className="w-full space-y-1 sm:w-auto sm:min-w-44">
+            <div className="col-span-2 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
               <span className="block text-[11px] font-semibold">Status</span>
-              <div className="flex h-10 items-center gap-3 rounded-xl border border-input bg-card px-3 text-xs">
+              <div className="flex h-11 items-center gap-3 rounded-xl border border-input bg-card px-3 text-xs sm:h-10">
                 {STATUS_OPTIONS.map((s) => (
                   <label key={s} className="flex cursor-pointer items-center gap-1.5">
                     <input type="checkbox" name="status" value={s} defaultChecked={recap.statuses.includes(s)} />
@@ -814,14 +905,26 @@ export function PeriodRecap({
                 ))}
               </div>
             </div>
-            <div className="w-full space-y-1 sm:w-auto sm:min-w-44">
+            <div className="col-span-2 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
               <label htmlFor="recap-search" className="block text-[11px] font-semibold">Cari Nama/Nomor</label>
               <input id="recap-search" name="search" type="search" defaultValue={recap.search || ""} placeholder="Nama, HP, nomor tiket" className={inputClass} />
             </div>
-            <button type="submit" className={cn(buttonVariants({ variant: "default", size: "default" }))}>
+            <button
+              type="submit"
+              className={cn(
+                buttonVariants({ variant: "default", size: "default" }),
+                "col-span-1 w-full sm:w-auto"
+              )}
+            >
               Terapkan
             </button>
-            <Link href="/dashboard/reports/recap" className={cn(buttonVariants({ variant: "outline", size: "default" }))}>
+            <Link
+              href="/dashboard/reports/recap"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "default" }),
+                "col-span-1 w-full sm:w-auto"
+              )}
+            >
               Reset
             </Link>
           </form>
@@ -1000,7 +1103,7 @@ function MaterialFinanceSection({ materialFinance }) {
           </p>
         </CardHeader>
         <CardContent className="p-0">
-          <div className={`overflow-x-auto ${NO_SCROLLBAR}`}>
+          <div className={`hidden overflow-x-auto md:block ${NO_SCROLLBAR}`}>
             <table className="w-full min-w-[520px] text-left text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground">
@@ -1026,6 +1129,53 @@ function MaterialFinanceSection({ materialFinance }) {
               </tbody>
             </table>
           </div>
+
+          <div className="divide-y divide-border md:hidden">
+            {materialFinance.summaryPivot.map((row) => (
+              <div
+                key={`${row.materialName}|${row.unit}`}
+                className="space-y-2 p-4 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 font-semibold text-foreground">
+                    {row.materialName}{" "}
+                    {row.unit ? (
+                      <span className="font-normal text-muted-foreground">
+                        ({row.unit})
+                      </span>
+                    ) : null}
+                  </p>
+                  <span className="font-stat shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                    Total {row.totalLabel}
+                  </span>
+                </div>
+                <dl className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-muted/20 p-2.5">
+                  <div>
+                    <dt className="text-[10px] text-muted-foreground">Kantor</dt>
+                    <dd className="font-stat mt-0.5 font-semibold">
+                      {row.kantor > 0 ? row.kantorLabel : "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] text-muted-foreground">
+                      Reseller/Mitra
+                    </dt>
+                    <dd className="font-stat mt-0.5 font-semibold">
+                      {row.reseller > 0 ? row.resellerLabel : "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] text-muted-foreground">
+                      Pengembalian
+                    </dt>
+                    <dd className="font-stat mt-0.5 font-semibold">
+                      {row.pengembalian > 0 ? row.pengembalianLabel : "-"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            ))}
+          </div>
         </CardContent>
       </Card>
 
@@ -1037,7 +1187,7 @@ function MaterialFinanceSection({ materialFinance }) {
           </p>
         </CardHeader>
         <CardContent className="p-0">
-          <div className={`overflow-x-auto ${NO_SCROLLBAR}`}>
+          <div className={`hidden overflow-x-auto md:block ${NO_SCROLLBAR}`}>
             <table className="w-full min-w-[760px] text-left text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground">
@@ -1086,6 +1236,81 @@ function MaterialFinanceSection({ materialFinance }) {
               </tbody>
             </table>
           </div>
+
+          <div className="divide-y divide-border md:hidden">
+            {materialFinance.rows.map((row, index) => (
+              <div
+                key={`${row.ticketNumber}-${row.materialName}-${index}`}
+                className="space-y-2 p-4 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 font-semibold text-foreground">
+                    {row.materialName}
+                  </p>
+                  <span className="font-stat shrink-0 font-semibold text-foreground">
+                    {row.quantityLabel}
+                    {row.unit ? ` ${row.unit}` : ""}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                      row.source === "GUDANG_KANTOR"
+                        ? "bg-brand-soft text-primary"
+                        : row.source === "PENGEMBALIAN"
+                          ? "bg-success-soft text-success"
+                          : "bg-warning-soft text-warning"
+                    )}
+                  >
+                    {row.sourceLabel}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {row.sourceName || "-"}
+                  </span>
+                </div>
+                <dl className="space-y-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">Tiket</dt>
+                    <dd className="text-right">
+                      <Link
+                        href={`/dashboard/tickets/${row.ticketId}`}
+                        className="font-bold text-primary hover:underline"
+                      >
+                        {row.ticketNumber}
+                      </Link>
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">
+                      Pelanggan / Target
+                    </dt>
+                    <dd className="text-right text-foreground">
+                      {row.customerName}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">Tanggal</dt>
+                    <dd className="font-stat text-right text-foreground">
+                      {row.recapDateLabel}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">Status</dt>
+                    <dd className="text-right text-foreground">{row.status}</dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">
+                      SN / Catatan
+                    </dt>
+                    <dd className="font-stat text-right text-foreground">
+                      {row.notes || "-"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            ))}
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -1095,7 +1320,7 @@ function MaterialFinanceSection({ materialFinance }) {
 function RecapBody({ recap, isSubmission, materialFinance }) {
   return (
     <div className="space-y-4">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           title="Tiket Ditampilkan"
           value={recap.total}
