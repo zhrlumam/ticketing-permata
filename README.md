@@ -222,6 +222,7 @@ http://localhost:3000
 - Profil, foto profil, dan perubahan password.
 - Tema Terang/Gelap/Sistem.
 - Notifikasi in-app.
+- Broadcast 5 event inti tiket ke Telegram melalui wa-notifier lokal (`WA_NOTIFIER_URL`, `WA_NOTIFIER_API_TOKEN`, `WA_NOTIFIER_SEND_TIMEOUT_MS`): tiket baru (dengan tombol inline **Lihat Tiket** ke `${APP_BASE_URL}/dashboard/tickets/{id}`), tiket diambil, serah terima, tiket selesai, dan tiket dihapus. Routing topic opsional via `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI`, `TELEGRAM_TOPIC_AUDIT_HAPUS`; jika kosong dikirim ke chat utama. Atur `APP_BASE_URL` ke domain publik/LAN aplikasi agar tombol dapat dibuka dari Telegram.
 - Master area dan reseller multi-area.
 - Master pelanggan dan import pelanggan dari Excel.
 - Master paket internet, layanan, dan tipe ODP.
@@ -297,3 +298,5 @@ Contoh: 20 Desember 2026 – 19 Januari 2027.
 - Seluruh otorisasi divalidasi di server/API.
 - Secret dan kredensial menggunakan environment variable.
 - Permission finance dan material report dipisahkan sesuai role.
+- Email pengguna tidak dapat diubah dari halaman profil sendiri; perubahan email hanya dapat dilakukan oleh SUPER ADMIN melalui menu Pengguna.
+- Token `WA_NOTIFIER_API_TOKEN` hanya boleh berada di environment server-side (tanpa prefix `NEXT_PUBLIC_`).

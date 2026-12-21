@@ -798,7 +798,9 @@ Ketika tiket DONE:
 - Hindari notifikasi ganda.
 - User hanya dapat mengelola notifikasi miliknya kecuali memiliki permission khusus.
 
-Notifikasi WhatsApp grup hanya merupakan rencana integrasi dan membutuhkan WhatsApp Business API atau provider eksternal yang saat ini belum tersedia. Jangan mengklaim fitur notifikasi WhatsApp sudah berjalan atau tersedia hanya karena notifikasi in-app dibuat.
+Notifikasi WhatsApp grup belum tersedia. Broadcast keluar yang sudah berjalan saat ini adalah **notifikasi Telegram** melalui service lokal `wa-notifier` (`POST /send`, mode Telegram-only) untuk 5 event inti: **Tiket Baru, Tiket Diambil, Serah Terima Tiket, Tiket Selesai, dan Tiket Dihapus**. Aksi lain (edit tiket, catatan, material, foto bukti, koreksi catatan) tetap tercatat di riwayat aktivitas tiket dan audit log tanpa broadcast Telegram agar chat tidak menumpuk.
+
+Pesan Tiket Baru menyertakan tombol inline **Lihat Tiket** yang mengarah ke `${APP_BASE_URL}/dashboard/tickets/{ticketId}` (APP_BASE_URL wajib diisi domain publik/LAN aplikasi agar tombol dapat dibuka dari Telegram). Topik Telegram dapat diatur opsional melalui `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI` (Tiket Diambil/Serah Terima/Tiket Selesai), dan `TELEGRAM_TOPIC_AUDIT_HAPUS` (Tiket Dihapus). Jika kosong, pesan dikirim ke chat utama. Konfigurasi server-side lainnya: `WA_NOTIFIER_URL`, `WA_NOTIFIER_API_TOKEN`, `WA_NOTIFIER_SEND_TIMEOUT_MS`; token tidak boleh memakai prefix `NEXT_PUBLIC_`, dan kegagalan pengiriman tidak boleh menggagalkan aksi tiket utama.
 
 ---
 
@@ -951,6 +953,8 @@ Ketentuan:
 12. Jangan membuat registrasi publik tanpa persetujuan.
 13. Jangan membuat akun default dengan password hardcoded.
 14. Gunakan environment variables untuk secret.
+15. Pengguna tidak dapat mengubah email sendiri melalui halaman profil. Perubahan email pengguna hanya dapat dilakukan oleh role SUPER ADMIN melalui menu Pengguna; profil sendiri hanya dapat mengubah nama dan nomor telepon.
+16. Perubahan email oleh selain SUPER ADMIN wajib ditolak di service/API, bukan hanya dinonaktifkan di UI.
 
 Auth.js tidak otomatis menerapkan semua permission bisnis. Sistem otorisasi tetap harus dibuat.
 
