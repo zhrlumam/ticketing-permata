@@ -10,7 +10,7 @@ const BCRYPT_ROUNDS = 12;
  * agar setup database baru cukup menjalankan `npx prisma db seed`.
  * Ganti password akun awal setelah login pertama.
  */
-export const INITIAL_SEED_PASSWORD = "PermataOps2026!";
+export const INITIAL_SEED_PASSWORD = "Permataops!23";
 
 function initialUser(roleName, name, email) {
   return {
@@ -27,12 +27,13 @@ export const INITIAL_SEED_USERS = [
   initialUser(
     ROLES.DIREKTUR_KEUANGAN,
     "Shinta Risma I., S.T.",
-    "shinta@pdn.id"
+    "shinta@pdn.id",
   ),
   initialUser(ROLES.DIREKTUR_OPERASIONAL, "Devit Arifin", "devit@pdn.id"),
   initialUser(ROLES.KEPALA_TEKNISI, "M. Rizki Yudistira", "yudistira@pdn.id"),
   initialUser(ROLES.NOC, "M. Miftah F.U., S. Kom", "fatkhul@pdn.id"),
   initialUser(ROLES.HELPDESK, "Rizki Agung Permana", "031@pdn.id"),
+  initialUser(ROLES.HELPDESK, "Isagani Rohan", "rohan@pdn.id"),
   initialUser(ROLES.TEKNISI, "Andrian", "andrian@pdn.id"),
   initialUser(ROLES.TEKNISI, "Achmad Fikri Muzaki", "fikri@pdn.id"),
   initialUser(ROLES.TEKNISI, "Andrian Gilang A.", "gilang@pdn.id"),
@@ -54,11 +55,11 @@ const phoneSchema = z
   })
   .refine(
     (val) => val === null || (val.length >= 6 && val.length <= 30),
-    "Nomor telepon harus antara 6 hingga 30 karakter."
+    "Nomor telepon harus antara 6 hingga 30 karakter.",
   )
   .refine(
     (val) => val === null || /^[0-9+\-\s()]+$/.test(val),
-    "Nomor telepon hanya boleh berisi angka, spasi, +, -, atau tanda kurung."
+    "Nomor telepon hanya boleh berisi angka, spasi, +, -, atau tanda kurung.",
   );
 
 const seedUserSchema = z.object({
@@ -87,9 +88,7 @@ function validateInitialUser(user) {
   });
 
   if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((issue) => issue.message)
-      .join(" ");
+    const details = parsed.error.issues.map((issue) => issue.message).join(" ");
     throw new Error(`Data ${user.roleName} tidak valid: ${details}`);
   }
 
@@ -105,7 +104,7 @@ export async function seedUsers(prisma) {
     process.env.ALLOW_SEED_USERS !== "true"
   ) {
     throw new Error(
-      "Seed pengguna ditolak di environment production. Set ALLOW_SEED_USERS=true hanya jika benar-benar diperlukan."
+      "Seed pengguna ditolak di environment production. Set ALLOW_SEED_USERS=true hanya jika benar-benar diperlukan.",
     );
   }
 
@@ -116,7 +115,7 @@ export async function seedUsers(prisma) {
     const key = user.email.toLowerCase();
     if (emailSet.has(key)) {
       throw new Error(
-        `Email duplikat pada konfigurasi seed: ${user.email}. Gunakan email berbeda untuk setiap role.`
+        `Email duplikat pada konfigurasi seed: ${user.email}. Gunakan email berbeda untuk setiap role.`,
       );
     }
     emailSet.add(key);
@@ -130,7 +129,7 @@ export async function seedUsers(prisma) {
   for (const user of configuredUsers) {
     if (!roleMap.has(user.roleName)) {
       throw new Error(
-        `Role "${user.roleName}" belum tersedia. Jalankan "npx prisma db seed" lalu ulangi.`
+        `Role "${user.roleName}" belum tersedia. Jalankan "npx prisma db seed" lalu ulangi.`,
       );
     }
   }
@@ -160,7 +159,7 @@ export async function seedUsers(prisma) {
           ? ""
           : ` (role saat ini: ${existing.role.name}, berbeda dari ${user.roleName})`;
       console.log(
-        `- [${user.roleName}] ${user.email} dilewati: sudah ada${roleNote}.`
+        `- [${user.roleName}] ${user.email} dilewati: sudah ada${roleNote}.`,
       );
       continue;
     }
@@ -212,7 +211,7 @@ export async function seedUsers(prisma) {
 
   if (superAdminCount === 0) {
     throw new Error(
-      "Tidak ada akun SUPER ADMIN di database setelah seed. Periksa konfigurasi seed users."
+      "Tidak ada akun SUPER ADMIN di database setelah seed. Periksa konfigurasi seed users.",
     );
   }
 
