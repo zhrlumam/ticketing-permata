@@ -5,7 +5,7 @@ import { getSafeCallbackUrl } from "@/lib/validations/auth";
 
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC_PAGE_PATHS = new Set(["/", "/login"]);
+const PUBLIC_PAGE_PATHS = new Set(["/", "/login", "/offline"]);
 const DEFAULT_AUTHENTICATED_PATH = "/dashboard";
 
 export default auth((req) => {

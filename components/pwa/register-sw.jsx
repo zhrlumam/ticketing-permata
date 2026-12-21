@@ -6,7 +6,7 @@ import { useEffect } from "react";
  * Mendaftarkan service worker PWA sekali di root layout.
  * Aman dipanggil di dev maupun production di localhost/HTTPS.
  */
-export function PwaRegister() {
+export function RegisterSW() {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
       return undefined;

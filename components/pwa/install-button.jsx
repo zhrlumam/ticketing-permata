@@ -5,7 +5,7 @@ import { CheckCircle2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function PwaInstallButton({ className }) {
+export function InstallButton({ className }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [installed, setInstalled] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -69,7 +69,7 @@ export function PwaInstallButton({ className }) {
           setMessage("Aplikasi PermataOps berhasil dipasang.");
         } else if (choice?.outcome === "dismissed") {
           setMessage(
-            "Instalasi dibatalkan. Ketuk tombol ini lagi kapan saja untuk memasang aplikasi."
+            "Instalasi dibatalkan. Buka menu browser untuk memasang aplikasi kapan saja."
           );
         }
       } catch {
@@ -84,7 +84,7 @@ export function PwaInstallButton({ className }) {
 
     if (isAppleMobile) {
       setMessage(
-        "Di iPhone/iPad: ketuk tombol Bagikan (Share), lalu pilih “Tambah ke Layar Utama”."
+        "Di iPhone/iPad (Safari): ketuk Share → Add to Home Screen untuk memasang aplikasi."
       );
       return;
     }

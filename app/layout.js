@@ -1,5 +1,5 @@
 import { Open_Sans, Poppins } from "next/font/google";
-import { PwaRegister } from "@/components/pwa/pwa-register";
+import { RegisterSW } from "@/components/pwa/register-sw";
 import { ClientErrorReporter } from "@/components/shared/client-error-reporter";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
@@ -20,6 +20,7 @@ const openSans = Open_Sans({
 });
 
 export const metadata = {
+  applicationName: "PermataOps",
   title: {
     default: "PermataOps",
     template: "%s | PermataOps",
@@ -47,6 +48,10 @@ export const metadata = {
   },
 };
 
+export const viewport = {
+  themeColor: "#2563EB",
+};
+
 export default function RootLayout({ children }) {
   return (
     <html
@@ -60,7 +65,7 @@ export default function RootLayout({ children }) {
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <ClientErrorReporter />
-        <PwaRegister />
+        <RegisterSW />
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

@@ -16,7 +16,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
-import { PwaInstallButton } from "@/components/landing/pwa-install-button";
+import { InstallButton } from "@/components/pwa/install-button";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
 import { buttonVariants } from "@/components/ui/button";
 import { LANDING_NAV_LINKS } from "@/lib/landing-navigation";
@@ -311,7 +311,7 @@ export default function LandingPage() {
             </div>
 
             <div className="w-full shrink-0 sm:w-auto">
-              <PwaInstallButton />
+              <InstallButton />
             </div>
           </div>
         </section>

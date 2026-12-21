@@ -1,17 +1,37 @@
-const CACHE_NAME = "permataops-pwa-v1";
+const CACHE_NAME = "permata-ops-pwa-v2";
+const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
-  "/logo-pwa.png",
+  OFFLINE_URL,
+  "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/maskable-512.png",
   "/icons/apple-touch-icon.png",
 ];
+
+function isCacheableResponse(response) {
+  if (!response || !response.ok) return false;
+  if (response.type !== "basic" && response.type !== "default") return false;
+
+  const cacheControl = response.headers.get("cache-control") || "";
+  if (/(^|,)\s*(no-store|private)\b/i.test(cacheControl)) return false;
+
+  return true;
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
-      .catch(() => undefined)
+      .then((cache) =>
+        Promise.all(
+          PRECACHE_URLS.map((url) =>
+            cache
+              .add(new Request(url, { cache: "reload" }))
+              .catch(() => undefined)
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -39,36 +59,35 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Jangan intersep API dan request navigasi agar sesi/login selalu segar.
+  // Jangan intersep API agar sesi dan data pengguna selalu segar dari jaringan.
   if (url.pathname.startsWith("/api/")) return;
-  if (request.mode === "navigate") {
-    event.respondWith(fetch(request));
-    return;
-  }
-
-  const isStaticAsset =
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/") ||
-    url.pathname === "/logo-pwa.png";
-
-  if (!isStaticAsset) {
-    event.respondWith(fetch(request));
-    return;
-  }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
+    fetch(request)
+      .then((response) => {
+        if (isCacheableResponse(response)) {
+          const copy = response.clone();
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, copy))
+            .catch(() => undefined);
+        }
+        return response;
+      })
+      .catch(async () => {
+        const cached = await caches.match(request);
+        if (cached) return cached;
 
-      return fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("/icons/icon-192.png"));
-    })
+        if (request.mode === "navigate") {
+          const offlinePage = await caches.match(OFFLINE_URL);
+          if (offlinePage) return offlinePage;
+        }
+
+        return new Response("Offline", {
+          status: 503,
+          statusText: "Offline",
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        });
+      })
   );
 });
