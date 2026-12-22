@@ -255,7 +255,10 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 - Profil, foto profil, dan perubahan password.
 - Tema Terang/Gelap/Sistem.
 - Notifikasi in-app.
-- Broadcast 5 event inti tiket ke Telegram melalui wa-notifier lokal (`WA_NOTIFIER_URL`, `WA_NOTIFIER_API_TOKEN`, `WA_NOTIFIER_SEND_TIMEOUT_MS`): tiket baru (dengan tombol inline **Lihat Tiket** ke `${APP_BASE_URL}/dashboard/tickets/{id}`), tiket diambil, serah terima, tiket selesai, dan tiket dihapus. Routing topic opsional via `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI`, `TELEGRAM_TOPIC_AUDIT_HAPUS`; jika kosong dikirim ke chat utama. Atur `APP_BASE_URL` ke domain publik/LAN aplikasi agar tombol dapat dibuka dari Telegram.
+- Broadcast notifikasi melalui service lokal `ops-notifier` (`OPS_NOTIFIER_URL`, `OPS_NOTIFIER_API_TOKEN`, `OPS_NOTIFIER_SEND_TIMEOUT_MS`; fallback nama lama `WA_NOTIFIER_*`) dengan mode yang dideteksi dari `GET /status` dan routing `channel` eksplisit:
+  - **Mode Telegram** (`status: telegram_only`): broadcast 5 event inti — tiket baru (dengan tombol inline **Lihat Tiket** ke `${APP_BASE_URL}/dashboard/tickets/{id}`), tiket diambil, serah terima, tiket selesai, dan tiket dihapus — memakai template pesan Telegram dengan `channel:"telegram"`. Routing topic opsional via `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI`, `TELEGRAM_TOPIC_AUDIT_HAPUS`; jika kosong dikirim ke chat utama.
+  - **Mode WhatsApp** (`status: connected`/`connecting`/`needs_qr`/`logged_out`): event **Tiket Baru** mengirim **dua request terpisah** — `channel:"telegram"` (template Telegram + `threadId`/`button`) dan `channel:"whatsapp"` (template WhatsApp terpisah, link tiket di dalam pesan, tanpa `threadId`/`button`). Event **Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus** dikirim **hanya** lewat `channel:"telegram"`; tidak ada request WhatsApp untuk event tersebut. Kegagalan salah satu channel dicatat ke console dan tidak menggagalkan aksi tiket utama.
+  - Klien `lib/wa-notifier.js` mendukung kontrak `docs/API.md` v1.4: field opsional `channel` (`whatsapp`/`telegram`/`both`), single-target, multi-target WhatsApp (`results[]`), `207 partial`, error `whatsapp_disconnected`, `telegram_disabled` (HTTP 503 fallback `disabled`), `invalid_request`, serta field `telegram` mirror untuk kompatibilitas mode `both`.
 - Master area dan reseller multi-area.
 - Master pelanggan dan import pelanggan dari Excel.
 - Master paket internet, layanan, dan tipe ODP.
@@ -332,4 +335,4 @@ Contoh: 20 Desember 2026 – 19 Januari 2027.
 - Secret dan kredensial menggunakan environment variable.
 - Permission finance dan material report dipisahkan sesuai role.
 - Email pengguna tidak dapat diubah dari halaman profil sendiri; perubahan email hanya dapat dilakukan oleh SUPER ADMIN melalui menu Pengguna.
-- Token `WA_NOTIFIER_API_TOKEN` hanya boleh berada di environment server-side (tanpa prefix `NEXT_PUBLIC_`).
+- Token `OPS_NOTIFIER_API_TOKEN` (atau nama lama `WA_NOTIFIER_API_TOKEN`) hanya boleh berada di environment server-side (tanpa prefix `NEXT_PUBLIC_`).
