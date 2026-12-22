@@ -120,21 +120,24 @@ async function UserDetailContent({ params }) {
       <Card>
         <CardContent className="space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-4">
               <UserAvatar
                 name={detail.name}
                 avatarUrl={detail.avatarUrl}
                 className="size-14 rounded-2xl"
               />
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-foreground sm:text-xl">
+                  <h2 className="break-words text-lg font-bold text-foreground sm:text-xl">
                     {detail.name}
                   </h2>
                   <StatusBadge isActive={detail.isActive} />
                   <RoleBadge roleName={detail.role.name} />
+                  {(detail.additionalRoles || []).map((role) => (
+                    <RoleBadge key={role.id || role.name} roleName={role.name} />
+                  ))}
                 </div>
-                <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+                <p className="mt-0.5 break-all text-xs text-muted-foreground sm:text-sm">
                   {detail.email}
                 </p>
               </div>
@@ -181,6 +184,16 @@ async function UserDetailContent({ params }) {
               {detail.role.description ? (
                 <dd className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                   {detail.role.description}
+                </dd>
+              ) : null}
+              {(detail.additionalRoles || []).length > 0 ? (
+                <dd className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Tambahan:
+                  </span>
+                  {detail.additionalRoles.map((role) => (
+                    <RoleBadge key={role.id || role.name} roleName={role.name} />
+                  ))}
                 </dd>
               ) : null}
             </div>

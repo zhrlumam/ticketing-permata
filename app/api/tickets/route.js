@@ -58,9 +58,10 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user: actor, error } = await authorizeApi(
-    PERMISSIONS.TICKETS_CREATE
-  );
+  const { user: actor, error } = await authorizeApi([
+    PERMISSIONS.TICKETS_CREATE,
+    PERMISSIONS.TICKETS_CREATE_TERMINATION,
+  ]);
   if (error) {
     return error;
   }

@@ -29,9 +29,9 @@ export function MyTicketsPanel({ tickets, total = tickets.length }) {
     <Card className="overflow-hidden">
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <div className="min-w-0">
-          <CardTitle>Tiket Saya</CardTitle>
+          <CardTitle>Tiket Ditugaskan</CardTitle>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Sedang Anda kerjakan
+            Dari Helpdesk / handover · sedang Anda kerjakan
           </p>
         </div>
         <Badge variant={total > 0 ? "warning" : "muted"}>
@@ -43,8 +43,8 @@ export function MyTicketsPanel({ tickets, total = tickets.length }) {
         {tickets.length === 0 ? (
           <EmptyState
             icon={Wrench}
-            title="Belum ada tiket dikerjakan"
-            description="Ambil tiket dari daftar Tiket Tersedia untuk mulai bekerja."
+            title="Belum ada tiket ditugaskan"
+            description="Tiket yang ditugaskan Helpdesk atau melalui handover akan tampil di sini."
             className="py-10"
           />
         ) : (

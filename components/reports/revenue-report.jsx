@@ -614,12 +614,12 @@ function paginateRows(rows, page, limit) {
 
 function TableToolbar({ limit, onLimitChange, query, onQueryChange, placeholder, ariaLabel }) {
   return (
-    <div className="grid grid-cols-2 items-center gap-2 border-b border-border bg-muted/25 p-3.5 sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
+    <div className="flex flex-col gap-2.5 border-b border-border bg-muted/25 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5">
       <EntriesSelector
         value={limit}
         onChange={(value) => onLimitChange(value)}
       />
-      <div className="col-span-1 flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 sm:col-span-1">
         <span className="hidden text-sm text-muted-foreground sm:inline">
           Search:
         </span>
@@ -629,7 +629,7 @@ function TableToolbar({ limit, onLimitChange, query, onQueryChange, placeholder,
           onClear={() => onQueryChange("")}
           placeholder={placeholder}
           ariaLabel={ariaLabel}
-          className="w-full sm:w-72"
+          className="min-w-0 flex-1 sm:w-72 sm:flex-none"
         />
       </div>
     </div>
@@ -1179,9 +1179,9 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
             <form
               method="get"
               action="/dashboard/reports/revenue"
-              className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
+              className="grid grid-cols-1 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
             >
-              <div className="col-span-2 w-full space-y-1 sm:w-auto sm:min-w-52">
+              <div className="col-span-1 w-full space-y-1 sm:w-auto sm:min-w-52">
                 <label htmlFor="revenue-period" className="block text-[11px] font-semibold">
                   Periode Omset
                 </label>
@@ -1198,7 +1198,7 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
                   ))}
                 </select>
               </div>
-              <div className="col-span-2 grid grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
+              <div className="col-span-1 grid grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
                 <button
                   type="submit"
                   className={cn(
@@ -1227,7 +1227,7 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
                   />
                 ) : null}
               </div>
-              <p className="col-span-2 text-xs text-muted-foreground sm:ml-auto">
+              <p className="col-span-1 text-xs text-muted-foreground sm:ml-auto">
                 {report.import.fileName} · oleh {report.import.uploadedByName}
               </p>
             </form>

@@ -256,9 +256,9 @@ export function CustomersClient({
             <span>entries</span>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Search:</span>
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="shrink-0 text-sm text-muted-foreground">Search:</span>
               <SearchInput
                 value={search}
                 onChange={(e) => {
@@ -271,7 +271,7 @@ export function CustomersClient({
                 }}
                 placeholder="Cari nama, nomor WhatsApp, reseller, atau area..."
                 ariaLabel="Cari pelanggan"
-                className="w-full sm:w-72"
+                className="min-w-0 flex-1 sm:w-72 sm:flex-none"
               />
             </div>
 
@@ -381,12 +381,17 @@ export function CustomersClient({
                     </p>
                   ) : null}
 
-                  <div className="flex items-center gap-2">
+                  <div
+                    className={cn(
+                      "grid gap-2",
+                      canManageCustomers ? "grid-cols-3" : "grid-cols-1"
+                    )}
+                  >
                     <Link
                       href={`/dashboard/customers/${customer.id}`}
                       className={cn(
                         buttonVariants({ variant: "outline", size: "sm" }),
-                        "flex-1 justify-center",
+                        "w-full justify-center"
                       )}
                     >
                       <Eye className="size-3.5" />
@@ -398,6 +403,7 @@ export function CustomersClient({
                           type="button"
                           variant="outline"
                           size="sm"
+                          className="w-full justify-center"
                           onClick={() => setEditTarget(customer)}
                         >
                           <Pencil className="size-3.5" />
@@ -408,7 +414,7 @@ export function CustomersClient({
                           variant="outline"
                           size="sm"
                           aria-label={`Hapus pelanggan ${customer.name}`}
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          className="w-full justify-center text-destructive hover:bg-destructive/10 hover:text-destructive"
                           onClick={() => {
                             setDeleteError("");
                             setDeleteTarget(customer);

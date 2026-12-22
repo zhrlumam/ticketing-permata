@@ -54,9 +54,9 @@ export function HelpdeskDashboard({ user, data }) {
 
       <section className="hidden gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Belum Diambil"
+          title="Belum Ditugaskan"
           value={summary.queue}
-          subtitle="Tiket BARU di antrian"
+          subtitle="Tiket BARU tanpa petugas"
           icon={Inbox}
           tone="sky"
         />

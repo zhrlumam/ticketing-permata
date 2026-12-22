@@ -72,8 +72,42 @@ function buildFieldErrorMap(payload) {
   return map;
 }
 
+function SerpoRoleField({ checked, onChange, disabled }) {
+  return (
+    <FormField
+      label="Role Tambahan"
+      hint="SERPO hanya dapat dipasang pada pengguna dengan role utama TEKNISI. Teknisi ber-SERPO dapat membuat tiket TERMINASI mandiri dan tiket langsung melekat ke pembuatnya tanpa diambil."
+    >
+      <label
+        className={`flex items-start gap-2.5 rounded-xl border border-border bg-background/60 p-3 transition ${
+          disabled
+            ? "cursor-not-allowed opacity-70"
+            : "cursor-pointer hover:border-primary/40"
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          disabled={disabled}
+          className="mt-0.5 size-4 shrink-0 accent-primary"
+        />
+        <span className="min-w-0">
+          <span className="block text-xs font-semibold text-foreground">
+            SERPO
+          </span>
+          <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
+            Izinkan membuat Tiket Terminasi secara mandiri.
+          </span>
+        </span>
+      </label>
+    </FormField>
+  );
+}
+
 function CreateUserForm({
   assignableRoles,
+  serpoRole,
   onOpenChange,
   onSuccess,
 }) {
@@ -81,12 +115,18 @@ function CreateUserForm({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [roleId, setRoleId] = useState(assignableRoles[0]?.id || "");
+  const [includeSerpo, setIncludeSerpo] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+
+  const selectedRole =
+    assignableRoles.find((role) => role.id === roleId) || null;
+  const canAssignSerpo =
+    selectedRole?.name === ROLES.TEKNISI && Boolean(serpoRole);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -103,6 +143,8 @@ function CreateUserForm({
           email,
           phone: phone || null,
           roleId,
+          additionalRoleIds:
+            canAssignSerpo && includeSerpo ? [serpoRole.id] : [],
           password,
           confirmPassword,
           isActive,
@@ -188,7 +230,15 @@ function CreateUserForm({
           <select
             id="create-role"
             value={roleId}
-            onChange={(e) => setRoleId(e.target.value)}
+            onChange={(e) => {
+              setRoleId(e.target.value);
+              if (
+                assignableRoles.find((role) => role.id === e.target.value)
+                  ?.name !== ROLES.TEKNISI
+              ) {
+                setIncludeSerpo(false);
+              }
+            }}
             disabled={submitting}
             required
             className={SELECT_CLASSES}
@@ -213,6 +263,16 @@ function CreateUserForm({
             <option value="inactive">Nonaktif</option>
           </select>
         </FormField>
+
+        {canAssignSerpo ? (
+          <div className="sm:col-span-2">
+            <SerpoRoleField
+              checked={includeSerpo}
+              onChange={setIncludeSerpo}
+              disabled={submitting}
+            />
+          </div>
+        ) : null}
 
         <FormField
           htmlFor="create-password"
@@ -276,8 +336,11 @@ export function CreateUserDialog({
   actorRoleName,
   onSuccess,
 }) {
+  const serpoRole = roles.find((r) => r.name === ROLES.SERPO) || null;
   const assignableRoles = roles.filter(
-    (r) => actorRoleName === ROLES.SUPER_ADMIN || r.name !== ROLES.SUPER_ADMIN
+    (r) =>
+      r.name !== ROLES.SERPO &&
+      (actorRoleName === ROLES.SUPER_ADMIN || r.name !== ROLES.SUPER_ADMIN)
   );
 
   return (
@@ -293,6 +356,7 @@ export function CreateUserDialog({
         {open ? (
           <CreateUserForm
             assignableRoles={assignableRoles}
+            serpoRole={serpoRole}
             onOpenChange={onOpenChange}
             onSuccess={onSuccess}
           />
@@ -305,6 +369,7 @@ export function CreateUserDialog({
 function EditUserForm({
   user,
   assignableRoles,
+  serpoRole,
   canEditEmail = false,
   onOpenChange,
   onSuccess,
@@ -313,9 +378,19 @@ function EditUserForm({
   const [email, setEmail] = useState(user.email || "");
   const [phone, setPhone] = useState(user.phone || "");
   const [roleId, setRoleId] = useState(user.roleId || user.role?.id || "");
+  const [includeSerpo, setIncludeSerpo] = useState(() =>
+    Boolean(
+      user.additionalRoles?.some((role) => role?.name === ROLES.SERPO)
+    )
+  );
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+
+  const selectedRole =
+    assignableRoles.find((role) => role.id === roleId) || user.role || null;
+  const canAssignSerpo =
+    selectedRole?.name === ROLES.TEKNISI && Boolean(serpoRole);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -332,6 +407,8 @@ function EditUserForm({
           email,
           phone: phone || null,
           roleId,
+          additionalRoleIds:
+            canAssignSerpo && includeSerpo ? [serpoRole.id] : [],
         }),
       });
       const payload = await response.json();
@@ -415,7 +492,15 @@ function EditUserForm({
         <select
           id="edit-role"
           value={roleId}
-          onChange={(e) => setRoleId(e.target.value)}
+          onChange={(e) => {
+            setRoleId(e.target.value);
+            if (
+              assignableRoles.find((role) => role.id === e.target.value)
+                ?.name !== ROLES.TEKNISI
+            ) {
+              setIncludeSerpo(false);
+            }
+          }}
           disabled={submitting}
           required
           className={SELECT_CLASSES}
@@ -427,6 +512,14 @@ function EditUserForm({
           ))}
         </select>
       </FormField>
+
+      {canAssignSerpo ? (
+        <SerpoRoleField
+          checked={includeSerpo}
+          onChange={setIncludeSerpo}
+          disabled={submitting}
+        />
+      ) : null}
 
       <DialogFooter>
         <Button
@@ -460,11 +553,13 @@ export function EditUserDialog({
   actorRoleName,
   onSuccess,
 }) {
+  const serpoRole = roles.find((r) => r.name === ROLES.SERPO) || null;
   const assignableRoles = roles.filter(
     (r) =>
-      actorRoleName === ROLES.SUPER_ADMIN ||
-      r.name !== ROLES.SUPER_ADMIN ||
-      r.id === user?.roleId
+      r.name !== ROLES.SERPO &&
+      (actorRoleName === ROLES.SUPER_ADMIN ||
+        r.name !== ROLES.SUPER_ADMIN ||
+        r.id === user?.roleId)
   );
 
   return (
@@ -483,6 +578,7 @@ export function EditUserDialog({
             key={user.id}
             user={user}
             assignableRoles={assignableRoles}
+            serpoRole={serpoRole}
             canEditEmail={actorRoleName === ROLES.SUPER_ADMIN}
             onOpenChange={onOpenChange}
             onSuccess={onSuccess}

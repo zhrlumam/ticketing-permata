@@ -15,7 +15,7 @@ export function MaterialUsageFilters({
     <form
       method="get"
       action="/dashboard/reports/material-usage"
-      className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
+      className="grid grid-cols-1 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
     >
       {limit ? <input type="hidden" name="limit" value={limit} /> : null}
       <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
@@ -96,7 +96,7 @@ export function MaterialUsageFilters({
         />
       </div>
 
-      <div className="col-span-2 flex w-full items-center gap-2 sm:w-auto">
+      <div className="col-span-1 flex w-full items-center gap-2 sm:w-auto">
         <button
           type="submit"
           className={cn(

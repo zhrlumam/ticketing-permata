@@ -63,6 +63,12 @@ enum ServiceCategory {
   TINGGI
 }
 
+enum TicketEvidenceCategory {
+  BUKTI
+  RUMAH_CUSTOMER
+  PENDUKUNG
+}
+
 // ======================================================
 // 1. ROLE & PERMISSION
 // ======================================================
@@ -72,6 +78,7 @@ model Role {
   name        String           @unique
   description String?
   users       User[]
+  additionalUsers UserAdditionalRole[]
   permissions RolePermission[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -113,6 +120,7 @@ model User {
 
   roleId           String             @db.Uuid
   role             Role               @relation(fields: [roleId], references: [id])
+  additionalRoles  UserAdditionalRole[]
 
   createdTickets   Ticket[]           @relation("TicketCreator")
   assignments      TicketAssignment[] @relation("AssignedTechnician")
@@ -134,11 +142,26 @@ model User {
   nocDailyReports       NocDailyReport[] @relation("NocDailyReportCreator")
   nocActivities         NocActivity[]    @relation("NocActivityCreator")
   nocReportAttachments  NocReportAttachment[] @relation("NocReportAttachmentUploader")
+  terminationActivities TicketTerminationActivity[] @relation("TerminationActivityCreator")
 
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
 
   @@index([roleId, isActive])
+}
+
+// Role tambahan pengguna. Saat ini khusus SERPO yang hanya boleh dipasang
+// pada pengguna dengan role utama TEKNISI.
+model UserAdditionalRole {
+  userId    String   @db.Uuid
+  roleId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
 }
 
 // ======================================================
@@ -230,6 +253,9 @@ model Customer {
   mapUrl       String?
   longitude    Decimal?         @db.Decimal(10, 7)
   latitude     Decimal?         @db.Decimal(10, 7)
+  housePhotoPath      String?
+  housePhotoMimeType  String?
+  housePhotoUpdatedAt DateTime?
   packageId    String?          @db.Uuid
   packageName  String?
   areaId       String?          @db.Uuid
@@ -392,6 +418,7 @@ model Ticket {
   materialUsages    TicketMaterialUsage[]
   materialReturns   TicketMaterialReturn[]
   evidences         TicketEvidence[]
+  terminationActivities TicketTerminationActivity[]
   inventoryTransactions InventoryTransaction[]
   notifications     Notification[]
 
@@ -527,6 +554,29 @@ model TicketTermination {
   material   String?
 
   ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// ======================================================
+// 11b. AKTIVITAS TERMINASI / TIMELINE PEKERJAAN
+// Catatan berkala teknisi saat mengerjakan Tiket Terminasi.
+// Terpisah dari TicketActivity (log sistem) dan kuota Foto Tiket.
+// ======================================================
+
+model TicketTerminationActivity {
+  id            String   @id @default(uuid()) @db.Uuid
+  ticketId      String   @db.Uuid
+  description   String   @db.Text
+  photoPath     String?
+  photoMimeType String?
+  photoFileName String?
+  photoSize     Int?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("TerminationActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
 }
 
 // ======================================================
@@ -820,14 +870,18 @@ model TicketMaterialReturn {
 // ======================================================
 
 model TicketEvidence {
-  id           String   @id @default(uuid()) @db.Uuid
-  ticketId     String   @db.Uuid
+  id           String                 @id @default(uuid()) @db.Uuid
+  ticketId     String                 @db.Uuid
+  category     TicketEvidenceCategory @default(BUKTI)
   fileName     String
   mimeType     String
   fileSize     Int
   storagePath  String
-  uploadedById String?  @db.Uuid
-  createdAt    DateTime @default(now())
+  latitude     Decimal?               @db.Decimal(10, 7)
+  longitude    Decimal?               @db.Decimal(10, 7)
+  mapUrl       String?
+  uploadedById String?                @db.Uuid
+  createdAt    DateTime               @default(now())
 
   ticket     Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   uploadedBy User?  @relation(fields: [uploadedById], references: [id], onDelete: SetNull)

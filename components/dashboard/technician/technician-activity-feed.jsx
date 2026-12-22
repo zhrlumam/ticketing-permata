@@ -90,7 +90,7 @@ export function TechnicianActivityFeed({ activities, currentUserId }) {
           <EmptyState
             icon={Inbox}
             title="Belum ada aktivitas Anda"
-            description="Aktivitas Anda akan tampil di sini setelah mengambil atau mengerjakan tiket."
+            description="Aktivitas Anda akan tampil di sini setelah menerima penugasan atau mengerjakan tiket."
             className="py-10"
           />
         ) : (

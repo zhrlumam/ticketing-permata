@@ -2,9 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Inbox, RefreshCw } from "lucide-react";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useToast } from "@/components/ui/toast";
 import {
   TICKET_TYPE_FORM_ORDER,
   TICKET_TYPE_LABELS,
@@ -46,13 +43,8 @@ function AgingBadge({ ticket }) {
 }
 
 export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
-  const router = useRouter();
-  const toast = useToast();
   const [typeFilter, setTypeFilter] = useState("all");
   const [sort, setSort] = useState("oldest");
-  const [takeTarget, setTakeTarget] = useState(null);
-  const [takeLoading, setTakeLoading] = useState(false);
-  const [takeError, setTakeError] = useState("");
   const [isRefreshing, startRefresh] = useTransition();
 
   const totalQueue = Object.values(queueByType).reduce(
@@ -79,36 +71,6 @@ export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
 
   const visibleTickets = filteredTickets.slice(0, 10);
 
-  async function handleTake() {
-    if (!takeTarget) return;
-
-    setTakeLoading(true);
-    setTakeError("");
-
-    try {
-      const response = await fetch(`/api/tickets/${takeTarget.id}/take`, {
-        method: "POST",
-      });
-      const payload = await response.json();
-
-      if (!response.ok || !payload.success) {
-        setTakeError(payload.message || "Gagal mengambil tiket.");
-        if (response.status === 409) {
-          startRefresh(() => router.refresh());
-        }
-        return;
-      }
-
-      toast.success(`Tiket ${takeTarget.ticketNumber} berhasil diambil.`);
-      setTakeTarget(null);
-      router.push(`/dashboard/tickets/${takeTarget.id}`);
-    } catch {
-      setTakeError("Terjadi kesalahan saat mengambil tiket.");
-    } finally {
-      setTakeLoading(false);
-    }
-  }
-
   return (
     <>
       <Card className="overflow-hidden">
@@ -117,7 +79,7 @@ export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
             <div className="min-w-0">
               <CardTitle>Antrian Tiket Baru</CardTitle>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Tiket BARU yang belum diambil teknisi.
+                Tiket BARU yang belum ditugaskan ke Teknisi atau NOC.
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
                 <Badge variant="info">{summary.queue} antrian</Badge>
@@ -203,7 +165,7 @@ export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
             <EmptyState
               icon={Inbox}
               title="Antrian kosong"
-              description="Semua tiket BARU sudah diambil teknisi."
+              description="Semua tiket BARU sudah ditugaskan ke Teknisi atau NOC."
               className="py-10"
             />
           ) : visibleTickets.length === 0 ? (
@@ -263,16 +225,6 @@ export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
                     >
                       Detail
                     </Link>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => {
-                        setTakeError("");
-                        setTakeTarget(ticket);
-                      }}
-                    >
-                      Ambil Tiket
-                    </Button>
                   </div>
                 </li>
               ))}
@@ -291,27 +243,6 @@ export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
           ) : null}
         </CardContent>
       </Card>
-
-      <ConfirmDialog
-        open={Boolean(takeTarget)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setTakeTarget(null);
-            setTakeError("");
-          }
-        }}
-        title="Ambil Tiket Ini?"
-        description={
-          takeTarget
-            ? `${takeTarget.ticketNumber} · ${takeTarget.customerName}. Tiket akan berstatus PROSES dan tercatat atas nama Anda.`
-            : ""
-        }
-        confirmLabel="Ya, Ambil Tiket"
-        variant="warning"
-        loading={takeLoading}
-        errorMessage={takeError}
-        onConfirm={handleTake}
-      />
     </>
   );
 }

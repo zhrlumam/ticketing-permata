@@ -303,7 +303,7 @@ export function RolesClient({
       <PageHeader
         eyebrow="Kontrol Akses Berbasis Role"
         title="Manajemen Role & Permission"
-        description={`Kelola hak akses untuk ${roles.length} role utama PermataOps. Seluruh perubahan tersimpan di database RolePermission dan divalidasi di server.`}
+        description={`Kelola hak akses untuk ${roles.length} role PermataOps (termasuk role tambahan SERPO). Seluruh perubahan tersimpan di database RolePermission dan divalidasi di server.`}
         badge={
           <Badge variant={canManageRoles ? "default" : "muted"}>
             {canManageRoles ? "Mode Kelola Aktif" : "Mode Lihat Saja"}
@@ -312,7 +312,7 @@ export function RolesClient({
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Daftar 5 Role */}
+        {/* Daftar Role */}
         <aside className="min-w-0 space-y-3 lg:col-span-4">
           {roles.map((role) => {
             const isSelected = role.id === selectedRole?.id;

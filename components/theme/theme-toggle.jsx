@@ -78,7 +78,7 @@ export function ThemeToggle({ className }) {
           role="menu"
           aria-label="Pilih tema tampilan"
           className={cn(
-            "absolute top-full right-0 z-50 mt-2 w-56 origin-top-right overflow-hidden rounded-[14px] border border-border bg-card p-1.5 shadow-[0_14px_36px_rgba(15,23,42,0.16)]",
+            "fixed top-15 right-3 z-50 w-56 max-w-[calc(100vw-1.5rem)] origin-top-right overflow-hidden rounded-[14px] border border-border bg-card p-1.5 shadow-[0_14px_36px_rgba(15,23,42,0.16)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2",
             open
               ? "animate-in fade-in-0 zoom-in-95 duration-150 ease-out"
               : "pointer-events-none animate-out fade-out-0 zoom-out-95 duration-150 ease-out fill-mode-forwards"

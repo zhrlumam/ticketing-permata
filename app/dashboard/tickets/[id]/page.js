@@ -61,6 +61,11 @@ async function TicketDetailContent({ params }) {
   const isSuperAdmin = user.roleName === ROLES.SUPER_ADMIN;
   const canCaptureEvidence =
     isSuperAdmin || (isAssignedToMe && ticket.status === "PROSES");
+  const canSaveLocation =
+    ticket.status === "PROSES" &&
+    (isSuperAdmin ||
+      (isAssignedToMe &&
+        hasPermission(user, PERMISSIONS.TICKETS_UPDATE)));
   const canAssignTechnicians =
     ticket.status !== "DONE" &&
     (isSuperAdmin ||
@@ -71,7 +76,9 @@ async function TicketDetailContent({ params }) {
         ticket.status === "PROSES"));
   const canHandover =
     ticket.status === "PROSES" &&
-    (user.roleName === ROLES.TEKNISI || user.roleName === ROLES.HELPDESK) &&
+    (user.roleName === ROLES.TEKNISI ||
+      user.roleName === ROLES.HELPDESK ||
+      user.roleName === ROLES.NOC) &&
     isAssignedToMe &&
     hasPermission(user, PERMISSIONS.TICKETS_TAKE);
 
@@ -86,13 +93,14 @@ async function TicketDetailContent({ params }) {
     <TicketDetailView
       ticket={ticket}
       currentUserId={user.id}
-      canTake={hasPermission(user, PERMISSIONS.TICKETS_TAKE)}
+      currentUserRoleName={user.roleName}
       canComplete={hasPermission(user, PERMISSIONS.TICKETS_COMPLETE)}
       canUpdate={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
       isTechnician={user.roleName === ROLES.TEKNISI}
       canManageMaterial={canManageMaterial}
       canCorrectMaterial={canCorrectMaterial}
       canCaptureEvidence={canCaptureEvidence}
+      canSaveLocation={canSaveLocation}
       canAssignTechnicians={canAssignTechnicians}
       canHandover={canHandover}
       isSuperAdmin={isSuperAdmin}

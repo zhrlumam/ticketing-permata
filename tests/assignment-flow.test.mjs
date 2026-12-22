@@ -65,14 +65,15 @@ test("tambah teknisi ke tiket: ditugaskan, diambil, dan multi-teknisi", async ()
     permissions: [PERMISSIONS.TICKETS_UPDATE],
   };
 
-  // Tambah teknisi saat tiket masih BARU -> DITUGASKAN
+  // Tiket BARU yang ditugaskan langsung menjadi PROSES + DIAMBIL agar dapat
+  // dikerjakan tanpa langkah Ambil Tiket mandiri.
   const firstAssignment = await addTicketTechnician({
     actor: adminActor,
     ticketId: ticket.id,
     technicianId: tech1.id,
     meta: {},
   });
-  assert.equal(firstAssignment.status, "DITUGASKAN");
+  assert.equal(firstAssignment.status, "DIAMBIL");
   assert.equal(firstAssignment.technicianId, tech1.id);
 
   // Duplikat ditolak
@@ -86,7 +87,7 @@ test("tambah teknisi ke tiket: ditugaskan, diambil, dan multi-teknisi", async ()
     (error) => error.statusCode === 409
   );
 
-  // Teknisi yang ditugaskan mengambil tiket -> assignment yang sama menjadi DIAMBIL
+  // Pengambilan tiket mandiri sudah tidak tersedia.
   const tech1Actor = {
     id: tech1.id,
     name: tech1.name,
@@ -94,7 +95,10 @@ test("tambah teknisi ke tiket: ditugaskan, diambil, dan multi-teknisi", async ()
     permissions: [PERMISSIONS.TICKETS_TAKE, PERMISSIONS.TICKETS_VIEW_ASSIGNED],
   };
 
-  await takeTicket({ actor: tech1Actor, ticketId: ticket.id, meta: {} });
+  await assert.rejects(
+    takeTicket({ actor: tech1Actor, ticketId: ticket.id, meta: {} }),
+    (error) => error.statusCode === 403
+  );
 
   let assignments = await prisma.ticketAssignment.findMany({
     where: { ticketId: ticket.id },

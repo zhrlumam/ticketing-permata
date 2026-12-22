@@ -212,7 +212,7 @@ export function UnitsClient({
             />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap sm:gap-3">
             <EntriesSelector
               value={limit}
               disabled={loading}

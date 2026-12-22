@@ -1,7 +1,11 @@
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { TicketsClient } from "@/components/tickets/tickets-client";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import {
+  hasPermission,
+  isSerpoTechnician,
+  requirePermission,
+} from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
 import {
   getTicketFormOptions,
@@ -27,18 +31,13 @@ async function TicketsContent({ searchParams }) {
   const initialStatus = VALID_STATUSES.includes(rawStatus) ? rawStatus : "all";
 
   const canViewAll = hasPermission(user, PERMISSIONS.TICKETS_VIEW);
-  const canCreate = hasPermission(user, PERMISSIONS.TICKETS_CREATE);
+  const isTechnician = user.roleName === ROLES.TEKNISI;
+  const canCreate = isTechnician
+    ? isSerpoTechnician(user)
+    : hasPermission(user, PERMISSIONS.TICKETS_CREATE);
   const canUseMaterial =
     canCreate && hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
-  const isTechnician = user.roleName === ROLES.TEKNISI;
-  // Teknisi langsung diarahkan ke tiket miliknya; tiket tersedia sudah
-  // diprioritaskan di Dashboard Teknisi, tetapi filter Tersedia tetap dapat
-  // dipilih dari halaman Manajemen Tiket.
-  const initialScope = canViewAll
-    ? "all"
-    : isTechnician
-      ? "mine"
-      : "available";
+  const initialScope = canViewAll ? "all" : "mine";
 
   const [initialData, periodOptions, formOptions, materialOptions] =
     await Promise.all([

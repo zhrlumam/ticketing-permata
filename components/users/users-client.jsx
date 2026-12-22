@@ -63,6 +63,18 @@ function formatDate(iso) {
   return DATE_FORMATTER.format(new Date(iso));
 }
 
+function UserRoleBadges({ user }) {
+  const additionalRoles = (user.additionalRoles || []).filter(Boolean);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <RoleBadge roleName={user.role?.name} />
+      {additionalRoles.map((role) => (
+        <RoleBadge key={role.id || role.name} roleName={role.name} />
+      ))}
+    </div>
+  );
+}
+
 export function UsersClient({
   initialData,
   roles,
@@ -203,7 +215,9 @@ export function UsersClient({
 
   const roleOptions = [
     { value: "all", label: "Semua Role" },
-    ...roles.map((r) => ({ value: r.id, label: r.name })),
+    ...(roles || [])
+      .filter((r) => r.name !== ROLES.SERPO)
+      .map((r) => ({ value: r.id, label: r.name })),
   ];
 
   const statusOptions = [
@@ -256,7 +270,7 @@ export function UsersClient({
 
       {/* Tabel & Filter Pengguna */}
       <Card className="overflow-hidden">
-        <div className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-12 sm:gap-3 sm:px-6">
+        <div className="flex flex-col gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid sm:grid-cols-12 sm:gap-3 sm:px-6">
           <div className="order-1 col-span-1 flex min-w-0 items-center sm:order-none sm:col-span-12">
             <EntriesSelector
               value={limit}
@@ -420,7 +434,7 @@ export function UsersClient({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
-                      <RoleBadge roleName={item.role?.name} />
+                      <UserRoleBadges user={item} />
                       <span>
                         {item.phone || "Tanpa telepon"} ·{" "}
                         {formatDate(item.createdAt)}
@@ -543,7 +557,7 @@ export function UsersClient({
                           {item.phone || "-"}
                         </TableCell>
                         <TableCell>
-                          <RoleBadge roleName={item.role?.name} />
+                          <UserRoleBadges user={item} />
                         </TableCell>
                         <TableCell>
                           <StatusBadge isActive={item.isActive} />

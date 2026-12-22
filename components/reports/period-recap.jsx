@@ -592,7 +592,7 @@ export function PeriodRecap({
           <form
             method="get"
             action="/dashboard/reports/recap"
-            className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
+            className="grid grid-cols-1 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
           >
             <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-52">
               <label htmlFor="recap-list-period" className="block text-[11px] font-semibold">Periode</label>
@@ -615,7 +615,7 @@ export function PeriodRecap({
               type="submit"
               className={cn(
                 buttonVariants({ variant: "default", size: "default" }),
-                "col-span-2 w-full sm:w-auto"
+                "col-span-1 w-full sm:w-auto"
               )}
             >
               Terapkan
@@ -868,7 +868,7 @@ export function PeriodRecap({
           <form
             method="get"
             action="/dashboard/reports/recap"
-            className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
+            className="grid grid-cols-1 gap-2.5 border-b border-border bg-muted/20 p-4 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3 sm:px-5"
           >
             <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
               <label htmlFor="recap-period" className="block text-[11px] font-semibold">Periode</label>
@@ -894,9 +894,9 @@ export function PeriodRecap({
               <label htmlFor="recap-to" className="block text-[11px] font-semibold">Sampai Tanggal</label>
               <input id="recap-to" name="to" type="date" defaultValue={recap.dateTo} className={inputClass} />
             </div>
-            <div className="col-span-2 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
+            <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
               <span className="block text-[11px] font-semibold">Status</span>
-              <div className="flex h-11 items-center gap-3 rounded-xl border border-input bg-card px-3 text-xs sm:h-10">
+              <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-input bg-card px-3 py-2 text-xs sm:h-10 sm:min-h-10 sm:flex-nowrap sm:py-0">
                 {STATUS_OPTIONS.map((s) => (
                   <label key={s} className="flex cursor-pointer items-center gap-1.5">
                     <input type="checkbox" name="status" value={s} defaultChecked={recap.statuses.includes(s)} />
@@ -905,7 +905,7 @@ export function PeriodRecap({
                 ))}
               </div>
             </div>
-            <div className="col-span-2 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
+            <div className="col-span-1 min-w-0 space-y-1 sm:w-auto sm:min-w-44">
               <label htmlFor="recap-search" className="block text-[11px] font-semibold">Cari Nama/Nomor</label>
               <input id="recap-search" name="search" type="search" defaultValue={recap.search || ""} placeholder="Nama, HP, nomor tiket" className={inputClass} />
             </div>

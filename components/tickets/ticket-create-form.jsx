@@ -31,6 +31,7 @@ import {
 } from "@/lib/service-item-constants";
 import { TICKET_TYPE_LABELS } from "@/lib/ticket-constants";
 import { TICKET_FIELD_LABELS } from "@/lib/ticket-fields";
+import { ROLES } from "@/lib/rbac-constants";
 import { getJakartaDateInputValue } from "@/lib/ticket-period";
 import { normalizeWhatsappNumber } from "@/lib/phone";
 import { cn } from "@/lib/utils";
@@ -52,9 +53,7 @@ const TYPE_FIELDS = {
     "packageName",
     "toPackageId",
     "status",
-    "technician",
-    "noc",
-    "cs",
+    "assigneeId",
     "ticketDate",
     "keterangan",
   ],
@@ -68,6 +67,7 @@ const TYPE_FIELDS = {
     "salesName",
     "resellerId",
     "areaId",
+    "assigneeId",
     "ticketDate",
     "pasang",
     "keterangan",
@@ -77,9 +77,7 @@ const TYPE_FIELDS = {
     "customerName",
     "customerPhone",
     "customerAddress",
-    "technician",
-    "noc",
-    "cs",
+    "assigneeId",
     "ticketDate",
     "keterangan",
   ],
@@ -88,7 +86,7 @@ const TYPE_FIELDS = {
     "odpType",
     "lokasiOdp",
     "realtimeLocation",
-    "technician",
+    "assigneeId",
     "ticketDate",
     "keterangan",
   ],
@@ -242,6 +240,7 @@ export function buildInitialValues(ticket) {
   if (!ticket) {
     return {
       ticketDate: getTodayInputValue(),
+      assigneeId: "",
       customerId: "",
       packageId: "",
       toPackageId: "",
@@ -286,6 +285,10 @@ export function buildInitialValues(ticket) {
 
   return {
     ticketDate: toDateInputValue(ticket.ticketDate),
+    assigneeId:
+      ticket.assignments?.find(
+        (assignment) => assignment.status !== "DIBATALKAN"
+      )?.technicianId || "",
     customerId: ticket.customerId || ticket.customer?.id || "",
     packageId:
       ticket.packageId || ticket.servicePackage?.id || "",
@@ -333,6 +336,8 @@ export function TicketCreateForm({
   odpTypes = [],
   areas = [],
   resellers = [],
+  assignees = [],
+  canAssignAssignee = false,
   mode = "create",
   ticket = null,
   creatorName = "",
@@ -346,6 +351,7 @@ export function TicketCreateForm({
   const isEdit = mode === "edit" && Boolean(ticket);
 
   const [type, setType] = useState(isEdit ? ticket.type : allowedTypes[0]);
+  const isNewTermination = !isEdit && type === "TERMINASI";
   const [values, setValues] = useState(() => buildInitialValues(ticket));
   const [materialRows, setMaterialRows] = useState(() =>
     buildInitialMaterialRows(ticket)
@@ -842,6 +848,12 @@ export function TicketCreateForm({
     const value = values[name] ?? "";
     const label = TICKET_FIELD_LABELS[name] || name;
 
+    // Lokasi GPS tidak diminta saat membuat tiket Terminasi; dapat diisi
+    // setelah tiket dibuat melalui Edit Tiket / halaman detail selama belum DONE.
+    if (name === "realtimeLocation" && !isEdit) {
+      return null;
+    }
+
     if (
       useExistingCustomer &&
       EXISTING_CUSTOMER_HIDDEN_FIELDS.has(name)
@@ -1143,8 +1155,8 @@ export function TicketCreateForm({
           htmlFor={name}
           hint={
             options.length === 0
-              ? "Belum ada tipe ODP. Tambahkan di menu Tipe ODP."
-              : "Pilih tipe ODP yang digunakan."
+              ? "Opsional. Belum ada tipe ODP; tambahkan di menu Tipe ODP."
+              : "Opsional. Pilih tipe ODP yang digunakan."
           }
         >
           <select
@@ -1173,12 +1185,17 @@ export function TicketCreateForm({
 
     if (name === "realtimeLocation") {
       const hasLocation = Boolean(values.latitude && values.longitude);
+      const locationLocked = ticket?.status === "DONE";
 
       return (
         <FormField
           key={name}
           label={label}
-          hint="Opsional. Ambil koordinat lokasi saat ini dari perangkat."
+          hint={
+            locationLocked
+              ? "Tiket sudah selesai (DONE). Lokasi GPS tidak dapat diubah lagi."
+              : "Opsional. Ambil koordinat lokasi dari perangkat. Dapat diisi setelah tiket dibuat selama tiket belum selesai (DONE)."
+          }
         >
           <div className="space-y-1.5">
             <div className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-input bg-muted/40 px-3.5 py-2 text-xs text-muted-foreground sm:min-h-10">
@@ -1187,7 +1204,7 @@ export function TicketCreateForm({
                   ? `${values.latitude}, ${values.longitude}`
                   : "Belum ada lokasi"}
               </span>
-              {hasLocation ? (
+              {hasLocation && !locationLocked ? (
                 <button
                   type="button"
                   onClick={() =>
@@ -1205,23 +1222,27 @@ export function TicketCreateForm({
                 </button>
               ) : null}
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleGetRealtimeLocation}
-              disabled={submitting || realtimeLocationLoading}
-              className="w-full justify-center"
-            >
-              {realtimeLocationLoading ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <LocateFixed className="size-3.5" />
-              )}
-              {realtimeLocationLoading
-                ? "Mengambil lokasi..."
-                : "Ambil Lokasi Realtime"}
-            </Button>
+            {!locationLocked ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleGetRealtimeLocation}
+                disabled={submitting || realtimeLocationLoading}
+                className="w-full justify-center"
+              >
+                {realtimeLocationLoading ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <LocateFixed className="size-3.5" />
+                )}
+                {realtimeLocationLoading
+                  ? "Mengambil lokasi..."
+                  : hasLocation
+                    ? "Ambil Ulang Lokasi Realtime"
+                    : "Ambil Lokasi Realtime"}
+              </Button>
+            ) : null}
             {realtimeLocationError ? (
               <p className="text-[11px] font-medium text-danger">
                 {realtimeLocationError}
@@ -1463,6 +1484,8 @@ export function TicketCreateForm({
     }
 
     if (name === "status") {
+      const createStatus =
+        canAssignAssignee && values.assigneeId ? "PROSES" : "BARU";
       return (
         <FormField
           key={name}
@@ -1470,44 +1493,85 @@ export function TicketCreateForm({
           hint={
             isEdit
               ? "Status tiket saat ini."
-              : "Status awal saat tiket diterbitkan."
+              : canAssignAssignee && values.assigneeId
+                ? "Tiket langsung berstatus PROSES karena sudah ditugaskan."
+                : "Status awal saat tiket diterbitkan."
           }
         >
           <div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3.5 sm:h-10">
-            <StatusBadge status={isEdit ? ticket.status : "BARU"} />
+            <StatusBadge status={isEdit ? ticket.status : createStatus} />
           </div>
         </FormField>
       );
     }
 
-    if (name === "technician") {
-      if (type === "TERMINASI") {
-        const technicianName = isEdit
-          ? ticket?.createdBy?.name
-          : creatorName;
+    if (name === "assigneeId") {
+      if (!isEdit && canAssignAssignee) {
+        const roleLabel = (roleName) =>
+          roleName === ROLES.NOC
+            ? "NOC"
+            : roleName === ROLES.TEKNISI
+              ? "Teknisi"
+              : roleName || "Petugas";
+        const comboboxOptions = assignees.map((assignee) => ({
+          value: assignee.id,
+          label: assignee.name,
+          sublabel: `${roleLabel(assignee.roleName)}${
+            assignee.email ? ` · ${assignee.email}` : ""
+          }`,
+          meta: roleLabel(assignee.roleName),
+          searchText: `${assignee.name} ${assignee.email || ""} ${
+            assignee.roleName || ""
+          }`,
+        }));
 
         return (
           <FormField
             key={name}
-            label={label}
-            hint="Otomatis dari akun pembuat tiket."
+            label="Ditugaskan ke"
+            htmlFor="assigneeId"
+            required
+            hint="Pilih satu petugas Teknisi atau NOC. Tiket langsung berstatus PROSES dan melekat ke petugas yang dipilih."
           >
-            <div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3.5 text-xs text-muted-foreground sm:h-10">
-              {technicianName || "Otomatis dari akun pembuat tiket"}
-            </div>
+            <SearchableCombobox
+              id="assigneeId"
+              value={values.assigneeId || ""}
+              onChange={(value) => setValue("assigneeId", value || "")}
+              options={comboboxOptions}
+              disabled={submitting}
+              placeholder="Cari nama Teknisi atau NOC..."
+              searchPlaceholder="Ketik nama, email, atau role..."
+              emptyText="Petugas Teknisi atau NOC tidak ditemukan."
+              ariaLabel="Ditugaskan ke"
+            />
           </FormField>
         );
       }
 
-      const activeAssignment = ticket?.assignments?.find(
+      const roleLabel = (roleName) =>
+        roleName === ROLES.NOC
+          ? "NOC"
+          : roleName === ROLES.TEKNISI
+            ? "Teknisi"
+            : roleName === ROLES.HELPDESK
+              ? "Helpdesk"
+              : roleName || "Petugas";
+      const activeAssignments = (ticket?.assignments || []).filter(
         (assignment) => assignment.status !== "DIBATALKAN"
       );
-      const takerRoleName = activeAssignment?.technician?.roleName;
-      const technicianName = isEdit
-        ? takerRoleName === "TEKNISI"
-          ? activeAssignment?.technician?.name || "Belum diambil"
-          : "-"
-        : "Otomatis saat tiket diambil";
+      const assignedNames = activeAssignments
+        .map(
+          (assignment) =>
+            `${assignment.technician?.name || "-"}${
+              assignment.technician?.roleName
+                ? ` (${roleLabel(assignment.technician.roleName)})`
+                : ""
+            }`
+        )
+        .join(", ");
+      const displayName = isEdit
+        ? assignedNames || "Belum ditugaskan"
+        : creatorName || "Otomatis dari akun pembuat tiket";
 
       return (
         <FormField
@@ -1515,35 +1579,12 @@ export function TicketCreateForm({
           label={label}
           hint={
             isEdit
-              ? "Hanya terisi jika tiket diambil oleh Teknisi."
-              : "Terisi otomatis saat tiket diambil."
+              ? "Penugasan dikelola melalui Tambah Teknisi atau Handover Ticket."
+              : "Otomatis dari akun pembuat tiket."
           }
         >
           <div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3.5 text-xs text-muted-foreground sm:h-10">
-            {technicianName}
-          </div>
-        </FormField>
-      );
-    }
-
-    if (
-      (name === "noc" || name === "cs") &&
-      (type === "MAINTENANCE" || type === "LAPORAN_KHUSUS")
-    ) {
-      const isHelpdeskField = name === "cs";
-
-      return (
-        <FormField
-          key={name}
-          label={label}
-          hint={
-            isHelpdeskField
-              ? "Otomatis dari Helpdesk pembuat tiket atau pengambil tiket."
-              : "Otomatis saat tiket diambil oleh NOC."
-          }
-        >
-          <div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3.5 text-xs text-muted-foreground sm:h-10">
-            {value || "Otomatis saat tiket diambil"}
+            {displayName}
           </div>
         </FormField>
       );
@@ -1620,11 +1661,14 @@ export function TicketCreateForm({
     }
 
     if (TEXTAREA_FIELDS.has(name)) {
+      const isOptionalTerminationNotes =
+        type === "TERMINASI" && name === "keterangan";
       return (
         <FormField
           key={name}
           label={label}
           htmlFor={name}
+          hint={isOptionalTerminationNotes ? "Opsional." : undefined}
           className="sm:col-span-2"
         >
           <textarea
@@ -1644,6 +1688,14 @@ export function TicketCreateForm({
     if (name === "mapUrl") inputType = "url";
     if (name === "longitude" || name === "latitude") inputType = "number";
 
+    const isRequiredField =
+      type === "TERMINASI" &&
+      (name === "aktivitas" || name === "ticketDate");
+    const fieldHint =
+      type === "TERMINASI" && name === "lokasiOdp"
+        ? "Opsional. Isi lokasi/alamat ODP bila diperlukan."
+        : undefined;
+
     const inputProps = {};
     if (name === "longitude" || name === "latitude") {
       inputProps.step = "0.0000001";
@@ -1652,13 +1704,21 @@ export function TicketCreateForm({
     }
 
     return (
-      <FormField key={name} label={label} htmlFor={name}>
+      <FormField
+        key={name}
+        label={label}
+        htmlFor={name}
+        required={isRequiredField}
+        hint={fieldHint}
+      >
         <Input
           id={name}
           name={name}
           type={inputType}
           value={value}
           onChange={(event) => setValue(name, event.target.value)}
+          required={isRequiredField}
+          aria-required={isRequiredField || undefined}
           {...inputProps}
         />
       </FormField>
@@ -1687,6 +1747,17 @@ export function TicketCreateForm({
       return;
     }
 
+    if (type === "TERMINASI") {
+      if (!String(values.aktivitas || "").trim()) {
+        setErrorMessage("Aktivitas wajib diisi.");
+        return;
+      }
+      if (!String(values.ticketDate || "").trim()) {
+        setErrorMessage("Tanggal wajib diisi.");
+        return;
+      }
+    }
+
     if (
       type !== "INSTALASI" &&
       type !== "TERMINASI" &&
@@ -1698,8 +1769,17 @@ export function TicketCreateForm({
       return;
     }
 
+    if (!isEdit && canAssignAssignee && !values.assigneeId) {
+      setErrorMessage(
+        "Pilih petugas Teknisi atau NOC pada field Ditugaskan ke terlebih dahulu."
+      );
+      return;
+    }
+
     const canSubmitMaterial =
-      canUseMaterial && !(isEdit && ticket.status === "DONE");
+      canUseMaterial &&
+      !isNewTermination &&
+      !(isEdit && ticket.status === "DONE");
 
     let materialUsages;
     if (canSubmitMaterial) {
@@ -1724,6 +1804,18 @@ export function TicketCreateForm({
         : "/api/tickets";
       const method = isEdit ? "PUT" : "POST";
       const payloadValues = { ...values };
+      if (!isEdit && !canAssignAssignee) {
+        delete payloadValues.assigneeId;
+      }
+      if (isEdit) {
+        delete payloadValues.assigneeId;
+      }
+      if (!isEdit && type === "TERMINASI") {
+        // GPS dan material dilengkapi setelah tiket dibuat.
+        delete payloadValues.latitude;
+        delete payloadValues.longitude;
+        delete payloadValues.mapUrl;
+      }
       if (type === "INSTALASI" && payloadValues.customerPhone) {
         payloadValues.customerPhone = normalizeWhatsappNumber(
           payloadValues.customerPhone
@@ -1869,9 +1961,20 @@ export function TicketCreateForm({
           </div>
 
           <div className="border-t border-border pt-4">
-            <p className="mb-3 font-heading text-sm font-semibold text-foreground">
-              Formulir {TICKET_TYPE_LABELS[type]}
-            </p>
+            <div className="mb-3">
+              <p className="font-heading text-sm font-semibold text-foreground">
+                {isNewTermination
+                  ? "Data Utama Tiket Terminasi"
+                  : `Formulir ${TICKET_TYPE_LABELS[type]}`}
+              </p>
+              {isNewTermination ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Isi data utama tiket terlebih dahulu. Lokasi GPS dan
+                  penggunaan material dilengkapi setelah tiket dibuat melalui
+                  halaman detail tiket selama tiket belum diselesaikan (DONE).
+                </p>
+              ) : null}
+            </div>
             {type === "INSTALASI" ? (
               <div className="mb-3 rounded-xl border border-primary/20 bg-brand-soft/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
                 Data pelanggan baru akan dibuat otomatis setelah tiket
@@ -1882,7 +1985,7 @@ export function TicketCreateForm({
               {TYPE_FIELDS[type].map(renderField)}
             </div>
 
-            {canUseMaterial ? (
+            {canUseMaterial && !isNewTermination ? (
               isEdit && ticket.status === "DONE" ? (
                 <div className="mt-4 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
                   Material tiket ini sudah dikurangi saat tiket DONE. Riwayat
@@ -1895,6 +1998,8 @@ export function TicketCreateForm({
                     onRowsChange={setMaterialRows}
                     materialOptions={materialOptions}
                     disabled={submitting}
+                    title={undefined}
+                    description={undefined}
                   />
                 </div>
               )

@@ -646,8 +646,8 @@ export function AuditLogsClient({ data, filterOptions, canDeleteAuditLogs = fals
                 </dl>
 
                 {diffKeys.length > 0 ? (
-                  <div className="overflow-hidden rounded-xl border border-border">
-                    <table className="w-full text-left">
+                  <div className="max-w-full overflow-x-auto rounded-xl border border-border">
+                    <table className="w-full min-w-[420px] text-left">
                       <thead>
                         <tr className="border-b border-border bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
                           <th className="px-3 py-2 font-semibold">Field</th>
@@ -673,7 +673,7 @@ export function AuditLogsClient({ data, filterOptions, canDeleteAuditLogs = fals
                                 changed && "bg-warning-soft/50"
                               )}
                             >
-                              <td className="px-3 py-2 align-top font-stat font-medium text-foreground">
+                              <td className="break-all px-3 py-2 align-top font-stat font-medium text-foreground">
                                 {key}
                               </td>
                               <td className="break-words px-3 py-2 align-top text-muted-foreground">

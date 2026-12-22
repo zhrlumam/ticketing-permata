@@ -231,6 +231,35 @@ async function CustomerDetailContent({ params }) {
                   </dd>
                 </div>
               </div>
+              <div>
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Foto Rumah Customer
+                </dt>
+                <dd className="mt-1.5">
+                  {customer.housePhotoUrl ? (
+                    <a
+                      href={customer.housePhotoUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Buka foto rumah customer"
+                      className="block overflow-hidden rounded-xl border border-border bg-muted/20"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={customer.housePhotoUrl}
+                        alt={`Foto rumah customer ${customer.name}`}
+                        loading="lazy"
+                        className="aspect-[4/3] w-full object-cover"
+                      />
+                    </a>
+                  ) : (
+                    <span className="block rounded-xl border border-dashed border-border bg-muted/25 px-3 py-3 text-[11px] text-muted-foreground">
+                      Belum ada foto rumah customer. Foto diambil dari halaman
+                      detail tiket Maintenance atau Instalasi Baru.
+                    </span>
+                  )}
+                </dd>
+              </div>
             </dl>
           </CardContent>
         </Card>

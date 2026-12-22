@@ -258,9 +258,9 @@ export function MutationsClient({
             }}
           />
         </div>
-        <div className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-2.5 border-b border-border bg-muted/25 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">
           <SearchInput
-            className="col-span-2 lg:col-span-1"
+            className="sm:col-span-2 lg:col-span-1"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);

@@ -30,7 +30,7 @@ export function NocDashboard({ user, data }) {
     <div className="space-y-5">
       <PageHeader
         title={`Halo, ${user.name}`}
-        description="Pantau antrian tiket, ambil pekerjaan, dan monitor seluruh tiket yang sedang berjalan."
+        description="Pantau antrian tiket, tindak lanjuti tiket yang ditugaskan, dan monitor seluruh tiket yang sedang berjalan."
         badge={<RoleBadge roleName={user.roleName} />}
         actions={
           <Link
@@ -45,9 +45,9 @@ export function NocDashboard({ user, data }) {
 
       <section className="hidden gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Belum Diambil"
+          title="Belum Ditugaskan"
           value={summary.queue}
-          subtitle="Tiket BARU di antrian"
+          subtitle="Tiket BARU tanpa petugas"
           icon={Inbox}
           tone="sky"
         />

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -150,7 +149,6 @@ export function TicketsClient({
   isTechnician,
 }) {
   const toast = useToast();
-  const router = useRouter();
   const [tickets, setTickets] = useState(initialData.items);
   const [pagination, setPagination] = useState(initialData.pagination);
   const [summary, setSummary] = useState(() =>
@@ -173,10 +171,6 @@ export function TicketsClient({
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-
-  const [takeTarget, setTakeTarget] = useState(null);
-  const [takeLoading, setTakeLoading] = useState(false);
-  const [takeError, setTakeError] = useState("");
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -300,35 +294,6 @@ export function TicketsClient({
     setPage(1);
   }
 
-  async function handleTake() {
-    if (!takeTarget || takeLoading) return;
-
-    const ticketId = takeTarget.id;
-
-    setTakeLoading(true);
-    setTakeError("");
-
-    try {
-      const response = await fetch(`/api/tickets/${ticketId}/take`, {
-        method: "POST",
-      });
-      const payload = await response.json();
-
-      if (!response.ok || !payload.success) {
-        setTakeError(payload.message || "Gagal mengambil tiket.");
-        return;
-      }
-
-      toast.success("Tiket berhasil diambil.");
-      setTakeTarget(null);
-      router.push(`/dashboard/tickets/${ticketId}`);
-    } catch {
-      setTakeError("Terjadi kesalahan saat mengambil tiket.");
-    } finally {
-      setTakeLoading(false);
-    }
-  }
-
   const typeOptions = [
     { value: "all", label: "Semua Jenis" },
     ...TICKET_TYPE_OPTIONS,
@@ -342,10 +307,7 @@ export function TicketsClient({
         { value: "all", label: "Semua Tiket" },
         ...(canTake ? [{ value: "mine", label: "Tiket Saya" }] : []),
       ]
-    : [
-        { value: "available", label: "Tersedia" },
-        { value: "mine", label: "Tiket Saya" },
-      ];
+    : [{ value: "mine", label: "Tiket Saya" }];
   const periodSelectOptions = [
     { value: "all", label: "Semua Periode" },
     ...periodOptions,
@@ -367,6 +329,12 @@ export function TicketsClient({
     if (isTechnician) return ticketType === "TERMINASI";
     return true;
   }
+
+  const visibleTypeCards = isTechnician
+    ? TICKET_TYPE_FORM_ORDER.filter(
+        (ticketType) => ticketType === "TERMINASI" && canCreate
+      )
+    : TICKET_TYPE_FORM_ORDER;
 
   const hasActiveFilters =
     Boolean(debouncedSearch) ||
@@ -395,10 +363,8 @@ export function TicketsClient({
         title="Manajemen Tiket"
         description={
           canViewAll
-            ? "Pantau seluruh tiket operasional, teknisi pelaksana, dan progres pekerjaan."
-            : scope === "mine"
-              ? "Pantau dan lanjutkan tiket yang sedang atau pernah Anda tangani."
-              : "Ambil tiket BARU yang tersedia atau lanjutkan tiket yang sedang Anda kerjakan."
+            ? "Pantau seluruh tiket operasional, petugas pelaksana, dan progres pekerjaan."
+            : "Pantau dan lanjutkan tiket yang ditugaskan kepada Anda."
         }
       />
 
@@ -412,16 +378,12 @@ export function TicketsClient({
         <SummaryCell label="Selesai" value={summary.done} tone="text-success" />
       </section>
 
+      {visibleTypeCards.length > 0 ? (
       <section
         aria-label="Jenis tiket"
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {(isTechnician
-          ? TICKET_TYPE_FORM_ORDER.filter(
-              (ticketType) => ticketType === "TERMINASI"
-            )
-          : TICKET_TYPE_FORM_ORDER
-        ).map((ticketType) => {
+        {visibleTypeCards.map((ticketType) => {
           const meta = TYPE_CARD_META[ticketType];
           const Icon = meta.icon;
           const counts = typeSummary[ticketType] || EMPTY_SUMMARY;
@@ -490,6 +452,7 @@ export function TicketsClient({
           );
         })}
       </section>
+      ) : null}
 
       <div className="surface-card p-3 sm:p-4">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -609,16 +572,12 @@ export function TicketsClient({
             title={
               canViewAll
                 ? "Belum ada tiket"
-                : scope === "mine"
-                  ? "Belum ada tiket saya"
-                  : "Tidak ada tiket tersedia"
+                : "Belum ada tiket ditugaskan"
             }
             description={
               canViewAll
                 ? "Tiket yang diterbitkan akan tampil di sini."
-                : scope === "mine"
-                  ? "Tiket yang sedang atau pernah Anda tangani akan tampil di sini."
-                  : "Belum ada tiket BARU yang tersedia untuk diambil saat ini."
+                : "Tiket yang ditugaskan kepada Anda akan tampil di sini."
             }
           />
         </Card>
@@ -663,7 +622,7 @@ export function TicketsClient({
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Wrench className="size-3" />
-                    {ticket.primaryTechnician || "Belum diambil"}
+                    {ticket.primaryTechnician || "Belum ditugaskan"}
                   </span>
                 </div>
 
@@ -677,19 +636,6 @@ export function TicketsClient({
                   >
                     Detail
                   </Link>
-                  {ticket.status === "BARU" && canTake ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => {
-                        setTakeError("");
-                        setTakeTarget(ticket);
-                      }}
-                    >
-                      Ambil Tiket
-                    </Button>
-                  ) : null}
                   {canEditRow(ticket) ? (
                     <Link
                       href={`/dashboard/tickets/${ticket.id}/edit`}
@@ -746,7 +692,7 @@ export function TicketsClient({
                   </TableHead>
                   <TableHead>Jenis</TableHead>
                   <TableHead>Pelanggan</TableHead>
-                  <TableHead>Teknisi</TableHead>
+                  <TableHead>Petugas</TableHead>
                   <TableHead>
                     <button
                       type="button"
@@ -806,7 +752,7 @@ export function TicketsClient({
                       ) : null}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {ticket.primaryTechnician || "Belum diambil"}
+                      {ticket.primaryTechnician || "Belum ditugaskan"}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {formatDate(ticket.ticketDate)}
@@ -825,18 +771,6 @@ export function TicketsClient({
                         >
                           Detail
                         </Link>
-                        {ticket.status === "BARU" && canTake ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => {
-                              setTakeError("");
-                              setTakeTarget(ticket);
-                            }}
-                          >
-                            Ambil
-                          </Button>
-                        ) : null}
                         {canEditRow(ticket) ? (
                           <Link
                             href={`/dashboard/tickets/${ticket.id}/edit`}
@@ -908,6 +842,8 @@ export function TicketsClient({
               odpTypes={formOptions.odpTypes || []}
               areas={formOptions.areas || []}
               resellers={formOptions.resellers || []}
+              assignees={formOptions.assignees || []}
+              canAssignAssignee={!isTechnician && canCreate}
               creatorName={currentUserName}
               canUseMaterial={canUseMaterial}
               materialOptions={materialOptions}
@@ -934,24 +870,6 @@ export function TicketsClient({
           </DialogContent>
         </Dialog>
       ) : null}
-
-      <ConfirmDialog
-        open={Boolean(takeTarget)}
-        onOpenChange={(open) => {
-          if (!open) setTakeTarget(null);
-        }}
-        title="Ambil Tiket Ini?"
-        description={
-          takeTarget
-            ? `${takeTarget.ticketNumber} · ${takeTarget.customerName}. Tiket akan berstatus PROSES dan tercatat atas nama Anda.`
-            : ""
-        }
-        confirmLabel="Ambil Tiket"
-        variant="default"
-        loading={takeLoading}
-        errorMessage={takeError}
-        onConfirm={handleTake}
-      />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

@@ -41,6 +41,8 @@ export function TicketMaterialUsageSection({
   onRowsChange,
   materialOptions = null,
   disabled = false,
+  title = "Transaksi Penggunaan Material",
+  description = "Pilih sumber material terlebih dahulu. Material kantor mengurangi stok saat tiket DONE, material reseller hanya dicatat sebagai pemakaian dari reseller.",
 }) {
   const materialItems = useMemo(
     () => materialOptions?.items || [],
@@ -224,12 +226,10 @@ export function TicketMaterialUsageSection({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-heading text-sm font-semibold text-foreground">
-            Transaksi Penggunaan Material
+            {title}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Pilih sumber material terlebih dahulu. Material kantor mengurangi
-            stok saat tiket DONE, material reseller hanya dicatat sebagai
-            pemakaian dari reseller.
+            {description}
           </p>
         </div>
         <span className="rounded-full border border-border px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">

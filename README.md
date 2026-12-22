@@ -128,8 +128,8 @@ yarn prisma db seed
 
 Perintah ini mengisi:
 
-- 7 role
-- 50 permission fitur
+- 8 role (termasuk role tambahan SERPO)
+- 49 permission fitur
 - 27 permission menu (26 menu sidebar + penanda konfigurasi menu)
 - Mapping role-permission dan menu sidebar default per role
 - 16 akun pengguna awal (1 Super Admin + 15 akun sesuai role)
@@ -234,9 +234,10 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 - **SUPER ADMIN** — akses penuh ke semua fitur dan menu, pengelolaan sistem, pengguna, audit, serta permission role lain; permission role SUPER ADMIN sendiri tidak dapat diubah.
 - **DIREKTUR KEUANGAN** — laporan material, laporan persediaan material dengan export Excel, pengelolaan master material (tambah/edit/kategori/satuan/gudang/safety stock/Serial Number), mutasi stok (masuk, keluar, transfer, penyesuaian), riwayat mutasi dengan audit trail, dan tiket read-only.
 - **DIREKTUR OPERASIONAL** — monitoring tiket, teknisi, stok, pelanggan, layanan.
-- **HELPDESK** — pembuatan tiket, pelanggan, layanan, performa tiket, performa teknisi, pengambilan/penyelesaian tiket, filter **Tiket Saya**, serta handover tiket ke Helpdesk lain atau Teknisi.
-- **NOC** — antrian tiket, mengambil dan menyelesaikan tiket, Aktivitas/laporan harian NOC.
-- **TEKNISI** — tiket tersedia, tiket sendiri, material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket.
+- **HELPDESK** — pembuatan tiket dengan satu field **Ditugaskan ke** (Teknisi/NOC), pelanggan, layanan, performa tiket, performa teknisi, filter **Tiket Saya**, serta handover tiket ke Helpdesk lain atau Teknisi. Tiket tidak lagi bebas diambil; pengambilan mandiri dinonaktifkan.
+- **NOC** — menerima penugasan tiket dari Helpdesk, menyelesaikan tiket, handover hanya kepada Teknisi, Aktivitas/laporan harian NOC.
+- **TEKNISI** — menerima tiket yang ditugaskan Helpdesk/handover (tanpa Ambil Tiket mandiri), material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket, handover hanya antar Teknisi. Dapat membuat tiket **TERMINASI** secara mandiri **hanya jika** dipasangi role tambahan **SERPO** melalui menu Pengguna; tiket Terminasi yang dibuat langsung berstatus `PROSES` dan melekat ke teknisi pembuatnya tanpa langkah Ambil Tiket. Form pembuatan Terminasi hanya berisi data utama; lokasi GPS dan material dilengkapi setelah tiket dibuat melalui halaman detail tiket selama belum `DONE`. Teknisi tanpa role SERPO tidak melihat card tiket Terminasi di halaman Manajemen Tiket.
+- **SERPO (role tambahan, bukan role utama)** — hanya dapat dipasang pada pengguna dengan role utama TEKNISI; memberi izin `tickets.create_termination` untuk membuat tiket TERMINASI mandiri. Role tambahan otomatis dilepas bila pengguna dipindah dari role TEKNISI.
 - **KEPALA TEKNISI** — pengawasan read-only: dashboard monitoring tiket dan beban teknisi, performa teknisi, peta jaringan.
 
 ## Modul yang Sudah Tersedia
@@ -257,7 +258,7 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 - Notifikasi in-app.
 - Broadcast notifikasi melalui service lokal `ops-notifier` (`OPS_NOTIFIER_URL`, `OPS_NOTIFIER_API_TOKEN`, `OPS_NOTIFIER_SEND_TIMEOUT_MS`; fallback nama lama `WA_NOTIFIER_*`) dengan mode yang dideteksi dari `GET /status` dan routing `channel` eksplisit:
   - **Mode Telegram** (`status: telegram_only`): broadcast 5 event inti — tiket baru (dengan tombol inline **Lihat Tiket** ke `${APP_BASE_URL}/dashboard/tickets/{id}`), tiket diambil, serah terima, tiket selesai, dan tiket dihapus — memakai template pesan Telegram dengan `channel:"telegram"`. Routing topic opsional via `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI`, `TELEGRAM_TOPIC_AUDIT_HAPUS`; jika kosong dikirim ke chat utama.
-  - **Mode WhatsApp** (`status: connected`/`connecting`/`needs_qr`/`logged_out`): event **Tiket Baru** mengirim **dua request terpisah** — `channel:"telegram"` (template Telegram + `threadId`/`button`) dan `channel:"whatsapp"` (template WhatsApp terpisah, link tiket di dalam pesan, tanpa `threadId`/`button`). Event **Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus** dikirim **hanya** lewat `channel:"telegram"`; tidak ada request WhatsApp untuk event tersebut. Kegagalan salah satu channel dicatat ke console dan tidak menggagalkan aksi tiket utama.
+  - **Mode WhatsApp** (`status: connected`/`connecting`/`needs_qr`/`logged_out`): event **Tiket Baru** mengirim **dua request terpisah** — `channel:"telegram"` (template Telegram + `threadId`/`button`) dan `channel:"whatsapp"` (template WhatsApp per jenis tiket dengan formatting WA `*tebal*`/`_miring_`, informasi pendukung seperti kategori layanan/gangguan, paket/paket tujuan, ODP/keterangan, status, serta link tiket di dalam pesan, tanpa `threadId`/`button`). Event **Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus** dikirim **hanya** lewat `channel:"telegram"`; tidak ada request WhatsApp untuk event tersebut. Kegagalan salah satu channel dicatat ke console dan tidak menggagalkan aksi tiket utama.
   - Klien `lib/wa-notifier.js` mendukung kontrak `docs/API.md` v1.4: field opsional `channel` (`whatsapp`/`telegram`/`both`), single-target, multi-target WhatsApp (`results[]`), `207 partial`, error `whatsapp_disconnected`, `telegram_disabled` (HTTP 503 fallback `disabled`), `invalid_request`, serta field `telegram` mirror untuk kompatibilitas mode `both`.
 - Master area dan reseller multi-area.
 - Master pelanggan dan import pelanggan dari Excel.
@@ -266,8 +267,10 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
   - Laporan Khusus
   - Instalasi
   - Maintenance
-  - Terminasi / Pembukaan Jalur
-- Ambil tiket, progres, penyelesaian, aktivitas tiket, bukti foto, dan handover/serah terima tiket antar teknisi.
+  - Terminasi / Pembukaan Jalur (mandiri oleh Teknisi hanya jika memiliki role tambahan SERPO; tiket langsung melekat ke pembuat)
+- Penugasan tiket langsung saat pembuatan oleh Helpdesk (satu field searchable **Ditugaskan ke** untuk Teknisi/NOC; tiket langsung `PROSES`), progres, penyelesaian, aktivitas tiket, bukti foto, serta handover/serah terima (NOC→Teknisi, Teknisi↔Teknisi, Helpdesk→Helpdesk/Teknisi).
+- Foto tiket maksimal 3 per tiket; Maintenance dan Instalasi Baru wajib **Foto Rumah Customer** dan **Foto Pendukung** sebelum tiket dapat diselesaikan. Foto Rumah Customer ikut tersimpan ke data pelanggan bersama long/lat/maps dan tampil di detail pelanggan.
+- Aktivitas Terminasi: timeline catatan berkala + foto opsional (1 foto/aktivitas, terpisah dari kuota Foto Tiket) dengan jam otomatis server (WIB), dapat ditambah/dihapus selama `PROSES`, dan minimal 1 aktivitas wajib sebelum Tiket Terminasi dapat `DONE`.
 - Material tiket terhubung ke inventory, termasuk pemakaian dan pengembalian material.
 - Inventory:
   - Kategori material

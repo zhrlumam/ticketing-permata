@@ -341,42 +341,145 @@ test("klien wa-notifier memetakan response gagal, duplicate, dan telegram_disabl
   }
 });
 
-test("template WhatsApp terpisah dari Telegram dan berisi link tiket", () => {
-  const ticket = {
+test("template WhatsApp per jenis tiket memakai formatting WA dan link tiket", () => {
+  const baseTicket = {
     id: "ticket-wa-1",
     ticketNumber: "M12",
     type: "MAINTENANCE",
+    typeLabel: "Maintenance",
+    status: "PROSES",
+    statusLabel: "Proses",
     customerName: "Pelanggan Uji",
-    status: "BARU",
     createdAt: "2026-12-21T04:15:02.418Z",
+    packageName: "50 MBPS",
+    createdBy: { name: "Helpdesk" },
+    assignments: [
+      { status: "DIAMBIL", technician: { name: "Teknisi A" } },
+      { status: "DIBATALKAN", technician: { name: "Teknisi B" } },
+    ],
+    maintenance: { kendala: "No Internet", kategoriGangguan: "TINGGI" },
   };
   const actor = { name: "Helpdesk", roleName: "HELPDESK" };
   const url = "https://ops.example.com/dashboard/tickets/ticket-wa-1";
 
-  const whatsapp = buildTicketWhatsAppMessage({
+  const maintenance = buildTicketWhatsAppMessage({
     action: "Tiket Baru",
-    ticket,
+    ticket: baseTicket,
     actor,
     url,
   });
+  assert.equal(
+    maintenance,
+    [
+      "🛠️ *TIKET MAINTENANCE BARU*",
+      "*Permata OPS* | M12",
+      "",
+      "Halo Tim, ada tiket maintenance yang perlu ditindaklanjuti.",
+      "",
+      "*Pelanggan:* Pelanggan Uji",
+      "*Kategori Tiket:* Maintenance",
+      "*Kategori Layanan:* No Internet",
+      "*Kategori Gangguan:* Tinggi",
+      "*Teknisi:* Teknisi A",
+      "*Dibuat oleh:* Helpdesk",
+      "*Waktu:* 21 Des 2026, 11.15 WIB",
+      "*Status:* Proses",
+      "*Link Tiket:* https://ops.example.com/dashboard/tickets/ticket-wa-1",
+      "",
+      "_Mohon teknisi terkait segera melakukan pengecekan dan memperbarui progres tiket._",
+    ].join("\n")
+  );
+  assert.doesNotMatch(maintenance, /Teknisi B/);
+  assert.equal(
+    maintenance,
+    buildTicketWhatsAppMessage({ action: "Tiket Baru", ticket: baseTicket, actor, url })
+  );
+
+  const instalasi = buildTicketWhatsAppMessage({
+    action: "Tiket Baru",
+    ticket: {
+      ...baseTicket,
+      ticketNumber: "N7",
+      type: "INSTALASI",
+      typeLabel: "Instalasi",
+      installation: { layanan: "Instalasi Baru" },
+      maintenance: null,
+    },
+    actor,
+    url,
+  });
+  assert.match(instalasi, /^📡 \*TIKET INSTALASI BARU\*/);
+  assert.match(instalasi, /\*Pelanggan:\* Pelanggan Uji/);
+  assert.match(instalasi, /\*Kategori Tiket:\* Instalasi/);
+  assert.match(instalasi, /\*Kategori Layanan:\* Instalasi Baru/);
+  assert.match(instalasi, /\*Paket:\* 50 MBPS/);
+  assert.match(instalasi, /\*Link Tiket:\* https:\/\/ops\.example\.com\/dashboard\/tickets\/ticket-wa-1/);
+  assert.match(
+    instalasi,
+    /_Mohon teknisi terkait menyiapkan perangkat dan berkoordinasi untuk pelaksanaan instalasi\._$/
+  );
+
+  const laporanKhusus = buildTicketWhatsAppMessage({
+    action: "Tiket Baru",
+    ticket: {
+      ...baseTicket,
+      ticketNumber: "L3",
+      type: "LAPORAN_KHUSUS",
+      typeLabel: "Laporan Khusus",
+      specialReport: {
+        layanan: "Upgrade",
+        toPackageName: "100 MBPS",
+      },
+      maintenance: null,
+    },
+    actor,
+    url,
+  });
+  assert.match(laporanKhusus, /^📋 \*TIKET LAPORAN KHUSUS BARU\*/);
+  assert.match(laporanKhusus, /\*Kategori Layanan:\* Upgrade/);
+  assert.match(laporanKhusus, /\*Paket Tujuan:\* 100 MBPS/);
+  assert.match(
+    laporanKhusus,
+    /_Mohon teknisi terkait menindaklanjuti dan melaporkan hasilnya\._$/
+  );
+
+  const terminasi = buildTicketWhatsAppMessage({
+    action: "Tiket Baru",
+    ticket: {
+      ...baseTicket,
+      ticketNumber: "T5",
+      type: "TERMINASI",
+      typeLabel: "Terminasi",
+      customerName: "Tanpa Pelanggan",
+      termination: {
+        aktivitas: "Penarikan Jalur ODP",
+        odpType: "ODC",
+        lokasiOdp: "Jl. Merdeka",
+        keterangan: "Jalur lama tidak dipakai",
+      },
+      maintenance: null,
+    },
+    actor,
+    url,
+  });
+  assert.match(terminasi, /^🔌 \*TIKET TERMINASI BARU\*/);
+  assert.match(terminasi, /\*Aktivitas\/Jalur:\* Penarikan Jalur ODP/);
+  assert.match(terminasi, /\*Tipe ODP:\* ODC/);
+  assert.match(terminasi, /\*Lokasi ODP:\* Jl\. Merdeka/);
+  assert.match(terminasi, /\*Keterangan:\* Jalur lama tidak dipakai/);
+  assert.doesNotMatch(terminasi, /\*Pelanggan:\*/);
+  assert.match(
+    terminasi,
+    /_Mohon teknisi terkait melaksanakan sesuai keterangan dan memperbarui status setelah selesai\._$/
+  );
+
   const telegram = buildTicketTelegramMessage({
     action: "Tiket Baru",
-    ticket,
+    ticket: baseTicket,
     actor,
   });
-
-  assert.match(whatsapp, /🎫 TIKET BARU/);
-  assert.match(whatsapp, /No\. Tiket: M12/);
-  assert.match(whatsapp, /Pelanggan: Pelanggan Uji/);
-  assert.match(whatsapp, /Dibuat oleh: Helpdesk \(HELPDESK\)/);
-  assert.match(whatsapp, /Lihat tiket:\nhttps:\/\/ops\.example\.com\/dashboard\/tickets\/ticket-wa-1/);
-  assert.doesNotMatch(whatsapp, /🔔 PermataOps/);
   assert.match(telegram, /🔔 PermataOps · Tiket Baru/);
-  assert.doesNotMatch(telegram, /🎫 \*TIKET BARU\*/);
-  assert.equal(
-    whatsapp,
-    buildTicketWhatsAppMessage({ action: "Tiket Baru", ticket, actor, url })
-  );
+  assert.doesNotMatch(telegram, /🛠️ \*TIKET MAINTENANCE BARU\*/);
 });
 
 test("klien ops-notifier mendukung OPS env, multi-target WhatsApp, partial, dan error baru", async () => {
@@ -657,7 +760,7 @@ test("routing notifikasi: Telegram 5 event; mode WhatsApp Telegram-only semua ev
       assert.equal(posts.length, 1, `${action} harus 1 request`);
       assert.equal(posts[0].channel, "telegram", action);
       assert.match(posts[0].message, new RegExp(`🔔 PermataOps · ${action}`));
-      assert.doesNotMatch(posts[0].message, /🎫 TIKET BARU/);
+      assert.doesNotMatch(posts[0].message, /TIKET MAINTENANCE BARU/);
       assert.equal(posts[0].threadId, expectedThreadByAction[action], action);
       if (action === "Tiket Baru") {
         assert.deepEqual(posts[0].button, {
@@ -694,13 +797,13 @@ test("routing notifikasi: Telegram 5 event; mode WhatsApp Telegram-only semua ev
       text: "Lihat Tiket",
       url: "https://ops.example.com/dashboard/tickets/ticket-route-1",
     });
-    assert.match(whatsappPost.message, /🎫 TIKET BARU/);
+    assert.match(whatsappPost.message, /🛠️ \*TIKET MAINTENANCE BARU\*/);
+    assert.match(whatsappPost.message, /\*Permata OPS\* \| M99/);
     assert.match(
       whatsappPost.message,
-      /Lihat tiket:\nhttps:\/\/ops\.example\.com\/dashboard\/tickets\/ticket-route-1/
+      /\*Link Tiket:\* https:\/\/ops\.example\.com\/dashboard\/tickets\/ticket-route-1/
     );
     assert.doesNotMatch(whatsappPost.message, /🔔 PermataOps/);
-    assert.doesNotMatch(whatsappPost.message, /\*[^*]+\*/);
     assert.equal("threadId" in whatsappPost, false);
     assert.equal("button" in whatsappPost, false);
 

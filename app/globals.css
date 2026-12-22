@@ -191,9 +191,22 @@
   }
   html {
     @apply font-sans scroll-smooth;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary;
+  }
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+  img,
+  video,
+  canvas,
+  iframe {
+    max-width: 100%;
   }
   h1,
   h2,
@@ -275,6 +288,15 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* Cegah iOS Safari melakukan auto-zoom saat fokus input/select di mobile. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
 

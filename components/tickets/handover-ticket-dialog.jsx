@@ -30,6 +30,7 @@ export function HandoverTicketDialog({
   onOpenChange,
   ticketId,
   currentUserId,
+  actorRoleName = "",
   excludedUserIds = [],
   onSaved,
 }) {
@@ -101,6 +102,13 @@ export function HandoverTicketDialog({
     onOpenChange(nextOpen);
   }
 
+  const targetDescription =
+    actorRoleName === "NOC"
+      ? "NOC hanya dapat menyerahkan tiket kepada Teknisi aktif yang berwenang."
+      : actorRoleName === "HELPDESK"
+        ? "Helpdesk dapat menyerahkan tiket kepada Helpdesk lain atau Teknisi aktif yang berwenang."
+        : "Teknisi hanya dapat menyerahkan tiket kepada Teknisi aktif lain yang berwenang.";
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (!selectedUserId) {
@@ -142,9 +150,9 @@ export function HandoverTicketDialog({
           <DialogHeader>
             <DialogTitle>Handover Ticket</DialogTitle>
             <DialogDescription>
-              Serahkan tiket ini kepada petugas Helpdesk atau Teknisi lain,
-              misalnya saat pergantian shift. Penugasan Anda akan dipindahkan
-              dan tiket tetap berstatus PROSES.
+              Serahkan tiket ini kepada petugas tujuan yang berwenang, misalnya
+              saat pergantian shift. Penugasan Anda akan dipindahkan dan tiket
+              tetap berstatus PROSES.
             </DialogDescription>
           </DialogHeader>
 
@@ -171,8 +179,7 @@ export function HandoverTicketDialog({
               <p className="text-[11px] font-medium text-danger">{loadError}</p>
             ) : null}
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Hanya petugas aktif dengan role Helpdesk atau Teknisi yang
-              berwenang yang dapat menerima handover tiket.
+              {targetDescription}
             </p>
           </div>
 

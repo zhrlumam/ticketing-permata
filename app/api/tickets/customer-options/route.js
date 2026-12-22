@@ -8,6 +8,7 @@ import { PERMISSIONS } from "@/lib/rbac-constants";
 export async function GET(request) {
   const { error } = await authorizeApi([
     PERMISSIONS.TICKETS_CREATE,
+    PERMISSIONS.TICKETS_CREATE_TERMINATION,
     PERMISSIONS.TICKETS_UPDATE,
   ]);
   if (error) {

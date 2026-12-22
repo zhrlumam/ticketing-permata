@@ -21,6 +21,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
+import {
+  TICKET_EVIDENCE_CATEGORIES,
+  TICKET_EVIDENCE_CATEGORY_LABELS,
+} from "@/lib/ticket-constants";
 
 const STAMP_DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
@@ -135,6 +139,10 @@ export function TicketEvidenceCamera({
   ticketId,
   ticketNumber,
   initialCoords = null,
+  category = TICKET_EVIDENCE_CATEGORIES.BUKTI,
+  title,
+  description,
+  onCapture,
   onSaved,
 }) {
   const toast = useToast();
@@ -351,8 +359,21 @@ export function TicketEvidenceCamera({
     );
   }
 
+  const categoryLabel =
+    TICKET_EVIDENCE_CATEGORY_LABELS[category] ||
+    TICKET_EVIDENCE_CATEGORY_LABELS[TICKET_EVIDENCE_CATEGORIES.BUKTI];
+  const isHousePhoto =
+    category === TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER;
+
   async function handleSave() {
     if (!capturedBlob) return;
+
+    if (typeof onCapture === "function") {
+      onCapture(capturedBlob);
+      clearCapture();
+      onOpenChange(false);
+      return;
+    }
 
     setUploading(true);
     try {
@@ -362,6 +383,22 @@ export function TicketEvidenceCamera({
         capturedBlob,
         `foto-bukti-${Date.now()}.jpg`
       );
+      formData.append("category", category);
+      const latValue = Number(effectiveCoords?.lat);
+      const lngValue = Number(effectiveCoords?.lng);
+      if (
+        effectiveCoords?.lat &&
+        effectiveCoords?.lng &&
+        Number.isFinite(latValue) &&
+        Number.isFinite(lngValue)
+      ) {
+        formData.append("latitude", String(latValue));
+        formData.append("longitude", String(lngValue));
+        formData.append(
+          "mapUrl",
+          `https://www.google.com/maps?q=${latValue},${lngValue}`
+        );
+      }
 
       const response = await fetch(`/api/tickets/${ticketId}/evidence`, {
         method: "POST",
@@ -370,16 +407,16 @@ export function TicketEvidenceCamera({
       const payload = await response.json();
 
       if (!response.ok || !payload.success) {
-        toast.error(payload.message || "Gagal menyimpan foto bukti.");
+        toast.error(payload.message || "Gagal menyimpan foto tiket.");
         return;
       }
 
-      toast.success("Foto bukti berhasil disimpan.");
+      toast.success(`${categoryLabel} berhasil disimpan.`);
       clearCapture();
       onSaved?.();
       onOpenChange(false);
     } catch {
-      toast.error("Terjadi kesalahan saat menyimpan foto bukti.");
+      toast.error("Terjadi kesalahan saat menyimpan foto tiket.");
     } finally {
       setUploading(false);
     }
@@ -391,11 +428,18 @@ export function TicketEvidenceCamera({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent maxWidth="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Ambil Foto Bukti</DialogTitle>
+          <DialogTitle>{title || `Ambil ${categoryLabel}`}</DialogTitle>
           <DialogDescription>
-            Foto harus diambil langsung dari kamera dan akan diberi frame,
-            logo Permata, jam, dan koordinat lokasi. Bersifat opsional —
-            tidak wajib untuk menyelesaikan tiket.
+            {description || (
+              <>
+                Foto harus diambil langsung dari kamera dan akan diberi frame,
+                logo Permata, jam, dan koordinat lokasi. Maksimal 3 foto per
+                tiket.
+                {isHousePhoto
+                  ? " Koordinat foto (long/lat/maps) ikut tersimpan ke data pelanggan."
+                  : ""}
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 

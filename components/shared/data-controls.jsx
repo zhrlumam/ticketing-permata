@@ -17,7 +17,7 @@ export function SearchInput({
   className,
 }) {
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative min-w-0 max-w-full", className)}>
       <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         type="search"
@@ -99,7 +99,7 @@ export function FilterDropdown({
       aria-label={ariaLabel}
       disabled={disabled}
       className={cn(
-        "h-11 w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10",
+        "h-11 w-full min-w-0 max-w-full cursor-pointer truncate rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10",
         className
       )}
     >
@@ -125,7 +125,7 @@ export function FormField({
   className,
 }) {
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("min-w-0 space-y-1.5", className)}>
       {label ? (
         <label
           htmlFor={htmlFor}

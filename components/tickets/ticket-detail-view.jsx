@@ -20,13 +20,13 @@ import {
   Trash2,
   Undo2,
   UserPlus,
-  Wrench,
   X,
 } from "lucide-react";
 import { InventoryMutationDialog } from "@/components/inventory/inventory-dialogs";
 import { AddTechnicianDialog } from "@/components/tickets/add-technician-dialog";
 import { HandoverTicketDialog } from "@/components/tickets/handover-ticket-dialog";
 import { TicketEvidenceCamera } from "@/components/tickets/ticket-evidence-camera";
+import { TicketTerminationActivities } from "@/components/tickets/ticket-termination-activities";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CopyTextButton } from "@/components/customers/copy-text-button";
 import { PageHeader } from "@/components/shared/page-header";
@@ -54,7 +54,13 @@ import {
   SERVICE_CATEGORY_BADGE_VARIANTS,
   SERVICE_CATEGORY_LABELS,
 } from "@/lib/service-item-constants";
-import { TICKET_ACTIVITY_LABELS } from "@/lib/ticket-constants";
+import {
+  MAX_TICKET_EVIDENCE_COUNT,
+  TICKET_ACTIVITY_LABELS,
+  TICKET_EVIDENCE_CATEGORIES,
+  TICKET_EVIDENCE_CATEGORY_LABELS,
+  getRequiredTicketEvidenceCategories,
+} from "@/lib/ticket-constants";
 import { cn } from "@/lib/utils";
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
@@ -135,14 +141,32 @@ function getAssignedNamesByRole(ticket, roleName) {
   return names.length > 0 ? [...new Set(names)].join(", ") : null;
 }
 
+function getPackageLabel(ticket) {
+  const name = ticket.packageName || ticket.servicePackage?.name;
+  if (!name) return null;
+  const speed = ticket.servicePackage?.speedMbps;
+  return speed && !String(name).includes(String(speed))
+    ? `${name} (${speed} Mbps)`
+    : name;
+}
+
+function getHelpdeskDetailValue(ticket, storedValue) {
+  return (
+    storedValue ||
+    getAssignedNamesByRole(ticket, "HELPDESK") ||
+    ticket.createdBy?.name ||
+    null
+  );
+}
+
 function TypeDetail({ ticket }) {
   if (ticket.type === "LAPORAN_KHUSUS") {
     const detail = ticket.specialReport || {};
-    const nocValue = detail.noc || getAssignedNamesByRole(ticket, "NOC");
-    const csValue =
-      detail.cs ||
-      getAssignedNamesByRole(ticket, "HELPDESK") ||
-      ticket.createdBy?.name;
+    const technicianValue = getAssignedNamesByRole(ticket, "TEKNISI");
+    const nocValue =
+      detail.noc ||
+      getAssignedNamesByRole(ticket, "NOC");
+    const csValue = getHelpdeskDetailValue(ticket, detail.cs);
     const normalizedLayanan = String(detail.layanan || "")
       .trim()
       .toLowerCase();
@@ -154,10 +178,9 @@ function TypeDetail({ ticket }) {
     return (
       <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
         <DetailRow label="LAYANAN" value={detail.layanan} />
-        <DetailRow
-          label="PAKET"
-          value={ticket.packageName || ticket.servicePackage?.name}
-        />
+        {!isPackageChange ? (
+          <DetailRow label="PAKET" value={getPackageLabel(ticket)} />
+        ) : null}
         {isPackageChange ? (
           <>
             <DetailRow
@@ -181,6 +204,7 @@ function TypeDetail({ ticket }) {
             />
           </>
         ) : null}
+        <DetailRow label="TEKNISI" value={technicianValue} />
         <DetailRow label="NOC" value={nocValue} />
         <DetailRow label="HELPDESK" value={csValue} />
         <DetailRow
@@ -209,6 +233,10 @@ function TypeDetail({ ticket }) {
           className="sm:col-span-2"
         />
         <DetailRow label="NIK" value={detail.nik} />
+        <DetailRow
+          label="PAKET"
+          value={getPackageLabel(ticket)}
+        />
         <DetailRow label="PASANG" value={detail.pasang} />
         <DetailRow label="SN MODEM" value={detail.snModem} />
         <DetailRow
@@ -233,8 +261,16 @@ function TypeDetail({ ticket }) {
           }
         />
         <DetailRow
-          label="PAKET"
-          value={ticket.packageName || ticket.servicePackage?.name}
+          label="TEKNISI"
+          value={getAssignedNamesByRole(ticket, "TEKNISI")}
+        />
+        <DetailRow
+          label="NOC"
+          value={getAssignedNamesByRole(ticket, "NOC")}
+        />
+        <DetailRow
+          label="HELPDESK"
+          value={getHelpdeskDetailValue(ticket)}
         />
         <DetailRow
           label="KETERANGAN"
@@ -254,13 +290,18 @@ function TypeDetail({ ticket }) {
 
   if (ticket.type === "MAINTENANCE") {
     const detail = ticket.maintenance || {};
-    const nocValue = detail.noc || getAssignedNamesByRole(ticket, "NOC");
-    const csValue =
-      detail.cs ||
-      getAssignedNamesByRole(ticket, "HELPDESK") ||
-      ticket.createdBy?.name;
+    const technicianValue = getAssignedNamesByRole(ticket, "TEKNISI");
+    const nocValue =
+      detail.noc ||
+      getAssignedNamesByRole(ticket, "NOC");
+    const csValue = getHelpdeskDetailValue(ticket, detail.cs);
     return (
       <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+        <DetailRow
+          label="KENDALA"
+          value={detail.kendala}
+          className="sm:col-span-2"
+        />
         <DetailRow label="JENIS GANGGUAN" value={detail.jenisGangguan} />
         <DetailRow
           label="KATEGORI GANGGUAN"
@@ -282,10 +323,15 @@ function TypeDetail({ ticket }) {
           label="RESELLER"
           value={ticket.customer?.reseller?.name}
         />
+        <DetailRow
+          label="PAKET"
+          value={getPackageLabel(ticket)}
+        />
+        <DetailRow label="TEKNISI" value={technicianValue} />
+        <DetailRow label="NOC" value={nocValue} />
+        <DetailRow label="HELPDESK" value={csValue} />
         <DetailRow label="SN MODEM LAMA" value={detail.snModemLama} />
         <DetailRow label="SN MODEM BARU" value={detail.snModemBaru} />
-        <DetailRow label="NOC" value={nocValue} />
-        <DetailRow label="HELPDESK" value={csValue} className="sm:col-span-2" />
         <DetailRow
           label="KETERANGAN"
           value={detail.keterangan || ticket.generalNotes || ticket.noMaterialNote}
@@ -303,34 +349,30 @@ function TypeDetail({ ticket }) {
   }
 
   const detail = ticket.termination || {};
+  const hasRealtimeLocation =
+    (detail.latitude ?? ticket.completionLatitude) != null &&
+    (detail.longitude ?? ticket.completionLongitude) != null;
   return (
     <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
       <DetailRow
-        label="AKTIVITAS"
+        label="AKTIVITAS / JALUR"
         value={detail.aktivitas}
         className="sm:col-span-2"
       />
-      <DetailRow label="LOKASI ODP" value={detail.lokasiOdp} />
       <DetailRow label="TIPE ODP" value={detail.odpType} />
+      <DetailRow label="LOKASI ODP" value={detail.lokasiOdp} />
       <DetailRow
-        label="LOKASI REALTIME"
-        value={
-          (detail.latitude ?? ticket.completionLatitude) != null &&
-          (detail.longitude ?? ticket.completionLongitude) != null
-            ? `${detail.latitude ?? ticket.completionLatitude}, ${detail.longitude ?? ticket.completionLongitude}`
-            : null
-        }
+        label="TEKNISI"
+        value={getAssignedNamesByRole(ticket, "TEKNISI") || ticket.createdBy?.name}
       />
-      <DetailRow label="TEKNISI" value={ticket.createdBy?.name} />
       <DetailRow
         label="TANGGAL"
         value={formatDateTime(ticket.ticketDate)}
       />
-      {detail.mapUrl ? (
+      {detail.mapUrl && !hasRealtimeLocation ? (
         <DetailRow
           label="MAP"
           value={<MapLink href={detail.mapUrl} />}
-          className="sm:col-span-2"
         />
       ) : null}
       <DetailRow
@@ -450,13 +492,14 @@ function buildTechnicianOnTheWayWaHref(ticket) {
 export function TicketDetailView({
   ticket,
   currentUserId,
-  canTake,
+  currentUserRoleName = "",
   canComplete,
   canUpdate,
   isTechnician,
   canManageMaterial = false,
   canCorrectMaterial = false,
   canCaptureEvidence = false,
+  canSaveLocation = false,
   canAssignTechnicians = false,
   canHandover = false,
   isSuperAdmin = false,
@@ -476,26 +519,66 @@ export function TicketDetailView({
   const [workNotesHighlighted, setWorkNotesHighlighted] = useState(false);
   const [locating, setLocating] = useState(false);
   const [coords, setCoords] = useState(() => {
-    const lat = ticket.completionLatitude ?? ticket.termination?.latitude;
-    const lng = ticket.completionLongitude ?? ticket.termination?.longitude;
+    const lat =
+      ticket.type === "TERMINASI"
+        ? ticket.termination?.latitude ?? ticket.completionLatitude
+        : ticket.completionLatitude ?? ticket.termination?.latitude;
+    const lng =
+      ticket.type === "TERMINASI"
+        ? ticket.termination?.longitude ?? ticket.completionLongitude
+        : ticket.completionLongitude ?? ticket.termination?.longitude;
     return lat != null && lng != null
       ? { lat: String(lat), lng: String(lng) }
       : null;
   });
 
-  function handleGetLocation() {
+  async function handleGetLocation() {
+    if (ticket.status === "DONE") {
+      toast.error(
+        "Tiket sudah selesai (DONE). Lokasi tidak dapat diubah lagi."
+      );
+      return;
+    }
+
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       toast.error("Browser tidak mendukung fitur lokasi (GPS).");
       return;
     }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      async (position) => {
         const lat = position.coords.latitude.toFixed(6);
         const lng = position.coords.longitude.toFixed(6);
         setCoords({ lat, lng });
+
+        if (canSaveLocation) {
+          try {
+            const response = await fetch(`/api/tickets/${ticket.id}/location`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                latitude: Number(lat),
+                longitude: Number(lng),
+              }),
+            });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok || !payload.success) {
+              toast.error(
+                payload.message ||
+                  "Lokasi berhasil diambil tetapi gagal disimpan."
+              );
+            } else {
+              toast.success("Lokasi berhasil diambil dan disimpan.");
+              router.refresh();
+            }
+          } catch {
+            toast.error("Lokasi berhasil diambil tetapi gagal disimpan.");
+          }
+        } else {
+          toast.success("Lokasi berhasil diambil.");
+        }
         setLocating(false);
-        toast.success("Lokasi berhasil diambil.");
       },
       (err) => {
         setLocating(false);
@@ -536,6 +619,9 @@ export function TicketDetailView({
   const [savingNoMaterialNote, setSavingNoMaterialNote] = useState(false);
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [evidenceDialogOpen, setEvidenceDialogOpen] = useState(false);
+  const [evidenceCategory, setEvidenceCategory] = useState(
+    TICKET_EVIDENCE_CATEGORIES.BUKTI
+  );
   const [addTechnicianOpen, setAddTechnicianOpen] = useState(false);
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [deletingEvidenceId, setDeletingEvidenceId] = useState(null);
@@ -565,9 +651,36 @@ export function TicketDetailView({
     (assignment) => assignment.technicianId === currentUserId
   );
 
-  const canTakeNow = ticket.status === "BARU" && canTake;
+  const evidenceList = ticket.evidences || [];
+  const evidenceCount = evidenceList.length;
+  const evidenceLimitReached = evidenceCount >= MAX_TICKET_EVIDENCE_COUNT;
+  const requiredEvidenceCategories =
+    getRequiredTicketEvidenceCategories(ticket);
+  const evidenceCountByCategory = evidenceList.reduce((map, evidence) => {
+    const category = evidence.category || TICKET_EVIDENCE_CATEGORIES.BUKTI;
+    map.set(category, (map.get(category) || 0) + 1);
+    return map;
+  }, new Map());
+  const missingEvidenceCategories = requiredEvidenceCategories.filter(
+    (category) => (evidenceCountByCategory.get(category) || 0) === 0
+  );
+  const missingTerminationActivity =
+    ticket.type === "TERMINASI" &&
+    (ticket.termination?.activities || []).length === 0;
+  const canManageTerminationActivities =
+    ticket.status === "PROSES" &&
+    (isSuperAdmin ||
+      activeAssignments.some(
+        (assignment) =>
+          assignment.technicianId === currentUserId &&
+          assignment.status === "DIAMBIL"
+      ));
   const canCompleteNow =
-    ticket.status === "PROSES" && isAssignedToMe && canComplete;
+    ticket.status === "PROSES" &&
+    isAssignedToMe &&
+    canComplete &&
+    missingEvidenceCategories.length === 0 &&
+    !missingTerminationActivity;
   const canEditNotes =
     ticket.status !== "DONE" &&
     canUpdate &&
@@ -992,6 +1105,11 @@ export function TicketDetailView({
     }
 
     return payloadItems;
+  }
+
+  function openEvidenceCamera(category = TICKET_EVIDENCE_CATEGORIES.BUKTI) {
+    setEvidenceCategory(category);
+    setEvidenceDialogOpen(true);
   }
 
   async function handleDeleteEvidence(evidence) {
@@ -1706,10 +1824,9 @@ export function TicketDetailView({
   }
 
   async function handleAction() {
-    if (!confirmAction) return;
+    if (confirmAction !== "complete") return;
 
-    const isCompleting = confirmAction === "complete";
-    if (isCompleting && !coords) {
+    if (!coords) {
       setConfirmAction(null);
       setActionError(
         "Ambil lokasi (GPS) terlebih dahulu sebelum menyelesaikan tiket."
@@ -1721,7 +1838,6 @@ export function TicketDetailView({
     }
 
     if (
-      isCompleting &&
       ticket.materialUsages.length === 0 &&
       noMaterialConfirmed &&
       !hasWorkNote
@@ -1736,26 +1852,21 @@ export function TicketDetailView({
     setActionError("");
 
     try {
-      const endpoint = confirmAction === "take" ? "take" : "complete";
-      const response = await fetch(`/api/tickets/${ticket.id}/${endpoint}`, {
+      const response = await fetch(`/api/tickets/${ticket.id}/complete`, {
         method: "POST",
-        ...(isCompleting
-          ? {
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                confirmNoMaterial: noMaterialConfirmed,
-                ...(noMaterialConfirmed && notes.trim()
-                  ? { generalNotes: notes.trim() }
-                  : {}),
-                ...(coords
-                  ? {
-                      latitude: Number(coords.lat),
-                      longitude: Number(coords.lng),
-                    }
-                  : {}),
-              }),
-            }
-          : {}),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          confirmNoMaterial: noMaterialConfirmed,
+          ...(noMaterialConfirmed && notes.trim()
+            ? { generalNotes: notes.trim() }
+            : {}),
+          ...(coords
+            ? {
+                latitude: Number(coords.lat),
+                longitude: Number(coords.lng),
+              }
+            : {}),
+        }),
       });
       const payload = await response.json();
 
@@ -1764,11 +1875,7 @@ export function TicketDetailView({
         return;
       }
 
-      toast.success(
-        confirmAction === "take"
-          ? "Tiket berhasil diambil."
-          : "Tiket berhasil diselesaikan."
-      );
+      toast.success("Tiket berhasil diselesaikan.");
       setConfirmAction(null);
       setNoMaterialConfirmed(false);
       router.refresh();
@@ -1849,7 +1956,7 @@ export function TicketDetailView({
   }
 
   const hasTicketActions =
-    canHandover || canEditThisTicket || canTakeNow || canCompleteNow;
+    canHandover || canEditThisTicket || canCompleteNow;
 
   function renderTicketActionButtons({ fullWidth = false } = {}) {
     const buttonClass = fullWidth
@@ -1885,20 +1992,6 @@ export function TicketDetailView({
             <Pencil className="size-4" />
             Edit Tiket
           </Link>
-        ) : null}
-        {canTakeNow ? (
-          <Button
-            type="button"
-            size={buttonSize}
-            className={buttonClass}
-            onClick={() => {
-              setActionError("");
-              setConfirmAction("take");
-            }}
-          >
-            <Wrench className="size-4" />
-            Ambil Tiket
-          </Button>
         ) : null}
         {canCompleteNow ? (
           <Button
@@ -1938,7 +2031,11 @@ export function TicketDetailView({
       <PageHeader
         eyebrow="Detail Tiket"
         title={ticket.ticketNumber}
-        description={`${ticket.typeLabel} · ${ticket.customerName}`}
+        description={
+          ticket.type === "TERMINASI"
+            ? `${ticket.typeLabel}${ticket.termination?.aktivitas ? ` · ${ticket.termination.aktivitas}` : ""}`
+            : `${ticket.typeLabel} · ${ticket.customerName}`
+        }
         badge={
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={ticket.status} />
@@ -1956,11 +2053,18 @@ export function TicketDetailView({
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
+          {ticket.type !== "TERMINASI" ? (
             <Card>
               <CardHeader>
                 <CardTitle>Informasi Pelanggan</CardTitle>
               </CardHeader>
               <CardContent className="p-4 sm:p-4">
+                {ticket.type === "INSTALASI" && !ticket.customerId ? (
+                  <p className="mb-3 rounded-xl border border-primary/20 bg-brand-soft/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                    Pelanggan baru — data master pelanggan dibuat otomatis
+                    setelah tiket selesai (DONE).
+                  </p>
+                ) : null}
                 <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                   <DetailRow
                     label="NAMA"
@@ -1998,7 +2102,7 @@ export function TicketDetailView({
                         if (!isTicketTaken) {
                           return (
                             <span
-                              title="Ambil tiket terlebih dahulu untuk mengirim konfirmasi WA"
+                              title="Tiket belum ditugaskan untuk mengirim konfirmasi WA"
                               aria-disabled="true"
                               className={cn(
                                 buttonVariants({ variant: "outline", size: "xs" }),
@@ -2033,22 +2137,6 @@ export function TicketDetailView({
                     value={ticket.customerAddress || ticket.customer?.address}
                     className="sm:col-span-2"
                   />
-                  {ticket.type === "LAPORAN_KHUSUS" ? (
-                    <DetailRow
-                      label="LAYANAN"
-                      value={ticket.specialReport?.layanan || "-"}
-                    />
-                  ) : null}
-                  {ticket.type !== "TERMINASI" ? (
-                    <DetailRow
-                      label="PAKET INTERNET"
-                      value={
-                        ticket.packageName || ticket.servicePackage?.name
-                          ? `${ticket.packageName || ticket.servicePackage?.name}${ticket.servicePackage?.speedMbps ? ` (${ticket.servicePackage.speedMbps} Mbps)` : ""}`
-                          : "-"
-                      }
-                    />
-                  ) : null}
                   {ticket.customer?.mapUrl ? (
                     <DetailRow
                       label="MAP"
@@ -2059,11 +2147,16 @@ export function TicketDetailView({
                 </dl>
               </CardContent>
             </Card>
+          ) : null}
 
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle>Detail {ticket.typeLabel}</CardTitle>
+                <CardTitle>
+                  {ticket.type === "TERMINASI"
+                    ? "Informasi Terminasi"
+                    : `Detail ${ticket.typeLabel}`}
+                </CardTitle>
                 <Badge variant="secondary">{ticket.typeLabel}</Badge>
               </div>
             </CardHeader>
@@ -2074,7 +2167,9 @@ export function TicketDetailView({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Lokasi (Long / Lat)
+                      {ticket.type === "TERMINASI"
+                        ? "Lokasi GPS (Long / Lat)"
+                        : "Lokasi (Long / Lat)"}
                     </p>
                     {coords ? (
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
@@ -2092,24 +2187,33 @@ export function TicketDetailView({
                         Belum ada koordinat yang diambil.
                       </p>
                     )}
+                    {ticket.status !== "DONE" && canSaveLocation ? (
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Lokasi tersimpan otomatis dan dapat diperbarui selama
+                        tiket belum DONE.
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 justify-center sm:flex-none"
-                      onClick={handleGetLocation}
-                      disabled={locating}
-                    >
-                      {locating ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <MapPin className="size-3.5" />
-                      )}
-                      {locating ? "Mengambil Lokasi..." : "Ambil Lokasi (GPS)"}
-                    </Button>
+                    {ticket.status !== "DONE" &&
+                    (canSaveLocation || isAssignedToMe || canComplete) ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 justify-center sm:flex-none"
+                        onClick={handleGetLocation}
+                        disabled={locating}
+                      >
+                        {locating ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <MapPin className="size-3.5" />
+                        )}
+                        {locating ? "Mengambil Lokasi..." : "Ambil Lokasi (GPS)"}
+                      </Button>
+                    ) : null}
 
                     {coords ? (
                       <a
@@ -2131,50 +2235,156 @@ export function TicketDetailView({
             </CardContent>
           </Card>
 
+          {ticket.type === "TERMINASI" ? (
+            <TicketTerminationActivities
+              ticket={ticket}
+              canManage={canManageTerminationActivities}
+              coords={coords}
+            />
+          ) : null}
+
           <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
-                <CardTitle>Foto Bukti</CardTitle>
+                <CardTitle>
+                  {ticket.type === "TERMINASI"
+                    ? "Foto Bukti Terminasi"
+                    : "Foto Tiket"}
+                </CardTitle>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Foto langsung dari kamera dengan frame koordinat dan jam.
-                  Bersifat opsional.
+                  Maksimal {MAX_TICKET_EVIDENCE_COUNT}{" "}
+                  {ticket.type === "TERMINASI" ? "foto bukti" : "foto"} per
+                  tiket. Foto langsung dari kamera dengan frame koordinat dan
+                  jam.
                 </p>
               </div>
               <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-                <Badge variant="outline">
-                  {(ticket.evidences || []).length} foto
+                <Badge variant={evidenceLimitReached ? "warning" : "outline"}>
+                  {evidenceCount}/{MAX_TICKET_EVIDENCE_COUNT} foto
                 </Badge>
-                {canCaptureEvidence ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="w-full justify-center sm:w-auto"
-                    onClick={() => setEvidenceDialogOpen(true)}
-                  >
-                    <Camera className="size-4" />
-                    Ambil Foto
-                  </Button>
-                ) : null}
               </div>
             </CardHeader>
-            <CardContent>
-              {(ticket.evidences || []).length === 0 ? (
+            <CardContent className="space-y-4">
+              {requiredEvidenceCategories.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {requiredEvidenceCategories.map((category) => {
+                    const count = evidenceCountByCategory.get(category) || 0;
+                    const isHousePhoto =
+                      category === TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER;
+                    const categoryLabel =
+                      TICKET_EVIDENCE_CATEGORY_LABELS[category] || category;
+                    const canAdd =
+                      canCaptureEvidence && !evidenceLimitReached;
+
+                    return (
+                      <div
+                        key={category}
+                        className={cn(
+                          "rounded-xl border p-3",
+                          count > 0
+                            ? "border-success/25 bg-success-soft/20"
+                            : "border-warning/30 bg-warning-soft/25"
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-foreground">
+                              {categoryLabel}{" "}
+                              <span className="text-danger">*</span>
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                              {isHousePhoto
+                                ? "Wajib. Foto rumah customer ikut tersimpan ke data pelanggan bersama long/lat/maps."
+                                : "Wajib. Foto pendukung kondisi pekerjaan."}
+                            </p>
+                          </div>
+                          <Badge
+                            variant={count > 0 ? "success" : "warning"}
+                            className="shrink-0"
+                          >
+                            {count > 0 ? `${count} foto` : "Belum ada"}
+                          </Badge>
+                        </div>
+
+                        {canAdd ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mt-2.5 w-full justify-center"
+                            onClick={() => openEvidenceCamera(category)}
+                          >
+                            <Camera className="size-3.5" />
+                            Tambah {categoryLabel}
+                          </Button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : canCaptureEvidence && !evidenceLimitReached ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-center sm:w-auto"
+                  onClick={() =>
+                    openEvidenceCamera(TICKET_EVIDENCE_CATEGORIES.BUKTI)
+                  }
+                >
+                  <Camera className="size-3.5" />
+                  Tambah Foto Bukti
+                </Button>
+              ) : null}
+
+              {ticket.status !== "DONE" &&
+              missingEvidenceCategories.length > 0 ? (
+                <div className="rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-[11px] font-medium leading-relaxed text-warning">
+                  Wajib dilengkapi sebelum tiket dapat diselesaikan:{" "}
+                  {missingEvidenceCategories
+                    .map(
+                      (category) =>
+                        TICKET_EVIDENCE_CATEGORY_LABELS[category] || category
+                    )
+                    .join(" dan ")}
+                  . Total maksimal {MAX_TICKET_EVIDENCE_COUNT} foto per tiket.
+                </div>
+              ) : null}
+
+              {canCaptureEvidence && evidenceLimitReached ? (
+                <p className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-[11px] text-muted-foreground">
+                  Batas maksimal {MAX_TICKET_EVIDENCE_COUNT} foto tercapai.
+                  Hapus salah satu foto bila ingin menambahkan foto lain.
+                </p>
+              ) : null}
+
+              {evidenceCount === 0 ? (
                 <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/25 px-4 py-6 text-center">
                   <Camera className="size-6 text-muted-foreground" />
                   <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-                    Belum ada foto bukti.
+                    {ticket.type === "TERMINASI"
+                      ? "Belum ada foto bukti terminasi."
+                      : "Belum ada foto tiket."}
                     {canCaptureEvidence
-                      ? " Ambil foto langsung dari kamera dengan tombol Ambil Foto."
-                      : " Foto bukti akan tampil di sini bila teknisi mengambilnya."}
+                      ? requiredEvidenceCategories.length > 0
+                        ? " Tambahkan Foto Rumah Customer dan Foto Pendukung dari tombol di atas."
+                        : " Tambahkan foto langsung dari kamera dengan tombol di atas."
+                      : " Foto akan tampil di sini setelah teknisi pelaksana menambahkannya."}
                   </p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {(ticket.evidences || []).map((evidence) => {
+                  {evidenceList.map((evidence) => {
                     const canDeleteEvidence =
                       isSuperAdmin ||
                       (evidence.uploadedById === currentUserId &&
                         (!isTechnician || isAssignedToMe));
+                    const category =
+                      evidence.category || TICKET_EVIDENCE_CATEGORIES.BUKTI;
+                    const categoryLabel =
+                      evidence.categoryLabel ||
+                      TICKET_EVIDENCE_CATEGORY_LABELS[category] ||
+                      category;
                     return (
                       <div
                         key={evidence.id}
@@ -2216,6 +2426,32 @@ export function TicketDetailView({
                           </Button>
                         ) : null}
                         <div className="border-t border-border/70 bg-background/60 px-2.5 py-2">
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                            <Badge
+                              variant={
+                                category ===
+                                TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER
+                                  ? "secondary"
+                                  : category ===
+                                      TICKET_EVIDENCE_CATEGORIES.PENDUKUNG
+                                    ? "info"
+                                    : "outline"
+                              }
+                              className="text-[10px]"
+                            >
+                              {categoryLabel}
+                            </Badge>
+                            {evidence.mapUrl ? (
+                              <a
+                                href={evidence.mapUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[10px] font-semibold text-primary hover:underline"
+                              >
+                                Maps
+                              </a>
+                            ) : null}
+                          </div>
                           <p className="truncate text-[11px] font-medium text-foreground">
                             {evidence.fileName}
                           </p>
@@ -2904,7 +3140,7 @@ export function TicketDetailView({
                     Petugas Pelaksana
                   </p>
                   {assignmentHistory.length === 0 ? (
-                    <p className="text-sm text-foreground">Belum diambil</p>
+                    <p className="text-sm text-foreground">Belum ditugaskan</p>
                   ) : (
                     <ul className="space-y-2">
                       {assignmentHistory.map((assignment) => (
@@ -2955,7 +3191,7 @@ export function TicketDetailView({
                                 ? "Pekerjaan selesai"
                                 : assignment.status === "DIBATALKAN"
                                   ? "Dialihkan melalui handover"
-                                  : "Menunggu diambil"}
+                                  : "Ditugaskan"}
                           </p>
                           {assignment.notes ? (
                             <p className="mt-1.5 whitespace-pre-line rounded-md bg-background/70 px-2 py-1.5 text-[11px] text-foreground">
@@ -2997,20 +3233,6 @@ export function TicketDetailView({
           </div>
         </div>
       </div>
-
-      <ConfirmDialog
-        open={confirmAction === "take"}
-        onOpenChange={(open) => {
-          if (!open) setConfirmAction(null);
-        }}
-        title="Ambil Tiket Ini?"
-        description={`${ticket.ticketNumber} · ${ticket.customerName}. Tiket akan berstatus PROSES dan tercatat atas nama Anda.`}
-        confirmLabel="Ambil Tiket"
-        variant="default"
-        loading={actionLoading}
-        errorMessage={actionError}
-        onConfirm={handleAction}
-      />
 
       <ConfirmDialog
         open={confirmAction === "complete"}
@@ -3164,6 +3386,7 @@ export function TicketDetailView({
         onOpenChange={setHandoverOpen}
         ticketId={ticket.id}
         currentUserId={currentUserId}
+        actorRoleName={currentUserRoleName}
         excludedUserIds={activeAssignments.map((a) => a.technicianId)}
         onSaved={() => {
           if (isTechnician) {
@@ -3254,6 +3477,7 @@ export function TicketDetailView({
         ticketId={ticket.id}
         ticketNumber={ticket.ticketNumber}
         initialCoords={coords}
+        category={evidenceCategory}
         onSaved={() => router.refresh()}
       />
 

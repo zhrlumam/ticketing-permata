@@ -148,7 +148,7 @@ export function OdpTypesClient({
       </section>
 
       <Card className="overflow-hidden">
-        <div className="grid grid-cols-2 gap-2.5 border-b border-border bg-muted/25 p-4 sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
+        <div className="flex flex-col gap-2.5 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
           <div className="order-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:order-none sm:gap-2 sm:text-sm">
             <span>Show</span>
             <FilterDropdown
@@ -168,7 +168,7 @@ export function OdpTypesClient({
             />
             <span>entries</span>
           </div>
-          <div className="order-3 col-span-2 min-w-0 flex-1 sm:order-none sm:max-w-md">
+          <div className="order-3 w-full min-w-0 sm:order-none sm:max-w-md sm:flex-1">
             <SearchInput
               value={search}
               onChange={(e) => {
@@ -189,7 +189,7 @@ export function OdpTypesClient({
             variant="outline"
             onClick={() => refresh()}
             disabled={loading}
-            className="order-2 col-span-1 w-full sm:order-none sm:w-auto"
+            className="order-2 w-full sm:order-none sm:w-auto"
           >
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
             Muat Ulang

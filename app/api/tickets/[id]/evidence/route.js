@@ -22,9 +22,17 @@ export async function POST(request, context) {
   }
 
   let file;
+  let category;
+  let latitude;
+  let longitude;
+  let mapUrl;
   try {
     const formData = await request.formData();
     file = formData.get("file");
+    category = formData.get("category");
+    latitude = formData.get("latitude");
+    longitude = formData.get("longitude");
+    mapUrl = formData.get("mapUrl");
   } catch {
     return NextResponse.json(
       { success: false, message: "Request harus berupa form data dengan file foto." },
@@ -49,6 +57,10 @@ export async function POST(request, context) {
         mimeType: file.type || "",
         name: file.name || "foto-bukti.jpg",
       },
+      category: typeof category === "string" ? category : undefined,
+      latitude: typeof latitude === "string" ? latitude : undefined,
+      longitude: typeof longitude === "string" ? longitude : undefined,
+      mapUrl: typeof mapUrl === "string" ? mapUrl : undefined,
       meta: getRequestMeta(request),
     });
 
