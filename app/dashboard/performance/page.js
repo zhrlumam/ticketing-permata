@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { HelpdeskPerformanceView } from "@/components/performance/helpdesk-performance-view";
 import { TechnicianPerformanceView } from "@/components/performance/technician-performance-view";
 import { PageSkeleton } from "@/components/shared/skeletons";
@@ -15,7 +14,8 @@ export const metadata = {
 
 async function PerformanceContent({ searchParams }) {
   const user = await requirePermission(
-    PERMISSIONS.TICKETS_PERFORMANCE_VIEW
+    PERMISSIONS.TICKETS_PERFORMANCE_VIEW,
+    "performance"
   );
   const params = await searchParams;
   const period = normalizePerformancePeriod(params?.period);
@@ -25,12 +25,17 @@ async function PerformanceContent({ searchParams }) {
     return <TechnicianPerformanceView data={data} period={period} />;
   }
 
-  if (user.roleName === ROLES.HELPDESK) {
-    const data = await getHelpdeskPerformance(user, period);
-    return <HelpdeskPerformanceView data={data} period={period} />;
-  }
-
-  redirect("/unauthorized");
+  // Semua role yang diberi akses menu Performa Tiket (HELPDESK, SUPER ADMIN,
+  // atau role lain hasil pengaturan Role & Permission) memakai ringkasan
+  // performa tiket pribadi, tidak lagi ditolak ke /unauthorized.
+  const data = await getHelpdeskPerformance(user, period);
+  return (
+    <HelpdeskPerformanceView
+      data={data}
+      period={period}
+      roleName={user.roleName}
+    />
+  );
 }
 
 export default function PerformancePage({ searchParams }) {

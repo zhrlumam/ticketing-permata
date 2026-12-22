@@ -6,94 +6,96 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
-  ClipboardList,
-  Gauge,
+  ExternalLink,
+  Globe,
   Inbox,
   LayoutDashboard,
+  Map,
   Network,
   Package,
+  Shield,
   Ticket,
   UserCheck,
 } from "lucide-react";
 import { LandingNavbar } from "@/components/landing/landing-navbar";
+import { TypingHeadline } from "@/components/landing/typing-headline";
 import { InstallButton } from "@/components/pwa/install-button";
-import { BrandWordmark } from "@/components/shared/brand-wordmark";
+import { BrandIdentity } from "@/components/shared/brand-identity";
 import { buttonVariants } from "@/components/ui/button";
-import { LANDING_NAV_LINKS } from "@/lib/landing-navigation";
 import { cn } from "@/lib/utils";
 
 const FEATURES = [
   {
-    title: "Manajemen Tiket",
-    description:
-      "Tiket Laporan Khusus, Instalasi, Maintenance, dan Terminasi dengan alur BARU, PROSES, DONE. Tiket diambil secara mandiri oleh Helpdesk, NOC, atau Teknisi.",
-    icon: Ticket,
-    tone: "bg-brand-soft text-primary",
-    href: "/dashboard/tickets",
-  },
-  {
     title: "Dashboard Operasional",
     description:
-      "Antrian tiket baru dan aktivitas terbaru yang tampil berbeda untuk Helpdesk, Teknisi, NOC, serta Direktur Operasional dan Direktur Keuangan.",
+      "Ringkasan tiket BARU, PROSES, DONE, antrian pekerjaan, dan aktivitas terbaru sesuai role pengguna.",
     icon: LayoutDashboard,
-    tone: "bg-purple-soft text-purple",
+    tone: "bg-brand-soft text-primary",
     href: "/dashboard",
   },
   {
-    title: "Pelanggan, Reseller & Area",
+    title: "Manajemen Tiket",
     description:
-      "Data pelanggan — NIK, alamat, MAP, paket, dan import dari Excel — beserta master Reseller dan kode Area.",
-    icon: UserCheck,
+      "Tiket Laporan Khusus, Instalasi, Maintenance, dan Terminasi dengan alur BARU, PROSES, DONE, termasuk Performa Tiket dan Performa Teknisi.",
+    icon: Ticket,
+    tone: "bg-purple-soft text-purple",
+    href: "/dashboard/tickets",
+  },
+  {
+    title: "NOC",
+    description:
+      "Aktivitas harian NOC, daftar pekerjaan dengan IP Address dan Perangkat, serta monitoring Performa NOC.",
+    icon: Activity,
     tone: "bg-brand-soft text-primary",
+    href: "/dashboard/noc-form",
+  },
+  {
+    title: "Pelanggan & Wilayah",
+    description:
+      "Data Pelanggan — NIK, alamat, MAP, paket, dan import Excel — beserta master Reseller dan kode Area.",
+    icon: UserCheck,
+    tone: "bg-purple-soft text-purple",
     href: "/dashboard/customers",
   },
   {
-    title: "Paket, Layanan & Tipe ODP",
+    title: "Layanan & Jaringan",
     description:
-      "Master Paket Internet, daftar layanan/kendala untuk tiap jenis tiket, dan Tipe ODP yang digunakan pada tiket Terminasi.",
+      "Paket Internet, master Layanan/kendala untuk tiap jenis tiket, dan Tipe ODP yang digunakan pada tiket Terminasi.",
     icon: Network,
-    tone: "bg-purple-soft text-purple",
+    tone: "bg-brand-soft text-primary",
     href: "/dashboard/packages",
+  },
+  {
+    title: "Peta Jaringan",
+    description:
+      "Peta jaringan Permata berisi jalur, titik jaringan, dan file peta yang dapat dikelola.",
+    icon: Map,
+    tone: "bg-purple-soft text-purple",
+    href: "/dashboard/network-map",
   },
   {
     title: "Material & Stok",
     description:
-      "Data material, kategori, satuan, dan Gudang Stock, mutasi stok, serta pemakaian dan pengembalian material pada tiket. Stok berkurang otomatis saat tiket DONE.",
+      "Data material, kategori, satuan, Gudang Stock, mutasi stok, serta pemakaian dan pengembalian material pada tiket. Stok berkurang otomatis saat tiket DONE.",
     icon: Package,
     tone: "bg-brand-soft text-primary",
     href: "/dashboard/inventory",
   },
   {
-    title: "Laporan Material",
+    title: "Laporan & Omset",
     description:
-      "Laporan pemakaian material per periode operasional dengan export Excel.",
+      "Laporan Operasional, Laporan Material, Laporan Persediaan Material, Rekap Periode, dan Omset pelanggan per reseller dengan export Excel.",
     icon: BarChart3,
     tone: "bg-purple-soft text-purple",
-    href: "/dashboard/reports/material-usage",
+    href: "/dashboard/reports/operational",
   },
   {
-    title: "Aktivitas",
+    title: "Akses & Sistem",
     description:
-      "Kegiatan harian dan daftar pekerjaan (Pekerjaan) dengan IP Address dan Perangkat, termasuk catatan opsional.",
-    icon: ClipboardList,
+      "Manajemen Pengguna, pengaturan Role & Permission berbasis menu, dan Audit Log aktivitas sistem.",
+    icon: Shield,
     tone: "bg-brand-soft text-primary",
-    href: "/dashboard/noc-form",
-  },
-  {
-    title: "Performa Teknisi",
-    description:
-      "Ringkasan beban kerja, waktu pengerjaan, dan hasil kerja teknisi per periode.",
-    icon: Gauge,
-    tone: "bg-purple-soft text-purple",
-    href: "/dashboard/technician-performance",
-  },
-  {
-    title: "Performa NOC",
-    description:
-      "Monitoring kegiatan, pekerjaan, dan catatan tim NOC dari modul Aktivitas.",
-    icon: Activity,
-    tone: "bg-brand-soft text-primary",
-    href: "/dashboard/noc-performance",
+    href: "/dashboard/users",
   },
 ];
 
@@ -140,9 +142,10 @@ export default function LandingPage() {
               <p className="text-xs font-semibold uppercase tracking-wider text-purple">
                 PermataOps · Operational Management System
               </p>
-              <h1 className="font-heading mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[2.25rem] lg:leading-[1.2]">
-                Kelola tiket, teknisi, dan stok lapangan dalam satu ruang kerja.
-              </h1>
+              <TypingHeadline
+                text="Kelola tiket, teknisi, dan stok lapangan dalam satu ruang kerja."
+                className="font-heading mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[2.25rem] lg:leading-[1.2]"
+              />
 
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 Pantau progres pekerjaan dari tiket dibuat hingga selesai secara
@@ -318,56 +321,92 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-background py-4 sm:py-5">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-2 px-4 sm:flex-row sm:items-center sm:px-6">
-          <Link
-            href="#beranda"
-            aria-label="PermataOps — kembali ke beranda"
-            className="inline-flex min-h-11 items-center self-start rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
-          >
-            <BrandWordmark size="sm" showTagline={false} />
-          </Link>
-
-          <nav
-            aria-label="Navigasi footer"
-            className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs font-medium text-muted-foreground sm:gap-x-2"
-          >
-            {LANDING_NAV_LINKS.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="inline-flex min-h-11 items-center rounded-lg px-2.5 outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+      <footer className="border-t border-border bg-card">
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+          <div className="flex flex-col items-start gap-5 text-left sm:gap-6 lg:flex-row lg:items-start lg:justify-between lg:gap-10">
+            <div className="flex flex-col items-start space-y-2 text-left sm:space-y-2.5">
+              <Link
+                href="#beranda"
+                aria-label="PermataOps — kembali ke beranda"
+                className="inline-flex items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {item.label}
+                <BrandIdentity size="md" showTagline={false} />
+              </Link>
+              <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+                Sistem operasional terpadu untuk manajemen tiket, teknisi, dan
+                stok lapangan.
+              </p>
+            </div>
+
+            <div className="flex w-full flex-col items-start gap-4 text-left lg:w-auto lg:shrink-0">
+              <div className="flex w-full flex-col items-start lg:w-auto">
+                <ul className="flex w-full flex-wrap items-center justify-start gap-2 text-xs font-medium sm:w-auto">
+                  <li className="min-w-0 flex-1 sm:flex-none">
+                    <a
+                      href="https://permata.net.id"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-foreground outline-none transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring sm:justify-start sm:gap-2 sm:px-3"
+                    >
+                      <Globe
+                        className="size-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">permata.net.id</span>
+                      <ExternalLink
+                        className="size-3 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                        aria-hidden="true"
+                      />
+                    </a>
+                  </li>
+                  <li className="min-w-0 flex-1 sm:flex-none">
+                    <a
+                      href="https://permatafiber.id"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-foreground outline-none transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring sm:justify-start sm:gap-2 sm:px-3"
+                    >
+                      <Globe
+                        className="size-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">permatafiber.id</span>
+                      <ExternalLink
+                        className="size-3 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                        aria-hidden="true"
+                      />
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-col items-start gap-1.5 border-t border-border pt-4 text-left text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+            <p className="flex flex-wrap items-center justify-start gap-x-1.5 gap-y-0.5 opacity-40 sm:opacity-100">
+              <a
+                href="https://zuhrulumamdev.vercel.app/"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-primary underline-offset-2 hover:underline"
+              >
+                Moch Zuhrul Umam
               </a>
-            ))}
-            <Link
-              href="/login"
-              className="inline-flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-primary outline-none transition-colors hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Masuk
-            </Link>
-          </nav>
+              <span>&amp;</span>
+              <a
+                href="https://id.linkedin.com/in/rizkiiaprmn"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-primary underline-offset-2 hover:underline"
+              >
+                Rizki Agung Permana
+              </a>
+            </p>
+            <p className="text-left sm:text-right">
+              PermataOps · Operational Management System
+            </p>
+          </div>
         </div>
-        <p className="mx-auto max-w-6xl px-4 pb-2 text-[11px] text-muted-foreground sm:px-6">
-          <a
-            href="https://zuhrulumamdev.vercel.app/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-primary underline-offset-2 hover:underline"
-          >
-            Moch Zuhrul Umam
-          </a>{" "}
-          &amp;{" "}
-          <a
-            href="https://id.linkedin.com/in/rizkiiaprmn"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-primary underline-offset-2 hover:underline"
-          >
-            Rizki Agung Permana
-          </a>
-        </p>
       </footer>
     </div>
   );

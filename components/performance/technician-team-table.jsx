@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { SearchInput } from "@/components/shared/data-controls";
 import { EmptyState } from "@/components/shared/states";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -87,17 +88,6 @@ const COLUMNS = [
     alignRight: true,
   },
 ];
-
-function getInitials(name) {
-  return (
-    String(name || "")
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "?"
-  );
-}
 
 function getSortValue(row, key) {
   switch (key) {
@@ -289,9 +279,11 @@ export function TechnicianTeamTable({
                     <TableRow key={row.id}>
                       <TableCell>
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-[11px] font-bold text-primary">
-                            {getInitials(row.name)}
-                          </div>
+                          <UserAvatar
+                            name={row.name}
+                            avatarUrl={row.avatarUrl}
+                            className="size-8 rounded-xl"
+                          />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <Link
@@ -370,9 +362,11 @@ export function TechnicianTeamTable({
                 <div key={row.id} className="space-y-3 px-4 py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-xs font-bold text-primary">
-                        {getInitials(row.name)}
-                      </div>
+                      <UserAvatar
+                        name={row.name}
+                        avatarUrl={row.avatarUrl}
+                        className="size-9 rounded-xl"
+                      />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <p className="truncate text-sm font-semibold text-foreground">

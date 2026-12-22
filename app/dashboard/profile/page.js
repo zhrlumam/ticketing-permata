@@ -98,6 +98,11 @@ async function ProfileContent() {
             <ProfileAvatarEditor
               name={profile.name}
               avatarUrl={getAvatarUrl(profile)}
+              email={profile.email}
+              phone={profile.phone || ""}
+              roleName={profile.role.name}
+              isActive={profile.isActive}
+              joinedAt={DATE_FORMATTER.format(new Date(profile.createdAt))}
             />
             <div
               className="hidden h-16 w-px shrink-0 bg-border lg:block"

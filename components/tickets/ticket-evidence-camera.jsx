@@ -8,6 +8,7 @@ import {
   Loader2,
   MapPin,
   RotateCcw,
+  SwitchCamera,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -149,6 +150,8 @@ export function TicketEvidenceCamera({
   const [now, setNow] = useState(() => new Date());
   const [photoCoords, setPhotoCoords] = useState(initialCoords);
   const [previewRatio, setPreviewRatio] = useState(4 / 3);
+  const [facingMode, setFacingMode] = useState("environment");
+  const facingModeRef = useRef("environment");
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -171,41 +174,86 @@ export function TicketEvidenceCamera({
     setCapturedUrl("");
   }
 
-  const startCamera = useCallback(async () => {
-    setCameraError("");
-    setStarting(true);
+  const startCamera = useCallback(
+    async (mode) => {
+      const targetMode = mode || facingModeRef.current;
+      facingModeRef.current = targetMode;
+      setFacingMode(targetMode);
+      setCameraError("");
+      setStarting(true);
+      stopCamera();
 
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.mediaDevices?.getUserMedia
-    ) {
-      setCameraError(
-        "Browser tidak mendukung akses kamera langsung. Gunakan perangkat/browser dengan dukungan kamera."
-      );
-      setStarting(false);
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
-      streamRef.current = stream;
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
-        setStreamReady(true);
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia
+      ) {
+        setCameraError(
+          "Browser tidak mendukung akses kamera langsung. Gunakan perangkat/browser dengan dukungan kamera."
+        );
+        setStarting(false);
+        return;
       }
-    } catch {
-      setCameraError(
-        "Izin kamera ditolak atau kamera tidak tersedia. Izinkan akses kamera di pengaturan browser lalu coba lagi."
-      );
-    } finally {
-      setStarting(false);
-    }
-  }, []);
+
+      let stream = null;
+      try {
+        // Bertahap: utamakan resolusi HD (minimal 1280x720), lalu ideal
+        // 1920x1080, terakhir resolusi bawaan kamera perangkat.
+        const constraintAttempts = [
+          {
+            video: {
+              facingMode: { ideal: targetMode },
+              width: { min: 1280, ideal: 1920 },
+              height: { min: 720, ideal: 1080 },
+            },
+            audio: false,
+          },
+          {
+            video: {
+              facingMode: { ideal: targetMode },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+            audio: false,
+          },
+          {
+            video: { facingMode: { ideal: targetMode } },
+            audio: false,
+          },
+        ];
+
+        let lastError = null;
+        for (const constraints of constraintAttempts) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+            if (stream) break;
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        if (!stream) throw lastError || new Error("Kamera tidak tersedia.");
+        streamRef.current = stream;
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+          setStreamReady(true);
+        }
+      } catch {
+        setCameraError(
+          "Izin kamera ditolak atau kamera tidak tersedia. Izinkan akses kamera di pengaturan browser lalu coba lagi."
+        );
+      } finally {
+        setStarting(false);
+      }
+    },
+    [stopCamera]
+  );
+
+  function handleSwitchCamera() {
+    if (starting || capturedUrl) return;
+    const nextMode = facingMode === "environment" ? "user" : "environment";
+    void startCamera(nextMode);
+  }
 
   useEffect(() => {
     if (!open) return undefined;
@@ -258,6 +306,8 @@ export function TicketEvidenceCamera({
       setCameraError("");
       setStarting(true);
       setStreamReady(false);
+      facingModeRef.current = "environment";
+      setFacingMode("environment");
       clearCapture();
     } else {
       setStarting(false);
@@ -339,7 +389,7 @@ export function TicketEvidenceCamera({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent maxWidth="max-w-lg">
+      <DialogContent maxWidth="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Ambil Foto Bukti</DialogTitle>
           <DialogDescription>
@@ -354,7 +404,7 @@ export function TicketEvidenceCamera({
             className="relative mx-auto overflow-hidden rounded-xl bg-black"
             style={{
               aspectRatio: `${previewRatio}`,
-              width: `min(100%, calc((100vh - 280px) * ${previewRatio}))`,
+              width: `min(100%, calc((100dvh - 280px) * ${previewRatio}))`,
             }}
           >
             {capturedUrl ? (
@@ -376,7 +426,9 @@ export function TicketEvidenceCamera({
                       setPreviewRatio(videoWidth / videoHeight);
                     }
                   }}
-                  className="h-full w-full object-cover"
+                  className={`h-full w-full object-cover ${
+                    facingMode === "user" ? "-scale-x-100" : ""
+                  }`}
                 />
                 {/* Frame sudut */}
                 <span className="pointer-events-none absolute left-3 top-3 h-8 w-8 border-l-4 border-t-4 border-white/90" />
@@ -388,6 +440,29 @@ export function TicketEvidenceCamera({
                   <Clock className="size-3.5" />
                   {formatStampDate(now)}
                 </span>
+
+                {!cameraError && !starting ? (
+                  <button
+                    type="button"
+                    onClick={handleSwitchCamera}
+                    title={
+                      facingMode === "environment"
+                        ? "Ganti ke kamera depan"
+                        : "Ganti ke kamera belakang"
+                    }
+                    aria-label={
+                      facingMode === "environment"
+                        ? "Ganti ke kamera depan"
+                        : "Ganti ke kamera belakang"
+                    }
+                    className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm transition hover:bg-black/80"
+                  >
+                    <SwitchCamera className="size-4" />
+                    <span className="hidden sm:inline">
+                      {facingMode === "environment" ? "Kamera Depan" : "Kamera Belakang"}
+                    </span>
+                  </button>
+                ) : null}
 
                 <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-black/55 px-3.5 py-2 text-[11px] font-medium text-white">
                   <MapPin className="size-3.5 shrink-0" />

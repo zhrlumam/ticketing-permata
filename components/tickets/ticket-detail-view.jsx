@@ -21,6 +21,7 @@ import {
   Undo2,
   UserPlus,
   Wrench,
+  X,
 } from "lucide-react";
 import { InventoryMutationDialog } from "@/components/inventory/inventory-dialogs";
 import { AddTechnicianDialog } from "@/components/tickets/add-technician-dialog";
@@ -34,6 +35,14 @@ import { EmptyState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Card,
   CardContent,
@@ -530,6 +539,9 @@ export function TicketDetailView({
   const [addTechnicianOpen, setAddTechnicianOpen] = useState(false);
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [deletingEvidenceId, setDeletingEvidenceId] = useState(null);
+  const [evidenceDeleteTarget, setEvidenceDeleteTarget] = useState(null);
+  const [evidenceDeleteError, setEvidenceDeleteError] = useState("");
+  const [evidencePreviewTarget, setEvidencePreviewTarget] = useState(null);
   // Material return state (pengembalian material ke gudang kantor)
   const [returnFormOpen, setReturnFormOpen] = useState(false);
   const [returnDraft, setReturnDraft] = useState({
@@ -983,9 +995,10 @@ export function TicketDetailView({
   }
 
   async function handleDeleteEvidence(evidence) {
-    if (!window.confirm("Hapus foto bukti ini?")) return;
+    if (!evidence) return;
 
     setDeletingEvidenceId(evidence.id);
+    setEvidenceDeleteError("");
     try {
       const response = await fetch(
         `/api/tickets/${ticket.id}/evidence/${evidence.id}`,
@@ -994,14 +1007,19 @@ export function TicketDetailView({
       const payload = await response.json().catch(() => ({}));
 
       if (!response.ok || !payload.success) {
-        toast.error(payload.message || "Gagal menghapus foto bukti.");
+        const message = payload.message || "Gagal menghapus foto bukti.";
+        setEvidenceDeleteError(message);
+        toast.error(message);
         return;
       }
 
       toast.success("Foto bukti berhasil dihapus.");
+      setEvidenceDeleteTarget(null);
       router.refresh();
     } catch {
-      toast.error("Terjadi kesalahan saat menghapus foto bukti.");
+      const message = "Terjadi kesalahan saat menghapus foto bukti.";
+      setEvidenceDeleteError(message);
+      toast.error(message);
     } finally {
       setDeletingEvidenceId(null);
     }
@@ -2151,7 +2169,7 @@ export function TicketDetailView({
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {(ticket.evidences || []).map((evidence) => {
                     const canDeleteEvidence =
                       isSuperAdmin ||
@@ -2162,11 +2180,12 @@ export function TicketDetailView({
                         key={evidence.id}
                         className="relative overflow-hidden rounded-xl border border-border bg-muted/20"
                       >
-                        <a
-                          href={evidence.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={evidence.fileName}
+                        <button
+                          type="button"
+                          onClick={() => setEvidencePreviewTarget(evidence)}
+                          title={`Lihat detail ${evidence.fileName}`}
+                          aria-label={`Lihat detail ${evidence.fileName}`}
+                          className="block w-full cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
@@ -2175,7 +2194,7 @@ export function TicketDetailView({
                             loading="lazy"
                             className="aspect-[4/3] w-full bg-black object-contain"
                           />
-                        </a>
+                        </button>
                         {canDeleteEvidence ? (
                           <Button
                             type="button"
@@ -2184,7 +2203,10 @@ export function TicketDetailView({
                             aria-label={`Hapus ${evidence.fileName}`}
                             className="absolute right-2 top-2 bg-black/55 text-white hover:bg-black/70 hover:text-white"
                             disabled={deletingEvidenceId === evidence.id}
-                            onClick={() => handleDeleteEvidence(evidence)}
+                            onClick={() => {
+                              setEvidenceDeleteError("");
+                              setEvidenceDeleteTarget(evidence);
+                            }}
                           >
                             {deletingEvidenceId === evidence.id ? (
                               <Loader2 className="size-3.5 animate-spin" />
@@ -3153,6 +3175,77 @@ export function TicketDetailView({
           }
           router.refresh();
         }}
+      />
+
+      <Dialog
+        open={Boolean(evidencePreviewTarget)}
+        onOpenChange={(open) => {
+          if (!open) setEvidencePreviewTarget(null);
+        }}
+      >
+        <DialogContent maxWidth="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Detail Foto Bukti</DialogTitle>
+            <DialogDescription>
+              {evidencePreviewTarget
+                ? `${evidencePreviewTarget.fileName} · ${formatDateTime(
+                    evidencePreviewTarget.createdAt
+                  )}${
+                    evidencePreviewTarget.uploadedBy?.name
+                      ? ` · ${evidencePreviewTarget.uploadedBy.name}`
+                      : ""
+                  }`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {evidencePreviewTarget ? (
+            <div className="overflow-hidden rounded-xl border border-border bg-black">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={evidencePreviewTarget.fileUrl}
+                alt={evidencePreviewTarget.fileName}
+                className="mx-auto max-h-[70dvh] w-auto max-w-full object-contain"
+              />
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 justify-center sm:flex-none"
+              onClick={() => setEvidencePreviewTarget(null)}
+            >
+              <X className="size-4" />
+              Tutup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(evidenceDeleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingEvidenceId) {
+            setEvidenceDeleteTarget(null);
+            setEvidenceDeleteError("");
+          }
+        }}
+        title="Hapus Foto Bukti?"
+        description={
+          evidenceDeleteTarget
+            ? `Foto bukti "${evidenceDeleteTarget.fileName}" akan dihapus permanen dan tidak dapat dikembalikan.`
+            : ""
+        }
+        confirmLabel="Hapus"
+        variant="destructive"
+        loading={Boolean(
+          evidenceDeleteTarget &&
+            deletingEvidenceId === evidenceDeleteTarget.id
+        )}
+        errorMessage={evidenceDeleteError}
+        onConfirm={() => handleDeleteEvidence(evidenceDeleteTarget)}
       />
 
       <TicketEvidenceCamera

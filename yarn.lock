@@ -5725,6 +5725,13 @@ __metadata:
     tw-animate-css: "npm:^1.4.0"
     typescript: "npm:6.0.3"
     zod: "npm:^4.6.7"
+  dependenciesMeta:
+    "@prisma/client":
+      built: true
+    "@prisma/engines":
+      built: true
+    prisma:
+      built: true
   languageName: unknown
   linkType: soft
 

@@ -45,7 +45,7 @@ function formatDateTime(value) {
   return DATE_TIME_FORMATTER.format(new Date(value));
 }
 
-export function HelpdeskPerformanceView({ data, period }) {
+export function HelpdeskPerformanceView({ data, period, roleName = "HELPDESK" }) {
   const { summary, trend, typeDistribution, recentCreated } = data;
 
   return (
@@ -54,7 +54,7 @@ export function HelpdeskPerformanceView({ data, period }) {
         eyebrow="Performa"
         title="Performa Tiket"
         description="Ringkasan tiket yang Anda buat dan tangani."
-        badge={<Badge variant="secondary">HELPDESK</Badge>}
+        badge={<Badge variant="secondary">{roleName}</Badge>}
       />
 
       <div className="flex gap-1.5 overflow-x-auto pb-1">

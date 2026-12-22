@@ -14,7 +14,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { FormField, SearchInput } from "@/components/shared/data-controls";
+import {
+  EntriesSelector,
+  FormField,
+  Pagination,
+  SearchInput,
+} from "@/components/shared/data-controls";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
@@ -116,6 +121,8 @@ export function NocFormClient({
 
   const [activities, setActivities] = useState(initialActivities);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [activityForm, setActivityForm] = useState(createEmptyActivityForm);
@@ -167,6 +174,20 @@ export function NocFormClient({
         .some((value) => String(value).toLowerCase().includes(query))
     );
   }, [activities, search]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredActivities.length / limit)
+  );
+  const safePage = Math.min(page, totalPages);
+  const pagedActivities = useMemo(
+    () =>
+      filteredActivities.slice(
+        (safePage - 1) * limit,
+        safePage * limit
+      ),
+    [filteredActivities, safePage, limit]
+  );
 
   function updateActivityField(field, value) {
     setActivityForm((prev) => ({ ...prev, [field]: value }));
@@ -387,7 +408,7 @@ export function NocFormClient({
       </div>
 
       <Card className="overflow-hidden">
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <CardHeader className="flex-col gap-1 space-y-0">
           <div className="min-w-0">
             <CardTitle>Daftar Kegiatan</CardTitle>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -396,16 +417,38 @@ export function NocFormClient({
                 : "Kegiatan yang Anda buat, terbaru di atas. Status dapat diubah langsung dari tabel, dan klik Lihat Detail untuk mengisi pekerjaannya."}
             </p>
           </div>
-          <SearchInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onClear={() => setSearch("")}
-            placeholder="Cari tanggal, kegiatan, lokasi, pekerjaan..."
-            className="w-full sm:w-72"
-          />
         </CardHeader>
 
         <CardContent className="p-0 sm:p-0">
+          <div className="flex flex-col gap-3 border-b border-border bg-muted/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6">
+            <EntriesSelector
+              value={limit}
+              onChange={(value) => {
+                setLimit(value);
+                setPage(1);
+              }}
+            />
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="shrink-0 text-sm text-muted-foreground">
+                Search:
+              </span>
+              <SearchInput
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                onClear={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                placeholder="Cari tanggal, kegiatan, lokasi, pekerjaan..."
+                ariaLabel="Cari kegiatan NOC"
+                className="min-w-0 flex-1 sm:w-72 sm:flex-none"
+              />
+            </div>
+          </div>
+
           {filteredActivities.length === 0 ? (
             <EmptyState
               icon={Briefcase}
@@ -426,7 +469,7 @@ export function NocFormClient({
           ) : (
             <>
               <div className="divide-y divide-border md:hidden">
-                {filteredActivities.map((activity) => (
+                {pagedActivities.map((activity) => (
                   <div key={activity.id} className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -562,7 +605,7 @@ export function NocFormClient({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredActivities.map((activity) => (
+                  {pagedActivities.map((activity) => (
                     <TableRow key={activity.id}>
                       <TableCell className="whitespace-nowrap align-top text-xs font-medium">
                         {formatReportDate(activity.activityDate)}
@@ -678,6 +721,18 @@ export function NocFormClient({
                 </TableBody>
               </Table>
               </div>
+
+              {filteredActivities.length > 0 ? (
+                <Pagination
+                  page={safePage}
+                  totalPages={totalPages}
+                  totalItems={filteredActivities.length}
+                  currentCount={pagedActivities.length}
+                  limit={limit}
+                  itemLabel="kegiatan"
+                  onPageChange={setPage}
+                />
+              ) : null}
             </>
           )}
         </CardContent>
