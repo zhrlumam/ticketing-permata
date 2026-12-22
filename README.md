@@ -231,10 +231,10 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 
 ## Role
 
-- **SUPER ADMIN** — sistem, pengguna, role/permission, audit.
+- **SUPER ADMIN** — akses penuh ke semua fitur dan menu, pengelolaan sistem, pengguna, audit, serta permission role lain; permission role SUPER ADMIN sendiri tidak dapat diubah.
 - **DIREKTUR KEUANGAN** — laporan material, laporan persediaan material dengan export Excel, pengelolaan master material (tambah/edit/kategori/satuan/gudang/safety stock/Serial Number), mutasi stok (masuk, keluar, transfer, penyesuaian), riwayat mutasi dengan audit trail, dan tiket read-only.
 - **DIREKTUR OPERASIONAL** — monitoring tiket, teknisi, stok, pelanggan, layanan.
-- **HELPDESK** — pembuatan tiket, pelanggan, layanan, performa tiket, performa teknisi.
+- **HELPDESK** — pembuatan tiket, pelanggan, layanan, performa tiket, performa teknisi, pengambilan/penyelesaian tiket, filter **Tiket Saya**, serta handover tiket ke Helpdesk lain atau Teknisi.
 - **NOC** — antrian tiket, mengambil dan menyelesaikan tiket, Aktivitas/laporan harian NOC.
 - **TEKNISI** — tiket tersedia, tiket sendiri, material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket.
 - **KEPALA TEKNISI** — pengawasan read-only: dashboard monitoring tiket dan beban teknisi, performa teknisi, peta jaringan.

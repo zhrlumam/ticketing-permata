@@ -135,7 +135,9 @@ Aplikasi memiliki tujuh role utama:
 ### SUPER ADMIN
 - Pengelolaan sistem.
 - Pengelolaan pengguna.
-- Pengaturan role dan permission.
+- Pengaturan role dan permission role lain.
+- Selalu memiliki akses penuh ke semua fitur, menu, dan permission aplikasi tanpa bergantung isi `RolePermission`.
+- Permission dan pengaturan menu role SUPER ADMIN tidak dapat diubah atau dibatasi oleh siapa pun, termasuk oleh akun SUPER ADMIN sendiri.
 - Pengawasan sistem sesuai hak akses.
 
 ### DIREKTUR KEUANGAN
@@ -158,9 +160,11 @@ Aplikasi memiliki tujuh role utama:
 - Melihat laporan operasional.
 
 ### HELPDESK
-- Membuat dan menerbitkan tiket baru berstatus `BARU` tanpa memilih atau menentukan teknisi pelaksana.
+- Membuat tiket baru berstatus `BARU` tanpa memilih atau menentukan teknisi pelaksana.
 - Memantau tiket baru yang belum diambil maupun seluruh tiket operasional (termasuk tiket `TERMINASI` yang dibuat mandiri oleh teknisi).
 - Mengambil tiket berstatus `BARU` jika diperlukan.
+- Melihat dan memfilter tiket yang sedang atau pernah ditanganinya melalui filter **Tiket Saya** di halaman Manajemen Tiket (selain filter **Semua Tiket**).
+- Melakukan handover/serah terima tiket yang sedang ditanganinya kepada Helpdesk lain atau Teknisi.
 - Melihat nama pengambil tiket, progres pekerjaan, dan penyelesaian tiket.
 - Mengelola informasi pelanggan dan layanan sesuai hak aksesnya.
 - Berkoordinasi dengan teknisi terkait pelaksanaan pekerjaan.
@@ -208,7 +212,7 @@ Aplikasi memiliki tujuh role utama:
 - Gunakan tabel `Role`, `Permission`, dan `RolePermission`.
 - Setiap fitur memiliki permission yang jelas.
 - Validasi permission dan role harus dilakukan di server/API, bukan hanya menyembunyikan menu atau tombol di frontend.
-- Visibilitas menu sidebar diatur dalam dua lapis: permission fitur (`PERMISSIONS.*`) dan permission menu (`menu.<key>`) yang dapat diatur per role melalui halaman **Role & Permission** pada bagian **Pengaturan Menu Sidebar**. Menu yang diaktifkan otomatis memberikan permission fitur yang dibutuhkan. SUPER ADMIN selalu memiliki akses penuh ke semua menu.
+- Visibilitas menu sidebar diatur dalam dua lapis: permission fitur (`PERMISSIONS.*`) dan permission menu (`menu.<key>`) yang dapat diatur per role melalui halaman **Role & Permission** pada bagian **Pengaturan Menu Sidebar**. Menu yang diaktifkan otomatis memberikan permission fitur yang dibutuhkan. SUPER ADMIN selalu memiliki akses penuh ke semua fitur dan menu; permission/menu role SUPER ADMIN tidak dapat diubah, tetapi SUPER ADMIN tetap dapat mengelola permission dan menu role lain.
 - Terapkan prinsip least privilege:
   - Helpdesk tidak memiliki hak maupun fitur untuk menunjuk teknisi secara manual pada tiket.
   - Semua pengguna aktif dengan izin `tickets.take` (Helpdesk, NOC, Teknisi) berhak mengambil tiket berstatus `BARU` tanpa validasi shift atau pembatasan jam kerja.
@@ -218,12 +222,12 @@ Aplikasi memiliki tujuh role utama:
   - Backend/API wajib memvalidasi jenis tiket saat teknisi membuat tiket sehingga permintaan selain `TERMINASI` ditolak dengan status otorisasi gagal (HTTP 403).
   - Permission `tickets.assign` tetap didefinisikan sebagai fitur mekanisme teknisi tambahan, tetapi **tidak diberikan kepada role mana pun** sampai mekanisme tersebut dibangun.
 - Menu **Omset** (`reports.revenue.*`): DIREKTUR KEUANGAN dan SUPER ADMIN dapat upload dan export; DIREKTUR OPERASIONAL hanya melihat (`reports.revenue.view`).
-  - `SUPER ADMIN` diberikan `customers.manage`, `areas.manage`, `resellers.manage`, `partners.manage`, `services.manage`, `inventory.manage`, `inventory.mutate`, `tickets.create`, dan `tickets.update`; tetap tanpa akses arsip keuangan.
+  - SUPER ADMIN selalu memiliki akses penuh ke semua permission fitur dan menu, termasuk manajemen pengguna, role, laporan, arsip keuangan, dan seluruh modul operasional.
 - DIREKTUR KEUANGAN diberikan `inventory.manage` dan `inventory.mutate` (manajemen master material, kategori, satuan, gudang, safety stock, Serial Number, dan pencatatan mutasi stok). `inventory.delete` tetap tidak diberikan ke mana pun.
 - **Laporan Persediaan Material** (`/dashboard/reports/inventory-stock`) memakai permission laporan material (`reports.material.view` untuk melihat, `reports.material.export` untuk export Excel), sehingga hanya role yang sudah memiliki akses laporan material (SUPER ADMIN, DIREKTUR KEUANGAN) dapat melihat dan mengekspor. Laporan ini berisi tabel persediaan material (total stok per material beserta rincian per gudang) dan riwayat transaksi stok (tanggal, jenis, jumlah, asal, tujuan, pengguna, catatan).
   - `AREAS_VIEW`/`AREAS_MANAGE` dan `RESELLERS_VIEW`/`RESELLERS_MANAGE` memisahkan hak lihat dan kelola master Area serta Reseller.
-- Modul arsip keuangan ditunda pada tahap ini; permission `finance_reports.*` tidak diberikan ke role mana pun.
-- `SUPER ADMIN` tidak otomatis mendapatkan akses arsip keuangan.
+- Modul arsip keuangan ditunda pada tahap ini; permission `finance_reports.*` tetap terdaftar, SUPER ADMIN selalu memiliki akses penuh, sedangkan role lain mengikuti validasi `FINANCE_DIRECTOR_ONLY_PERMISSIONS` di service.
+- `SUPER ADMIN` tidak dapat kehilangan akses fitur/menu apa pun karena selalu memiliki akses penuh.
 
 ---
 
@@ -640,16 +644,16 @@ Status pada enum `AssignmentStatus` di database:
 
 ## E1. Handover Ticket (Serah Terima Tiket)
 
-- Fitur serah terima tiket antarteknisi tersedia saat tiket berstatus `PROSES`, termasuk untuk pergantian shift.
-- Hanya petugas dengan role `TEKNISI` yang sedang aktif menangani tiket (`TicketAssignment.status = DIAMBIL`) yang dapat melakukan handover.
-- Teknisi tujuan wajib aktif, memiliki role `TEKNISI`, dan memiliki izin `tickets.take`; selain role Teknisi tidak ditampilkan dan ditolak backend.
+- Fitur serah terima tiket antarpetugas tersedia saat tiket berstatus `PROSES`, termasuk untuk pergantian shift.
+- Hanya petugas dengan role `TEKNISI` atau `HELPDESK` yang sedang aktif menangani tiket (`TicketAssignment.status = DIAMBIL`) yang dapat melakukan handover.
+- Petugas tujuan wajib aktif, memiliki role `TEKNISI` dan izin `tickets.take` untuk handover dari Teknisi. Untuk handover dari Helpdesk, petugas tujuan boleh memiliki role `HELPDESK` (Helpdesk lain) atau `TEKNISI`, tetap wajib aktif dan memiliki izin `tickets.take`. Petugas di luar ketentuan tersebut tidak ditampilkan pada pilihan tujuan dan ditolak backend.
 - Saat handover: penugasan aktif petugas asal dibatalkan (`DIBATALKAN`), petugas tujuan mendapat/mengaktifkan penugasan `DIAMBIL`, status tiket tetap `PROSES`. Teknisi pelaksana lain yang sudah ditambahkan tetap aktif menangani tiket.
 - Satu tiket dapat dieksekusi lebih dari satu teknisi melalui fitur Tambah Teknisi (penugasan `DIAMBIL` saat tiket `PROSES`), namun satu petugas tidak dapat memiliki penugasan aktif ganda dan handover memindahkan penugasan petugas asal ke petugas tujuan.
 - Riwayat seluruh teknisi yang pernah menangani tiket tetap tersimpan pada `TicketAssignment` dan `TicketActivity`; riwayat handover sebelumnya tidak dihapus.
 - Catatan serah terima bersifat opsional (maksimal 500 karakter) dan ditampilkan pada kartu **Status & Pelaksana**, tanpa menampilkan tanggal atau waktu serah terima pada riwayat penugasan.
 - Tiket yang pernah mengalami handover berhasil menampilkan badge `HANDOVER` pada daftar tiket dan Detail Tiket.
 - Setiap handover wajib tercatat di `TicketActivity` (`SERAH_TERIMA_TIKET`) dan `AuditLog` (`TICKET_HANDED_OVER`) serta mengirim notifikasi kepada petugas tujuan dan Helpdesk. Supervisor (`KEPALA TEKNISI`) dan Helpdesk dapat memantau riwayat handover melalui Detail Tiket dan Aktivitas Tiket.
-- Setelah handover, teknisi asal tetap dapat melihat tiket tersebut di daftar **Tiket Saya** dan membuka detailnya (read-only), namun hak kerjanya (edit, material, selesaikan, tambah teknisi, handover, hapus bukti) berpindah sepenuhnya kepada teknisi tujuan dan ditolak di API/service.
+- Setelah handover, Teknisi asal tetap dapat melihat tiket tersebut di daftar **Tiket Saya** dan membuka detailnya (read-only), namun hak kerjanya (edit, material, selesaikan, tambah teknisi, handover, hapus bukti) berpindah sepenuhnya kepada petugas tujuan dan ditolak di API/service. Helpdesk yang melakukan handover tidak lagi menjadi pelaksana aktif tiket tersebut dan tetap dapat memantau/mengelola tiket sesuai permission role Helpdesk.
 
 ## F. Edit tiket dan ikon pensil
 
