@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bell, CheckCheck, Inbox, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { usePresence } from "@/lib/use-presence";
 
 const TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
   day: "2-digit",
@@ -30,6 +31,7 @@ export function NotificationDropdown({
   const [loading, setLoading] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const containerRef = useRef(null);
+  const shouldRenderDropdown = usePresence(open, 160);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -151,11 +153,16 @@ export function NotificationDropdown({
         ) : null}
       </button>
 
-      {open ? (
+      {shouldRenderDropdown ? (
         <div
           role="dialog"
           aria-label="Daftar notifikasi"
-          className="fixed inset-x-3 top-15 z-50 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96"
+          className={cn(
+            "fixed inset-x-3 top-15 z-50 max-w-[calc(100vw-1.5rem)] origin-top-right overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96",
+            open
+              ? "animate-in fade-in-0 zoom-in-95 duration-150 ease-out"
+              : "pointer-events-none animate-out fade-out-0 zoom-out-95 duration-150 ease-out fill-mode-forwards"
+          )}
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>

@@ -14,6 +14,7 @@ import { SidebarContent } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { ToastProvider } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { usePresence } from "@/lib/use-presence";
 
 const MOBILE_PRIMARY_ITEMS = [
   { href: "/dashboard", title: "Dashboard", icon: LayoutDashboard },
@@ -38,6 +39,7 @@ export function DashboardShell({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const shouldRenderMobileNav = usePresence(mobileOpen, 200);
 
   const mobileItems = useMemo(() => {
     const permittedHrefs = new Set();
@@ -74,7 +76,7 @@ export function DashboardShell({
         {/* Desktop Sidebar */}
         <aside
           className={cn(
-            "hidden shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:block",
+            "hidden shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out lg:block",
             collapsed ? "w-[74px]" : "w-60"
           )}
         >
@@ -90,19 +92,34 @@ export function DashboardShell({
         </aside>
 
         {/* Mobile Drawer Sidebar */}
-        {mobileOpen ? (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
+        {shouldRenderMobileNav ? (
+          <div
+            className={cn(
+              "fixed inset-0 z-50 flex lg:hidden",
+              !mobileOpen && "pointer-events-none"
+            )}
+          >
             <button
               type="button"
               aria-label="Tutup latar sidebar"
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px]"
+              className={cn(
+                "fixed inset-0 bg-slate-950/35 backdrop-blur-[2px]",
+                mobileOpen
+                  ? "animate-in fade-in-0 duration-200 ease-out"
+                  : "animate-out fade-out-0 duration-200 ease-out fill-mode-forwards"
+              )}
             />
             <aside
               role="dialog"
               aria-modal="true"
               aria-label="Menu navigasi"
-              className="relative z-10 h-full w-72 max-w-[85vw] border-r border-sidebar-border bg-sidebar shadow-xl"
+              className={cn(
+                "relative z-10 h-full w-72 max-w-[85vw] border-r border-sidebar-border bg-sidebar shadow-xl",
+                mobileOpen
+                  ? "animate-in slide-in-from-left duration-200 ease-out"
+                  : "animate-out slide-out-to-left duration-200 ease-out fill-mode-forwards"
+              )}
             >
               <SidebarContent
                 navGroups={navGroups}

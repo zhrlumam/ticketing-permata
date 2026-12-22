@@ -5,6 +5,7 @@ import { Check, ChevronDown, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme/theme-provider";
 import { cn } from "@/lib/utils";
 import { THEME_MODES, THEME_OPTIONS } from "@/lib/theme";
+import { usePresence } from "@/lib/use-presence";
 
 const THEME_ICONS = {
   [THEME_MODES.LIGHT]: Sun,
@@ -16,6 +17,7 @@ export function ThemeToggle({ className }) {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
+  const shouldRenderMenu = usePresence(open, 160);
 
   const ActiveIcon =
     resolvedTheme === THEME_MODES.DARK ? Moon : Sun;
@@ -64,18 +66,23 @@ export function ThemeToggle({ className }) {
         <span className="hidden text-xs font-medium xl:inline">{activeLabel}</span>
         <ChevronDown
           className={cn(
-            "size-3.5 text-muted-foreground transition-transform",
+            "size-3.5 text-muted-foreground transition-transform duration-150 ease-out",
             open && "rotate-180"
           )}
           aria-hidden="true"
         />
       </button>
 
-      {open ? (
+      {shouldRenderMenu ? (
         <div
           role="menu"
           aria-label="Pilih tema tampilan"
-          className="absolute top-full right-0 z-50 mt-2 w-56 overflow-hidden rounded-[14px] border border-border bg-card p-1.5 shadow-[0_14px_36px_rgba(15,23,42,0.16)]"
+          className={cn(
+            "absolute top-full right-0 z-50 mt-2 w-56 origin-top-right overflow-hidden rounded-[14px] border border-border bg-card p-1.5 shadow-[0_14px_36px_rgba(15,23,42,0.16)]",
+            open
+              ? "animate-in fade-in-0 zoom-in-95 duration-150 ease-out"
+              : "pointer-events-none animate-out fade-out-0 zoom-out-95 duration-150 ease-out fill-mode-forwards"
+          )}
         >
           <p className="px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Tampilan

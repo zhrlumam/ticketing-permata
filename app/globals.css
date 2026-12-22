@@ -63,6 +63,10 @@
   --radius-xl: calc(var(--radius) * 1.167);
   --radius-2xl: calc(var(--radius) * 1.167);
   --radius-3xl: calc(var(--radius) * 1.333);
+
+  /* Default gerak transisi Tailwind agar seluruh komponen seragam. */
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root {
@@ -110,6 +114,12 @@
 
   /* 12px base radius -> xl 14px */
   --radius: 0.75rem;
+
+  /* Motion tokens (durasi & easing konsisten untuk interaksi/overlay) */
+  --motion-fast: 120ms;
+  --motion-base: 160ms;
+  --motion-slow: 220ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --sidebar: #FFFFFF;
   --sidebar-foreground: #1E293B;
@@ -257,7 +267,7 @@
     @apply rounded-[14px] border border-border bg-card;
   }
   .surface-interactive {
-    @apply rounded-[14px] border border-border bg-card transition-colors duration-150 hover:border-primary/40;
+    @apply rounded-[14px] border border-border bg-card transition-colors duration-150 ease-out hover:border-primary/40;
   }
   .scrollbar-hide {
     scrollbar-width: none;
@@ -265,5 +275,16 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

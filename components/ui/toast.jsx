@@ -59,13 +59,29 @@ export function ToastProvider({ children }) {
       clearTimeout(timer);
       timersRef.current.delete(id);
     }
-    setToasts((prev) => prev.filter((item) => item.id !== id));
+
+    const removeKey = `${id}:remove`;
+    if (timersRef.current.has(removeKey)) return;
+
+    setToasts((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, leaving: true } : item
+      )
+    );
+    const removeTimer = setTimeout(() => {
+      timersRef.current.delete(removeKey);
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 160);
+    timersRef.current.set(removeKey, removeTimer);
   }, []);
 
   const showToast = useCallback(
     ({ title, message, variant = "info", duration = 4500 }) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, title, message, variant }]);
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, title, message, variant, leaving: false },
+      ]);
 
       if (duration > 0) {
         const timer = setTimeout(() => {
@@ -111,8 +127,11 @@ export function ToastProvider({ children }) {
               key={item.id}
               role="status"
               className={cn(
-                "pointer-events-auto flex items-start gap-3 rounded-[14px] border p-3.5 shadow-[0_8px_24px_rgba(15,23,42,0.1)] transition-all",
-                config.classes
+                "pointer-events-auto flex items-start gap-3 rounded-[14px] border p-3.5 shadow-[0_8px_24px_rgba(15,23,42,0.1)]",
+                config.classes,
+                item.leaving
+                  ? "pointer-events-none animate-out fade-out-0 slide-out-to-bottom-2 duration-150 ease-out fill-mode-forwards"
+                  : "animate-in fade-in-0 slide-in-from-bottom-2 duration-200 ease-out"
               )}
             >
               <div

@@ -7,10 +7,12 @@ import { RoleBadge } from "@/components/shared/status-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { LogoutForm } from "@/components/auth/logout-form";
 import { cn } from "@/lib/utils";
+import { usePresence } from "@/lib/use-presence";
 
 export function ProfileDropdown({ user }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
+  const shouldRenderMenu = usePresence(open, 160);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -59,16 +61,21 @@ export function ProfileDropdown({ user }) {
         </div>
         <ChevronDown
           className={cn(
-            "hidden size-3.5 text-muted-foreground transition-transform sm:block",
+            "hidden size-3.5 text-muted-foreground transition-transform duration-150 ease-out sm:block",
             open && "rotate-180"
           )}
         />
       </button>
 
-      {open ? (
+      {shouldRenderMenu ? (
         <div
           role="menu"
-          className="fixed inset-x-3 top-15 z-50 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64"
+          className={cn(
+            "fixed inset-x-3 top-15 z-50 max-w-[calc(100vw-1.5rem)] origin-top-right overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64",
+            open
+              ? "animate-in fade-in-0 zoom-in-95 duration-150 ease-out"
+              : "pointer-events-none animate-out fade-out-0 zoom-out-95 duration-150 ease-out fill-mode-forwards"
+          )}
         >
           <div className="border-b border-border bg-muted/30 px-4 py-3.5">
             <div className="flex items-center gap-3">

@@ -15,11 +15,11 @@ export function Dialog({ open, onOpenChange, children }) {
 export function DialogContent({ className, children, maxWidth = "max-w-lg" }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-[2px] transition-opacity" />
+      <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
       <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-4">
         <DialogPrimitive.Popup
           className={cn(
-            "relative my-auto max-h-[calc(100dvh-24px)] w-full overflow-y-auto rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-[0_16px_40px_rgba(15,23,42,0.14)] outline-none sm:p-6",
+            "relative my-auto max-h-[calc(100dvh-24px)] w-full overflow-y-auto rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-[0_16px_40px_rgba(15,23,42,0.14)] outline-none transition-[opacity,transform,scale,translate] duration-200 ease-out data-[ending-style]:translate-y-2 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:translate-y-2 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 motion-reduce:transition-none sm:p-6",
             maxWidth,
             className
           )}

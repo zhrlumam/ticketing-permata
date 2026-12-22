@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Loader2, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { usePresence } from "@/lib/use-presence";
 
 /**
  * Dropdown pencarian reusable untuk memilih item dari daftar besar atau hasil API.
@@ -31,6 +32,7 @@ export function SearchableCombobox({
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const shouldRenderListbox = usePresence(open, 160);
 
   const selectedOption = useMemo(
     () => options.find((opt) => String(opt.value) === String(value)) || null,
@@ -152,7 +154,7 @@ export function SearchableCombobox({
 
           <ChevronDown
             className={cn(
-              "size-4 shrink-0 text-muted-foreground transition-transform",
+              "size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out",
               open && "rotate-180"
             )}
           />
@@ -170,10 +172,15 @@ export function SearchableCombobox({
         ) : null}
       </div>
 
-      {open ? (
+      {shouldRenderListbox ? (
         <div
           role="listbox"
-          className="absolute right-0 left-0 z-50 mt-1.5 overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)]"
+          className={cn(
+            "absolute right-0 left-0 z-50 mt-1.5 origin-top overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_14px_36px_rgba(15,23,42,0.12)]",
+            open
+              ? "animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-150 ease-out"
+              : "pointer-events-none animate-out fade-out-0 zoom-out-95 slide-out-to-top-1 duration-150 ease-out fill-mode-forwards"
+          )}
         >
           <div className="border-b border-border p-2">
             <div className="relative">
