@@ -2879,7 +2879,7 @@ export function TicketDetailView({
                 <DetailRow label="TGL" value={formatDate(ticket.ticketDate)} />
                 <div className="space-y-1.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Teknisi Pelaksana
+                    Petugas Pelaksana
                   </p>
                   {assignmentHistory.length === 0 ? (
                     <p className="text-sm text-foreground">Belum diambil</p>
@@ -2891,9 +2891,22 @@ export function TicketDetailView({
                           className="rounded-lg border border-border bg-muted/20 px-3 py-2"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-sm font-medium text-foreground">
-                              {assignment.technician?.name || "-"}
-                            </span>
+                            <div className="min-w-0">
+                              <span className="block truncate text-sm font-medium text-foreground">
+                                {assignment.technician?.name || "-"}
+                              </span>
+                              {assignment.technician?.roleName ? (
+                                <span className="block text-[10px] font-medium text-muted-foreground">
+                                  {assignment.technician.roleName ===
+                                  "HELPDESK"
+                                    ? "Helpdesk"
+                                    : assignment.technician.roleName ===
+                                        "TEKNISI"
+                                      ? "Teknisi"
+                                      : assignment.technician.roleName}
+                                </span>
+                              ) : null}
+                            </div>
                             <Badge
                               variant={
                                 assignment.status === "DIAMBIL"

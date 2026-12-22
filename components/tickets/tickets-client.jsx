@@ -338,7 +338,10 @@ export function TicketsClient({
     ...TICKET_STATUS_OPTIONS,
   ];
   const scopeOptions = canViewAll
-    ? [{ value: "all", label: "Semua Tiket" }]
+    ? [
+        { value: "all", label: "Semua Tiket" },
+        ...(canTake ? [{ value: "mine", label: "Tiket Saya" }] : []),
+      ]
     : [
         { value: "available", label: "Tersedia" },
         { value: "mine", label: "Tiket Saya" },
@@ -518,7 +521,7 @@ export function TicketsClient({
             className="sm:col-span-2 lg:col-span-1"
           />
 
-          {!canViewAll ? (
+          {scopeOptions.length > 1 ? (
             <FilterDropdown
               value={scope}
               onChange={(event) => {

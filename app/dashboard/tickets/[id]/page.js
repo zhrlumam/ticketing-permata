@@ -71,7 +71,7 @@ async function TicketDetailContent({ params }) {
         ticket.status === "PROSES"));
   const canHandover =
     ticket.status === "PROSES" &&
-    user.roleName === ROLES.TEKNISI &&
+    (user.roleName === ROLES.TEKNISI || user.roleName === ROLES.HELPDESK) &&
     isAssignedToMe &&
     hasPermission(user, PERMISSIONS.TICKETS_TAKE);
 

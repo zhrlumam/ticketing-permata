@@ -6,6 +6,7 @@ import {
   addTicketTechnician,
   completeTicket,
   getTicketDetail,
+  getTicketHandoverOptions,
   handoverTicket,
   listTickets,
   updateTicket,
@@ -115,7 +116,7 @@ test("handover tiket: hanya teknisi, riwayat dan catatan tersimpan", async () =>
     ],
   };
 
-  // Hanya petugas role TEKNISI yang boleh melakukan handover.
+  // Petugas yang tidak sedang menangani tiket tidak boleh melakukan handover.
   await assert.rejects(
     handoverTicket({
       actor: helpdeskActor,
@@ -282,5 +283,218 @@ test("handover tiket: hanya teknisi, riwayat dan catatan tersimpan", async () =>
   assert.equal(
     assignments.find((a) => a.technicianId === techB.id).status,
     "DIBATALKAN"
+  );
+});
+
+test("handover tiket oleh HELPDESK ke Helpdesk lain lalu ke Teknisi", async () => {
+  const creator = await prisma.user.findFirst({ select: { id: true } });
+  assert.ok(creator, "Butuh minimal satu user di database untuk pengujian.");
+
+  const roles = await prisma.role.findMany({
+    where: { name: { in: [ROLES.HELPDESK, ROLES.TEKNISI] } },
+    select: { id: true, name: true },
+  });
+  const helpdeskRole = roles.find((role) => role.name === ROLES.HELPDESK);
+  const technicianRole = roles.find((role) => role.name === ROLES.TEKNISI);
+  assert.ok(helpdeskRole, "Role HELPDESK harus ada di database.");
+  assert.ok(technicianRole, "Role TEKNISI harus ada di database.");
+
+  const makeUser = async (label, roleId) => {
+    const user = await prisma.user.create({
+      data: {
+        name: `${RUN_ID}-${label}`,
+        email: `${RUN_ID.toLowerCase()}-${label.toLowerCase()}@test.local`,
+        password: "not-used-in-test",
+        roleId,
+      },
+      select: { id: true, name: true },
+    });
+    cleanup.userIds.push(user.id);
+    return user;
+  };
+
+  const helpdesk1 = await makeUser("HD1", helpdeskRole.id);
+  const helpdesk2 = await makeUser("HD2", helpdeskRole.id);
+  const techC = await makeUser("TECHC", technicianRole.id);
+
+  const ticket = await prisma.ticket.create({
+    data: {
+      ticketNumber: `${RUN_ID}-HD-1`,
+      periodKey: getPeriodKey(new Date()),
+      type: "LAPORAN_KHUSUS",
+      status: "PROSES",
+      customerName: "Test Customer Handover Helpdesk",
+      createdById: creator.id,
+      assignments: {
+        create: {
+          technicianId: helpdesk1.id,
+          status: "DIAMBIL",
+          acceptedAt: new Date(),
+        },
+      },
+    },
+    select: { id: true },
+  });
+  cleanup.ticketIds.push(ticket.id);
+
+  const actorH1 = {
+    id: helpdesk1.id,
+    name: helpdesk1.name,
+    roleName: ROLES.HELPDESK,
+    permissions: [
+      PERMISSIONS.TICKETS_VIEW,
+      PERMISSIONS.TICKETS_UPDATE,
+      PERMISSIONS.TICKETS_TAKE,
+      PERMISSIONS.TICKETS_COMPLETE,
+    ],
+  };
+  const actorH2 = {
+    id: helpdesk2.id,
+    name: helpdesk2.name,
+    roleName: ROLES.HELPDESK,
+    permissions: actorH1.permissions,
+  };
+  const actorTechC = {
+    id: techC.id,
+    name: techC.name,
+    roleName: ROLES.TEKNISI,
+    permissions: [
+      PERMISSIONS.TICKETS_VIEW_ASSIGNED,
+      PERMISSIONS.TICKETS_TAKE,
+      PERMISSIONS.TICKETS_UPDATE,
+      PERMISSIONS.TICKETS_COMPLETE,
+    ],
+  };
+
+  // Scope "Tiket Saya" untuk Helpdesk (yang punya tickets.view) tetap terfilter.
+  const h1MineBefore = await listTickets({
+    user: actorH1,
+    scope: "mine",
+    limit: 50,
+  });
+  assert.ok(h1MineBefore.items.some((item) => item.id === ticket.id));
+  const h2MineBefore = await listTickets({
+    user: actorH2,
+    scope: "mine",
+    limit: 50,
+  });
+  assert.equal(h2MineBefore.items.some((item) => item.id === ticket.id), false);
+  const h2AllBefore = await listTickets({
+    user: actorH2,
+    scope: "all",
+    limit: 50,
+  });
+  assert.ok(h2AllBefore.items.some((item) => item.id === ticket.id));
+  assert.ok(h2AllBefore.summary.total >= h1MineBefore.summary.total);
+
+  // Opsi tujuan Helpdesk: Helpdesk lain dan Teknisi.
+  const helpdeskOptions = await getTicketHandoverOptions({
+    search: RUN_ID,
+    actorRoleName: ROLES.HELPDESK,
+  });
+  const helpdeskOptionIds = helpdeskOptions.map((user) => user.id);
+  assert.ok(helpdeskOptionIds.includes(helpdesk2.id));
+  assert.ok(helpdeskOptionIds.includes(techC.id));
+
+  // Opsi tujuan Teknisi tetap hanya Teknisi.
+  const techOptions = await getTicketHandoverOptions({
+    search: RUN_ID,
+    actorRoleName: ROLES.TEKNISI,
+  });
+  const techOptionIds = techOptions.map((user) => user.id);
+  assert.ok(techOptionIds.includes(techC.id));
+  assert.equal(techOptionIds.includes(helpdesk2.id), false);
+
+  // Helpdesk -> Helpdesk lain.
+  const first = await handoverTicket({
+    actor: actorH1,
+    ticketId: ticket.id,
+    targetUserId: helpdesk2.id,
+    notes: "alih shift helpdesk",
+    meta: {},
+  });
+  assert.equal(first.toRoleName, ROLES.HELPDESK);
+
+  let assignments = await prisma.ticketAssignment.findMany({
+    where: { ticketId: ticket.id },
+    orderBy: { assignedAt: "asc" },
+    select: { technicianId: true, status: true },
+  });
+  assert.equal(
+    assignments.find((a) => a.technicianId === helpdesk1.id).status,
+    "DIBATALKAN"
+  );
+  assert.equal(
+    assignments.find((a) => a.technicianId === helpdesk2.id).status,
+    "DIAMBIL"
+  );
+
+  const h2MineAfterReceive = await listTickets({
+    user: actorH2,
+    scope: "mine",
+    limit: 50,
+  });
+  assert.ok(
+    h2MineAfterReceive.items.some((item) => item.id === ticket.id),
+    "Tiket yang diterima Helpdesk harus muncul di Tiket Saya."
+  );
+  assert.ok(h2MineAfterReceive.summary.total >= 1);
+
+  // Helpdesk -> Teknisi.
+  const second = await handoverTicket({
+    actor: actorH2,
+    ticketId: ticket.id,
+    targetUserId: techC.id,
+    notes: "butuh penanganan teknisi",
+    meta: {},
+  });
+  assert.equal(second.toRoleName, ROLES.TEKNISI);
+
+  assignments = await prisma.ticketAssignment.findMany({
+    where: { ticketId: ticket.id },
+    orderBy: { assignedAt: "asc" },
+    select: { technicianId: true, status: true },
+  });
+  assert.equal(
+    assignments.find((a) => a.technicianId === helpdesk2.id).status,
+    "DIBATALKAN"
+  );
+  assert.equal(
+    assignments.find((a) => a.technicianId === techC.id).status,
+    "DIAMBIL"
+  );
+
+  const techMineAfterReceive = await listTickets({
+    user: actorTechC,
+    scope: "mine",
+    limit: 50,
+  });
+  assert.ok(
+    techMineAfterReceive.items.some((item) => item.id === ticket.id),
+    "Tiket yang diterima Teknisi harus muncul di Tiket Saya."
+  );
+
+  // Teknisi tetap tidak boleh handover ke Helpdesk.
+  await assert.rejects(
+    handoverTicket({
+      actor: actorTechC,
+      ticketId: ticket.id,
+      targetUserId: helpdesk1.id,
+      notes: "tidak boleh",
+      meta: {},
+    }),
+    (error) => error.statusCode === 400
+  );
+
+  const activities = await prisma.ticketActivity.findMany({
+    where: { ticketId: ticket.id, action: "SERAH_TERIMA_TIKET" },
+    select: { description: true },
+  });
+  assert.equal(activities.length, 2);
+  assert.ok(
+    activities.some((activity) => activity.description.includes("(HELPDESK)"))
+  );
+  assert.ok(
+    activities.some((activity) => activity.description.includes("(TEKNISI)"))
   );
 });

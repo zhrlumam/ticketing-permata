@@ -142,15 +142,15 @@ export function HandoverTicketDialog({
           <DialogHeader>
             <DialogTitle>Handover Ticket</DialogTitle>
             <DialogDescription>
-              Serahkan tiket ini kepada teknisi lain, misalnya saat pergantian
-              shift. Penugasan Anda akan dipindahkan dan tiket tetap berstatus
-              PROSES.
+              Serahkan tiket ini kepada petugas Helpdesk atau Teknisi lain,
+              misalnya saat pergantian shift. Penugasan Anda akan dipindahkan
+              dan tiket tetap berstatus PROSES.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-foreground">
-              Teknisi Tujuan
+              Petugas Tujuan
             </label>
             <SearchableCombobox
               value={selectedUserId}
@@ -159,20 +159,20 @@ export function HandoverTicketDialog({
               options={comboboxOptions}
               loading={loading}
               disabled={submitting}
-              placeholder="Pilih teknisi tujuan..."
-              searchPlaceholder="Ketik nama atau email teknisi..."
+              placeholder="Pilih petugas tujuan..."
+              searchPlaceholder="Ketik nama atau email petugas..."
               emptyText={
                 loading
-                  ? "Memuat teknisi..."
-                  : "Tidak ada teknisi yang tersedia."
+                  ? "Memuat petugas..."
+                  : "Tidak ada petugas yang tersedia."
               }
             />
             {loadError ? (
               <p className="text-[11px] font-medium text-danger">{loadError}</p>
             ) : null}
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Hanya teknisi aktif dengan role Teknisi yang dapat menerima
-              handover tiket.
+              Hanya petugas aktif dengan role Helpdesk atau Teknisi yang
+              berwenang yang dapat menerima handover tiket.
             </p>
           </div>
 
