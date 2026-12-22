@@ -43,7 +43,7 @@ test("pengecekan permission SUPER ADMIN selalu true tanpa bergantung daftar ters
     permissions: [],
   };
   assert.equal(hasPermission(superAdmin, PERMISSIONS.ROLES_MANAGE), true);
-  assert.equal(hasPermission(superAdmin, PERMISSIONS.FINANCE_REPORTS_MANAGE), true);
+  assert.equal(hasPermission(superAdmin, PERMISSIONS.NETWORK_MAP_MANAGE), true);
   assert.equal(hasPermission(superAdmin, PERMISSIONS.TICKETS_TAKE), true);
   assert.equal(hasAnyPermission(superAdmin, [PERMISSIONS.TICKETS_COMPLETE]), true);
   assert.equal(hasMenuAccess(superAdmin, "roles"), true);

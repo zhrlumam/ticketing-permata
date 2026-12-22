@@ -288,7 +288,6 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 
 ## Belum Tersedia / Pending
 
-- Arsip Keuangan (arsip laporan keuangan bulanan).
 - Approval/penerimaan laporan.
 - Integrasi WhatsApp API otomatis (saat ini tagih via WhatsApp membuka tautan wa.me).
 

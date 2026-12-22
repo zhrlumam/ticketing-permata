@@ -13,7 +13,7 @@
 **Tagline:** Operational Management System  
 **Perusahaan:** PT Permata Data Nusantara / Permata Fiber  
 **Jenis:** Aplikasi Web Internal  
-**Tujuan:** Mengelola tiket pekerjaan operasional, teknisi, pelanggan, mitra, inventory, laporan operasional, dan arsip keuangan.
+**Tujuan:** Mengelola tiket pekerjaan operasional, teknisi, pelanggan, mitra, inventory, laporan operasional.
 
 Aplikasi digunakan untuk membantu perusahaan mengelola pekerjaan dari tiket dibuat sampai pekerjaan selesai.
 
@@ -27,7 +27,6 @@ Aplikasi digunakan untuk membantu perusahaan mengelola pekerjaan dari tiket dibu
 - Mengelola material dan stok.
 - Mengurangi stok otomatis ketika tiket selesai.
 - Membuat laporan operasional bulanan.
-- Menyimpan arsip laporan keuangan bulanan.
 - Mengirim notifikasi internal.
 - Menyimpan riwayat aktivitas sistem.
 
@@ -150,7 +149,6 @@ Aplikasi memiliki tujuh role utama:
 - Monitoring tiket secara read-only.
 - Tidak menghapus material, kategori material, satuan material, maupun gudang stock (`inventory.delete` tidak diberikan).
 - Tidak mengelola data pelanggan, pengguna, atau master operasional.
-- Tidak menggunakan modul arsip keuangan pada tahap ini.
 
 ### DIREKTUR OPERASIONAL
 - Monitoring tiket.
@@ -222,11 +220,10 @@ Aplikasi memiliki tujuh role utama:
   - Backend/API wajib memvalidasi jenis tiket saat teknisi membuat tiket sehingga permintaan selain `TERMINASI` ditolak dengan status otorisasi gagal (HTTP 403).
   - Permission `tickets.assign` tetap didefinisikan sebagai fitur mekanisme teknisi tambahan, tetapi **tidak diberikan kepada role mana pun** sampai mekanisme tersebut dibangun.
 - Menu **Omset** (`reports.revenue.*`): DIREKTUR KEUANGAN dan SUPER ADMIN dapat upload dan export; DIREKTUR OPERASIONAL hanya melihat (`reports.revenue.view`).
-  - SUPER ADMIN selalu memiliki akses penuh ke semua permission fitur dan menu, termasuk manajemen pengguna, role, laporan, arsip keuangan, dan seluruh modul operasional.
+  - SUPER ADMIN selalu memiliki akses penuh ke semua permission fitur dan menu, termasuk manajemen pengguna, role, laporan, dan seluruh modul operasional.
 - DIREKTUR KEUANGAN diberikan `inventory.manage` dan `inventory.mutate` (manajemen master material, kategori, satuan, gudang, safety stock, Serial Number, dan pencatatan mutasi stok). `inventory.delete` tetap tidak diberikan ke mana pun.
 - **Laporan Persediaan Material** (`/dashboard/reports/inventory-stock`) memakai permission laporan material (`reports.material.view` untuk melihat, `reports.material.export` untuk export Excel), sehingga hanya role yang sudah memiliki akses laporan material (SUPER ADMIN, DIREKTUR KEUANGAN) dapat melihat dan mengekspor. Laporan ini berisi tabel persediaan material (total stok per material beserta rincian per gudang) dan riwayat transaksi stok (tanggal, jenis, jumlah, asal, tujuan, pengguna, catatan).
   - `AREAS_VIEW`/`AREAS_MANAGE` dan `RESELLERS_VIEW`/`RESELLERS_MANAGE` memisahkan hak lihat dan kelola master Area serta Reseller.
-- Modul arsip keuangan ditunda pada tahap ini; permission `finance_reports.*` tetap terdaftar, SUPER ADMIN selalu memiliki akses penuh, sedangkan role lain mengikuti validasi `FINANCE_DIRECTOR_ONLY_PERMISSIONS` di service.
 - `SUPER ADMIN` tidak dapat kehilangan akses fitur/menu apa pun karena selalu memiliki akses penuh.
 
 ---
@@ -858,36 +855,7 @@ Aturan:
   - `reports.material.export`
 - Menu berada di `/dashboard/reports/material-usage`.
 - Dashboard Direktur Keuangan menampilkan ringkasan material dan flow material terbaru.
-- Tidak ada upload file dan tidak ada arsip laporan pada tahap ini.
-
----
-
-# 12. ARSIP KEUANGAN
-
-Modul arsip keuangan **ditunda** dan tidak termasuk scope saat ini.
-
-Rencana lama:
-- Penyimpanan file laporan keuangan bulanan.
-- Upload, lihat, unduh, dan ganti laporan.
-
-Keputusan saat ini:
-- Tidak ada upload file.
-- Tidak ada arsip keuangan.
-- Direktur Keuangan berfokus pada laporan otomatis dan flow penggunaan material.
-
-Tidak ada:
-- Pembayaran pelanggan.
-- Transaksi pembayaran.
-- Kalkulasi profit otomatis.
-- Laporan keuangan mitra.
-
-File harus:
-- Divalidasi jenisnya.
-- Divalidasi ukurannya.
-- Disimpan secara aman.
-- Tidak bisa diakses publik tanpa otorisasi.
-
-Schema saat ini menggunakan unique month dan year. Artinya satu arsip untuk satu bulan. Jangan mengubah aturan ini tanpa persetujuan.
+- Tidak ada upload file pada tahap ini.
 
 ---
 
@@ -928,7 +896,6 @@ Audit log dan riwayat tiket wajib mencatat:
 - Perubahan pengguna.
 - Perubahan role.
 - Aktivitas inventory.
-- Pengelolaan arsip.
 - Aktivitas administratif.
 
 Jangan pernah mencatat password, token, atau secret di audit log.
@@ -1380,8 +1347,7 @@ Pengembangan dilakukan bertahap:
 24. Pengurangan stok otomatis ketika DONE.
 25. Laporan operasional.
 26. Export Excel.
-27. Arsip keuangan.
-28. Audit log.
+27. Audit log.
 29. Pengujian keseluruhan.
 30. Persiapan deployment.
 
@@ -1446,11 +1412,6 @@ Setiap fitur wajib diuji pada:
 - Filter berfungsi.
 - Periode benar.
 - Export sesuai format perusahaan.
-
-## Kriteria arsip keuangan
-
-- Modul ditunda dan tidak termasuk scope saat ini.
-- Tidak ada upload, penyimpanan, atau pengelolaan file laporan keuangan.
 
 ---
 

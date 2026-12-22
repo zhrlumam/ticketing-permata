@@ -22,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import {
-  FINANCE_DIRECTOR_ONLY_PERMISSIONS,
   PERMISSION_GROUPS,
   ROLES,
 } from "@/lib/rbac-constants";
@@ -148,13 +147,6 @@ export function RolesClient({
         return "Anda hanya memiliki akses melihat role dan permission.";
       }
       return "SUPER ADMIN selalu memiliki akses penuh ke semua fitur dan menu. Permission role SUPER ADMIN tidak dapat diubah.";
-    }
-
-    if (
-      selectedRole?.name !== ROLES.DIREKTUR_KEUANGAN &&
-      FINANCE_DIRECTOR_ONLY_PERMISSIONS.includes(permKey)
-    ) {
-      return "Khusus role DIREKTUR KEUANGAN (ketentuan sistem).";
     }
 
     if (
@@ -505,15 +497,6 @@ export function RolesClient({
                                   {perm.description ? (
                                     <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                                       {perm.description}
-                                    </p>
-                                  ) : null}
-                                  {lockReason &&
-                                  isRoleEditable &&
-                                  FINANCE_DIRECTOR_ONLY_PERMISSIONS.includes(
-                                    perm.key
-                                  ) ? (
-                                    <p className="mt-1 text-[10px] font-semibold text-warning">
-                                      {lockReason}
                                     </p>
                                   ) : null}
                                 </div>

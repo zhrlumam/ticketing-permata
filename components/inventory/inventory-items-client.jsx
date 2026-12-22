@@ -13,7 +13,9 @@ import {
   RefreshCw,
   ShieldAlert,
   Trash2,
+  Upload,
 } from "lucide-react";
+import { InventoryImportDialog } from "@/components/inventory/inventory-import-dialog";
 import {
   InventoryItemDialog,
   InventoryMutationDialog,
@@ -84,6 +86,7 @@ export function InventoryItemsClient({
   const [errorMessage, setErrorMessage] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deletingItem, setDeletingItem] = useState(false);
@@ -269,6 +272,17 @@ export function InventoryItemsClient({
               >
                 <ArrowLeftRight className="size-4" />
                 Mutasi Stok
+              </Button>
+            ) : null}
+            {canManageInventory ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                onClick={() => setImportOpen(true)}
+              >
+                <Upload className="size-4" />
+                Import Material
               </Button>
             ) : null}
             {canManageInventory ? (
@@ -714,6 +728,24 @@ export function InventoryItemsClient({
 
       {canManageInventory ? (
         <>
+          <InventoryImportDialog
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            locations={formOptions.locations}
+            onSuccess={(msg) => {
+              setPage(1);
+              if (msg) toast.success(msg);
+              fetchItems({
+                targetPage: 1,
+                targetSearch: debouncedSearch,
+                targetCategoryId: categoryId,
+                targetLocationId: locationId,
+                targetStatus: status,
+              });
+              refreshMaterialOptions();
+            }}
+          />
+
           <InventoryItemDialog
             open={createOpen}
             onOpenChange={setCreateOpen}
