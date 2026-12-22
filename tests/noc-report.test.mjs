@@ -19,7 +19,7 @@ test.after(async () => {
 
 const ACTIVITY_ID = "11111111-1111-4111-8111-111111111111";
 
-test("permission formulir NOC: NOC boleh mengisi, SUPER ADMIN hanya melihat", () => {
+test("permission formulir NOC: NOC boleh mengisi, SUPER ADMIN akses penuh", () => {
   assert.equal(PERMISSIONS.NOC_REPORT_VIEW, "noc.report.view");
   assert.equal(PERMISSIONS.NOC_REPORT_MANAGE, "noc.report.manage");
 
@@ -32,11 +32,10 @@ test("permission formulir NOC: NOC boleh mengisi, SUPER ADMIN hanya melihat", ()
   assert.ok(
     ROLE_PERMISSIONS_MAP[ROLES.SUPER_ADMIN].includes(PERMISSIONS.NOC_REPORT_VIEW)
   );
-  assert.equal(
+  assert.ok(
     ROLE_PERMISSIONS_MAP[ROLES.SUPER_ADMIN].includes(
       PERMISSIONS.NOC_REPORT_MANAGE
-    ),
-    false
+    )
   );
   assert.equal(
     ROLE_PERMISSIONS_MAP[ROLES.TEKNISI].includes(PERMISSIONS.NOC_REPORT_VIEW),

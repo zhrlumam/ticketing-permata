@@ -40,15 +40,12 @@ describe("matriks akses menu per role", () => {
     assert.ok(hrefs.includes("/dashboard/inventory/mutations"));
   });
 
-  it("SUPER ADMIN melihat semua menu kecuali Performa Tiket", () => {
+  it("SUPER ADMIN melihat semua menu (akses penuh)", () => {
     const hrefs = menuSet(ROLES.SUPER_ADMIN);
     const all = MENU_ACCESS_GROUPS.flatMap((group) =>
       group.items.map((item) => item.href)
     );
-    assert.deepEqual(
-      sorted(hrefs),
-      sorted(all.filter((href) => href !== "/dashboard/performance"))
-    );
+    assert.deepEqual(sorted(hrefs), sorted(all));
   });
 
   it("TEKNISI hanya melihat tiket, performa tiket, dan material read-only", () => {
@@ -216,6 +213,10 @@ describe("pengaturan menu dinamis per role", () => {
     const user = { roleName: ROLES.SUPER_ADMIN, permissions: [] };
     assert.equal(hasMenuAccess(user, "roles"), true);
     assert.equal(hasMenuAccess(user, "inventory-categories"), true);
+    const menu = MENU_ACCESS_GROUPS.flatMap((group) => group.items).find(
+      (item) => item.href === "/dashboard/performance"
+    );
+    assert.equal(canAccessMenuItem(menu, user), true);
   });
 
   it("permission bersama dipetakan ke menu spesifik lewat menuKey", () => {

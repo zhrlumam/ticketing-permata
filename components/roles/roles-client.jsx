@@ -25,7 +25,6 @@ import {
   FINANCE_DIRECTOR_ONLY_PERMISSIONS,
   PERMISSION_GROUPS,
   ROLES,
-  SUPER_ADMIN_REQUIRED_PERMISSIONS,
 } from "@/lib/rbac-constants";
 import {
   getAutoGrantedPermissionsForMenus,
@@ -120,12 +119,11 @@ export function RolesClient({
   const isRoleEditable = Boolean(
     canManageRoles &&
       selectedRole &&
-      (actorRoleName === ROLES.SUPER_ADMIN ||
-        selectedRole.name !== ROLES.SUPER_ADMIN)
+      selectedRole.name !== ROLES.SUPER_ADMIN
   );
 
   const isSuperAdminRole = selectedRole?.name === ROLES.SUPER_ADMIN;
-  const isMenuEditable = Boolean(isRoleEditable && !isSuperAdminRole);
+  const isMenuEditable = Boolean(isRoleEditable);
 
   const hasFeatureChanges = selectedRole
     ? !setsAreEqual(draftKeys, savedKeysSet)
@@ -149,7 +147,7 @@ export function RolesClient({
       if (!canManageRoles) {
         return "Anda hanya memiliki akses melihat role dan permission.";
       }
-      return "Hanya SUPER ADMIN yang dapat mengubah permission role SUPER ADMIN.";
+      return "SUPER ADMIN selalu memiliki akses penuh ke semua fitur dan menu. Permission role SUPER ADMIN tidak dapat diubah.";
     }
 
     if (
@@ -157,13 +155,6 @@ export function RolesClient({
       FINANCE_DIRECTOR_ONLY_PERMISSIONS.includes(permKey)
     ) {
       return "Khusus role DIREKTUR KEUANGAN (ketentuan sistem).";
-    }
-
-    if (
-      selectedRole?.name === ROLES.SUPER_ADMIN &&
-      SUPER_ADMIN_REQUIRED_PERMISSIONS.includes(permKey)
-    ) {
-      return "Permission inti SUPER ADMIN tidak dapat dinonaktifkan.";
     }
 
     if (
@@ -432,7 +423,7 @@ export function RolesClient({
                     <span>
                       {!canManageRoles
                         ? "Anda hanya memiliki permission melihat role. Perubahan permission membutuhkan permission roles.manage."
-                        : "Role SUPER ADMIN hanya dapat diubah oleh akun SUPER ADMIN."}
+                        : "SUPER ADMIN selalu memiliki akses penuh ke semua fitur dan menu. Permission role SUPER ADMIN tidak dapat diubah, tetapi SUPER ADMIN tetap dapat mengelola permission role lain."}
                     </span>
                   </div>
                 ) : null}
@@ -518,12 +509,9 @@ export function RolesClient({
                                   ) : null}
                                   {lockReason &&
                                   isRoleEditable &&
-                                  (FINANCE_DIRECTOR_ONLY_PERMISSIONS.includes(
+                                  FINANCE_DIRECTOR_ONLY_PERMISSIONS.includes(
                                     perm.key
-                                  ) ||
-                                    SUPER_ADMIN_REQUIRED_PERMISSIONS.includes(
-                                      perm.key
-                                    )) ? (
+                                  ) ? (
                                     <p className="mt-1 text-[10px] font-semibold text-warning">
                                       {lockReason}
                                     </p>
