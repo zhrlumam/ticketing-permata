@@ -13,7 +13,7 @@ import {
   getPeriodLabel,
   isValidPeriodKey,
 } from "@/lib/ticket-period";
-import { getTicketPeriods } from "@/lib/ticket-service";
+import { getTicketPeriods, carryOverUnfinishedTickets } from "@/lib/ticket-service";
 
 export const metadata = {
   title: "Laporan Penggunaan Material",
@@ -43,6 +43,8 @@ async function MaterialUsageReportContent({ searchParams }) {
     ? requestedLimit
     : 10;
   const page = Math.max(Number(firstValue(params?.page)) || 1, 1);
+
+  await carryOverUnfinishedTickets();
 
   const [periodOptions, data, summary, resellerSummary] = await Promise.all([
     getTicketPeriods(),

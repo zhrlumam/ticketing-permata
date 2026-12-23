@@ -250,6 +250,118 @@ test("kinerja tim NOC mengambil data dari kegiatan dan pekerjaan Aktivitas", () 
   assert.equal(result.recentWorks[0].activityTitle, "Kegiatan a3");
 });
 
+test("performa tiket NOC dihitung dari penugasan tiket akun NOC dan digabung di data performa NOC", () => {
+  const range = {
+    start: new Date("2026-12-01T00:00:00+07:00"),
+    end: new Date("2026-12-07T23:59:59+07:00"),
+    days: 7,
+  };
+  const previousRange = buildPreviousPerformancePeriodRange(range);
+  const nocUsers = [
+    { id: "noc-1", name: "Nadia", email: "nadia@example.com", isActive: true },
+    { id: "noc-2", name: "Bima", email: "bima@example.com", isActive: true },
+  ];
+  const makeAssignment = ({
+    id,
+    technicianId,
+    status,
+    acceptedAt,
+    completedAt = null,
+    type,
+  }) => ({
+    id,
+    technicianId,
+    status,
+    acceptedAt: new Date(acceptedAt),
+    completedAt: completedAt ? new Date(completedAt) : null,
+    ticket: {
+      id: `ticket-${id}`,
+      ticketNumber: `T-${id}`,
+      type,
+    },
+  });
+
+  const ticketAssignments = [
+    makeAssignment({
+      id: "a1",
+      technicianId: "noc-1",
+      status: "SELESAI",
+      acceptedAt: "2026-12-02T08:00:00+07:00",
+      completedAt: "2026-12-02T09:00:00+07:00",
+      type: "MAINTENANCE",
+    }),
+    makeAssignment({
+      id: "a2",
+      technicianId: "noc-1",
+      status: "DIAMBIL",
+      acceptedAt: "2026-12-06T10:00:00+07:00",
+      type: "INSTALASI",
+    }),
+    makeAssignment({
+      id: "a3",
+      technicianId: "noc-2",
+      status: "SELESAI",
+      acceptedAt: "2026-12-03T10:00:00+07:00",
+      completedAt: "2026-12-03T12:30:00+07:00",
+      type: "LAPORAN_KHUSUS",
+    }),
+    makeAssignment({
+      id: "a4",
+      technicianId: "noc-1",
+      status: "DIBATALKAN",
+      acceptedAt: "2026-12-04T10:00:00+07:00",
+      completedAt: "2026-12-04T11:00:00+07:00",
+      type: "TERMINASI",
+    }),
+  ];
+
+  const result = buildNocTeamPerformance({
+    nocUsers,
+    activities: [],
+    previousActivities: [],
+    ticketAssignments,
+    range,
+    previousRange,
+  });
+
+  assert.deepEqual(result.ticketSummary, {
+    taken: 3,
+    completed: 2,
+    active: 1,
+    completionRate: 67,
+    averageDurationMinutes: 105,
+  });
+  assert.equal(
+    result.ticketTrend.reduce((total, day) => total + day.ticketsTaken, 0),
+    3
+  );
+  assert.equal(
+    result.ticketTrend.reduce((total, day) => total + day.ticketsCompleted, 0),
+    2
+  );
+  assert.equal(
+    result.ticketTypeDistribution.find((item) => item.type === "MAINTENANCE")
+      .count,
+    1
+  );
+  assert.equal(
+    result.ticketTypeDistribution.find((item) => item.type === "INSTALASI")
+      .count,
+    1
+  );
+  const nadia = result.nocUsers.find((row) => row.id === "noc-1");
+  const bima = result.nocUsers.find((row) => row.id === "noc-2");
+  assert.equal(nadia.ticketsTaken, 2);
+  assert.equal(nadia.ticketsCompleted, 1);
+  assert.equal(nadia.ticketsActive, 1);
+  assert.equal(nadia.ticketCompletionRate, 50);
+  assert.equal(nadia.averageTicketDurationMinutes, 60);
+  assert.equal(bima.ticketsTaken, 1);
+  assert.equal(bima.ticketsCompleted, 1);
+  assert.equal(bima.ticketsActive, 0);
+  assert.equal(bima.ticketCompletionRate, 100);
+});
+
 test("tim NOC tanpa data Aktivitas mengembalikan ringkasan nol", () => {
   const range = {
     start: new Date("2026-12-01T00:00:00+07:00"),

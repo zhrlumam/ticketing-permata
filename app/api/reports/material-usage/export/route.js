@@ -14,6 +14,7 @@ import {
   getPeriodLabel,
   isValidPeriodKey,
 } from "@/lib/ticket-period";
+import { carryOverUnfinishedTickets } from "@/lib/ticket-service";
 
 function styleHeaderRow(row) {
   row.font = { bold: true };
@@ -152,6 +153,8 @@ export async function GET(request) {
   const search = (params.get("search") || "").trim().slice(0, 100);
 
   try {
+    await carryOverUnfinishedTickets();
+
     const [rows, resellerSummary] = await Promise.all([
       getMaterialUsageExportRows({
         periodKey,

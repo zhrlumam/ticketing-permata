@@ -400,12 +400,14 @@ Periode operasional:
 - `periodKey` disimpan dengan format `YYYY-MM` (bulan akhir periode).
 - Keunikan nomor tiket menggunakan kombinasi `periodKey + ticketNumber`.
 
-Penomoran berlanjut dan rollover:
-- Nomor urut berlanjut tanpa reset pada setiap periode baru untuk setiap jenis tiket (contoh: periode sebelumnya berakhir di `M50`, periode berikutnya dimulai dari `M51`).
-- Tiket yang belum `DONE` saat periode berakhir di-rollover ke periode berikutnya.
-- Tiket rollover menjadi tiket baru pada periode tujuan: mendapat `periodKey` baru dan nomor baru sesuai urutan global berikutnya (contoh mulai dari `M51`, `L18`, `N8`, atau `T2`).
-- Rollover tidak mengubah status tiket, teknisi pelaksana, material, atau data tiket.
-- Setiap rollover wajib tercatat di `TicketActivity` (`ROLLOVER_PERIODE`) dan `AuditLog` (`TICKET_ROLLED_OVER`), termasuk nomor lama dan nomor baru.
+Penomoran berlanjut dan tiket menggantung:
+- Nomor urut berlanjut tanpa reset pada setiap periode baru untuk setiap jenis tiket (contoh: periode sebelumnya berakhir di `M50`, tiket baru periode berikutnya dimulai dari `M51`).
+- Tiket yang belum `DONE` saat periode berakhir otomatis **menggantung** di periode berikutnya: `periodKey` berpindah ke periode berjalan, sedangkan **nomor tiket tetap** (tidak dibuat nomor baru), dan status, teknisi pelaksana, material, serta data tiket tidak berubah.
+- Tiket yang sudah `DONE` otomatis **ditutup buku** di periode selesainya: tidak ikut menggantung, tetap pada periode tersebut, dan terkunci atau hanya-baca (tidak dapat diedit/diubah lagi, termasuk edit field, catatan, lokasi, assignment, handover, material, foto bukti, koreksi catatan tanpa material, maupun hapus paksa).
+- Tiket menggantung yang selesai (`DONE`) di periode baru dihitung dan ditutup buku pada periode baru tersebut.
+- Setiap perpindahan tiket menggantung dicatat di `TicketActivity` (`TIKET_MENGGANTUNG`) dan `AuditLog` (`TICKET_HANGING_PERIOD`), memuat periode asal, periode tujuan, dan nomor tiket yang tetap.
+- Pemeriksaan tiket menggantung berjalan otomatis tanpa cron: dipicu saat akses pertama pada periode baru melalui dashboard semua role, daftar/detail/buat/selesai tiket, perhitungan pilihan periode, laporan operasional, rekap periode, laporan penggunaan material, dan export laporan terkait.
+- Proses tiket menggantung aman terhadap akses bersamaan (transaksi dengan update bersyarat dan retry `P2002`); tiket yang sudah `DONE` tidak diubah.
 
 Catatan schema:
 - `Ticket.periodKey` wajib ada dan tidak boleh diedit manual.
@@ -1014,8 +1016,8 @@ Urutan grup:
 
 Isi grup:
 - RINGKASAN: Dashboard.
-- TIKET: Manajemen Tiket, Performa Tiket (TEKNISI dan HELPDESK),
-  Performa Teknisi (SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK).
+- TIKET: Manajemen Tiket, Performa Tiket (per akun untuk TEKNISI & NOC; ringkasan seluruh tiket untuk DIREKTUR, KEPALA TEKNISI, HELPDESK, SUPER ADMIN),
+  Performa Teknisi (SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, KEPALA TEKNISI).
 - NOC: Performa NOC (SUPER ADMIN), Aktivitas (SUPER ADMIN dan NOC).
 - PELANGGAN & WILAYAH: Data Pelanggan, Reseller, Area.
 - LAYANAN & JARINGAN: Paket Internet, Layanan, Tipe ODP.
@@ -1030,22 +1032,22 @@ Isi grup:
 - Profil Saya ditampilkan di footer akun sidebar.
 
 Urutan menu per role (tampilan aktual mengikuti pengaturan menu sidebar per role):
-- SUPER ADMIN: Ringkasan → Tiket (Manajemen, Performa Teknisi) →
+- SUPER ADMIN: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) →
   NOC (Performa NOC, Aktivitas) →
   Pelanggan & Wilayah → Layanan & Jaringan →
   Peta Jaringan → Inventory → Laporan (Operasional, Material, Persediaan Material, Rekap Periode, Omset) →
   Akses & Sistem.
-- DIREKTUR KEUANGAN: Ringkasan → Tiket (Manajemen, Performa Teknisi) → Inventory →
+- DIREKTUR KEUANGAN: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) → Inventory →
   Laporan (Operasional, Material, Persediaan Material, Rekap Periode, Omset).
-- DIREKTUR OPERASIONAL: Ringkasan → Tiket (Manajemen, Performa Teknisi) →
+- DIREKTUR OPERASIONAL: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) →
   Pelanggan & Wilayah → Layanan & Jaringan → Inventory →
   Laporan (Operasional, Rekap Periode, Omset).
 - HELPDESK: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) →
   Pelanggan & Wilayah → Layanan & Jaringan → Laporan (Rekap Periode).
-- NOC: Ringkasan → Tiket (Manajemen) → NOC (Aktivitas).
-- TEKNISI: Ringkasan → Tiket (Manajemen, Performa) → Material
+- NOC: Ringkasan → Tiket (Manajemen, Performa Tiket) → NOC (Aktivitas).
+- TEKNISI: Ringkasan → Tiket (Manajemen, Performa Tiket) → Material
   (Data Material & Stok, Gudang Stock, Mutasi & Riwayat; read-only).
-- KEPALA TEKNISI: Ringkasan → Tiket (Manajemen, Performa Teknisi) → Peta Jaringan.
+- KEPALA TEKNISI: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) → Peta Jaringan.
 
 ### Topbar
 
@@ -1082,24 +1084,25 @@ Menampilkan statistik, ringkasan, dan aksi sesuai hak akses:
 - Section **Aktivitas Terbaru Teknisi**: aktivitas sesama teknisi pada tiket.
 - Feed aktivitas hanya menampilkan informasi; teknisi tidak dapat membuka detail tiket milik teknisi lain.
 - Ringkasan pada mobile dibuat ringkas (chip horizontal) untuk status tiket yang ditugaskan.
-- Menu **Performa Tiket** (`/dashboard/performance`) berisi ringkasan dan tren tiket pribadi teknisi:
-  - tiket diambil,
-  - tiket selesai,
-  - tiket sedang dikerjakan,
-  - rata-rata waktu pengerjaan,
-  - tingkat penyelesaian,
-  - tren harian diambil vs selesai,
-  - distribusi jenis tiket selesai,
-  - riwayat tiket selesai.
+- Menu **Performa Tiket** (`/dashboard/performance`) memiliki dua cakupan sesuai role:
+  - **TEKNISI dan NOC — performa per akun** berdasarkan penugasan tiket kepada akun tersebut:
+    - tiket ditangani,
+    - tiket selesai,
+    - tiket sedang dikerjakan,
+    - rata-rata waktu pengerjaan,
+    - tingkat penyelesaian,
+    - tren harian ditangani vs selesai,
+    - distribusi jenis tiket selesai,
+    - riwayat tiket selesai.
+  - **DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, KEPALA TEKNISI, HELPDESK, dan SUPER ADMIN — ringkasan seluruh tiket** untuk pemantauan (bukan dihitung dari tiket yang dibuat akun login):
+    - total tiket yang dibuat pada periode,
+    - belum ditugaskan (status `BARU` saat ini),
+    - sedang diproses (status `PROSES` saat ini),
+    - selesai pada periode,
+    - tren harian tiket dibuat vs selesai,
+    - distribusi jenis tiket pada periode,
+    - daftar tiket terbaru lintas akun pembuat/petugas.
 - Filter periode Performa Tiket: 7 hari, 30 hari, 90 hari, dan bulan ini.
-- Role **HELPDESK** juga memiliki menu **Performa Tiket** dengan metrik khusus:
-  - tiket dibuat,
-  - tiket diambil,
-  - tiket selesai,
-  - tiket sedang ditangani,
-  - tren harian tiket dibuat vs diambil,
-  - distribusi jenis tiket yang dibuat,
-  - riwayat tiket yang dibuat.
 
 **Kebutuhan khusus Dashboard Helpdesk:**
 - Dashboard Helpdesk berfokus pada operasional tiket, bukan grafik analitik.
@@ -1146,9 +1149,20 @@ Menampilkan statistik, ringkasan, dan aksi sesuai hak akses:
 
 Semua statistik wajib berasal dari database, bukan angka contoh hardcoded.
 
+### Performa NOC
+
+Menu **Performa NOC** (`/dashboard/noc-performance`) menggabungkan performa **Aktivitas/Kegiatan NOC** dan **performa tiket milik NOC** untuk pemantauan (default: SUPER ADMIN):
+- Filter periode: 7 hari, 30 hari, 90 hari, dan bulan ini.
+- Ringkasan aktivitas: NOC aktif, kegiatan, kegiatan selesai/berlangsung, tingkat penyelesaian, pekerjaan tercatat, rata-rata pekerjaan per kegiatan, pekerjaan bercatatan.
+- Ringkasan performa tiket NOC (dari `TicketAssignment` akun ber-role NOC, penugasan `DIBATALKAN` diabaikan): tiket ditangani, tiket selesai, sedang dikerjakan, rata-rata pengerjaan (`acceptedAt`–`completedAt`), dan tingkat penyelesaian.
+- Grafik tren kegiatan/pekerjaan dan tren tiket NOC ditangani vs selesai, serta distribusi status kegiatan dan jenis tiket NOC.
+- Tabel **Kinerja per NOC** (aktivitas) dan **Kinerja Tiket per NOC** (tiket ditangani, selesai, aktif, rata-rata pengerjaan, tingkat penyelesaian).
+- Daftar kegiatan berlangsung dan pekerjaan terbaru.
+- Export Excel memuat ringkasan aktivitas, ringkasan performa tiket NOC, kinerja per NOC, dan kinerja tiket per NOC.
+
 ### Performa Teknisi
 
-Menu **Performa Teknisi** (`/dashboard/technician-performance`) menampilkan performa kerja seluruh teknisi. Berbeda dari Performa Tiket yang bersifat pribadi, menu ini memerlukan permission `technicians.performance.view` dan secara default hanya tersedia untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, dan HELPDESK. NOC dan TEKNISI tidak memiliki permission ini.
+Menu **Performa Teknisi** (`/dashboard/technician-performance`) menampilkan performa kerja seluruh teknisi. Berbeda dari Performa Tiket per akun (khusus TEKNISI/NOC), menu ini memerlukan permission `technicians.performance.view` dan secara default hanya tersedia untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, dan KEPALA TEKNISI. NOC dan TEKNISI tidak memiliki permission ini.
 
 Isi halaman:
 - Filter periode: 7 hari, 30 hari, 90 hari, dan bulan ini.

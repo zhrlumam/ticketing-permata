@@ -262,7 +262,7 @@ export function InventoryItemsClient({
         title="Data Material & Stok"
         description="Sumber utama material yang digunakan teknisi di lapangan. Stok tersimpan per gudang dan berkurang otomatis saat tiket DONE."
         actions={
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             {canMutateInventory ? (
               <Button
                 type="button"

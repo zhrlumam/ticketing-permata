@@ -153,7 +153,7 @@ export function OdpTypesClient({
             <span>Show</span>
             <FilterDropdown
               ariaLabel="Jumlah data per halaman"
-              className="w-16 sm:w-20"
+              className="w-24 sm:w-20"
               value={String(limit)}
               onChange={(e) => {
                 setLimit(Number(e.target.value));

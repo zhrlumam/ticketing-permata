@@ -686,8 +686,9 @@ export function TicketDetailView({
     canUpdate &&
     (!isTechnician || isAssignedToMe);
   const canEditThisTicket =
+    ticket.status !== "DONE" &&
     canUpdate &&
-    (!isTechnician || (isAssignedToMe && ticket.status !== "DONE"));
+    (!isTechnician || isAssignedToMe);
   const hasWorkNote = Boolean(notes.trim() || ticket.generalNotes?.trim());
 
   const refreshMaterialOptions = useCallback(async () => {
@@ -2039,6 +2040,11 @@ export function TicketDetailView({
         badge={
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={ticket.status} />
+            {ticket.status === "DONE" ? (
+              <Badge variant="outline" className="text-[10px]">
+                TUTUP BUKU
+              </Badge>
+            ) : null}
             {ticket.hasHandover ? (
               <Badge variant="warning" className="text-[10px]">
                 HANDOVER
@@ -2376,9 +2382,10 @@ export function TicketDetailView({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {evidenceList.map((evidence) => {
                     const canDeleteEvidence =
-                      isSuperAdmin ||
-                      (evidence.uploadedById === currentUserId &&
-                        (!isTechnician || isAssignedToMe));
+                      ticket.status !== "DONE" &&
+                      (isSuperAdmin ||
+                        (evidence.uploadedById === currentUserId &&
+                          (!isTechnician || isAssignedToMe)));
                     const category =
                       evidence.category || TICKET_EVIDENCE_CATEGORIES.BUKTI;
                     const categoryLabel =
@@ -3128,7 +3135,16 @@ export function TicketDetailView({
               <dl className="space-y-3.5">
                 <DetailRow
                   label="STATUS"
-                  value={<StatusBadge status={ticket.status} />}
+                  value={
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={ticket.status} />
+                      {ticket.status === "DONE" ? (
+                        <Badge variant="outline" className="text-[10px]">
+                          TUTUP BUKU
+                        </Badge>
+                      ) : null}
+                    </div>
+                  }
                 />
                 <DetailRow
                   label="PERIODE"

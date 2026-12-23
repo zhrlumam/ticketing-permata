@@ -279,7 +279,7 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
   - Gudang stock
   - Safety stock
   - Mutasi dan riwayat stok
-- Performa Tiket untuk TEKNISI dan HELPDESK.
+- Performa Tiket: per akun untuk TEKNISI dan NOC; ringkasan seluruh tiket untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, dan KEPALA TEKNISI.
 - Performa Teknisi untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, dan KEPALA TEKNISI.
 - Modul NOC: Aktivitas/laporan harian NOC dan Performa NOC.
 - Peta Jaringan: upload file, jalur kustom, titik jaringan.
@@ -316,6 +316,10 @@ Tanggal 20 bulan ini s.d. tanggal 19 bulan berikutnya
 ```
 
 Contoh: 20 Desember 2026 – 19 Januari 2027.
+
+- Nomor tiket berlanjut lintas periode tanpa reset.
+- Tiket belum `DONE` dari periode sebelumnya otomatis **menggantung** ke periode baru dengan nomor tiket tetap.
+- Tiket `DONE` otomatis **ditutup buku** di periode selesainya dan tidak dapat diubah lagi.
 
 ## Catatan Development
 

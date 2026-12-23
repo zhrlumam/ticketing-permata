@@ -312,14 +312,8 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
     assert.equal(completed.status, "DONE");
     assert.equal(completed.evidences.length, 2);
 
-    // Hapus foto rumah -> data pelanggan tidak lagi menunjuk file terhapus.
-    await deleteTicketEvidence({
-      actor,
-      ticketId: ticket.id,
-      evidenceId: housePhoto.id,
-      meta: {},
-    });
-    const afterDelete = await prisma.customer.findUnique({
+    // Tiket DONE sudah ditutup buku: foto tidak dapat ditambah maupun dihapus.
+    const customerBeforeLock = await prisma.customer.findUnique({
       where: { id: customer.id },
       select: {
         housePhotoPath: true,
@@ -327,9 +321,39 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
         housePhotoUpdatedAt: true,
       },
     });
-    assert.equal(afterDelete.housePhotoPath, null);
-    assert.equal(afterDelete.housePhotoMimeType, null);
-    assert.equal(afterDelete.housePhotoUpdatedAt, null);
+    assert.ok(customerBeforeLock.housePhotoPath);
+
+    await assert.rejects(
+      savePhoto(ticket.id, {
+        category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
+        name: "setelah-done.jpg",
+      }),
+      (error) => error.statusCode === 409
+    );
+
+    await assert.rejects(
+      deleteTicketEvidence({
+        actor,
+        ticketId: ticket.id,
+        evidenceId: housePhoto.id,
+        meta: {},
+      }),
+      (error) => error.statusCode === 409
+    );
+
+    const afterLockedDelete = await prisma.customer.findUnique({
+      where: { id: customer.id },
+      select: {
+        housePhotoPath: true,
+        housePhotoMimeType: true,
+        housePhotoUpdatedAt: true,
+      },
+    });
+    assert.deepEqual(afterLockedDelete, customerBeforeLock);
+    assert.equal(
+      await prisma.ticketEvidence.count({ where: { ticketId: ticket.id } }),
+      2
+    );
   });
 
   await t.test("Instalasi Baru wajib foto; data pelanggan baru membawa foto rumah + long/lat/maps", async () => {

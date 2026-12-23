@@ -59,10 +59,11 @@ describe("matriks akses menu per role", () => {
     ]);
   });
 
-  it("KEPALA TEKNISI hanya melihat tiket, performa teknisi, dan peta", () => {
+  it("KEPALA TEKNISI hanya melihat tiket, performa, performa teknisi, dan peta", () => {
     assert.deepEqual(sorted(menuSet(ROLES.KEPALA_TEKNISI)), [
       "/dashboard",
       "/dashboard/network-map",
+      "/dashboard/performance",
       "/dashboard/technician-performance",
       "/dashboard/tickets",
     ]);
@@ -73,6 +74,7 @@ describe("matriks akses menu per role", () => {
     assert.deepEqual(sorted(hrefs), [
       "/dashboard",
       "/dashboard/noc-form",
+      "/dashboard/performance",
       "/dashboard/tickets",
     ]);
   });

@@ -113,7 +113,7 @@ export function TablePagination({
               onPageSizeChange?.(nextSize);
             }
           }}
-          className="h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+          className="h-9 min-w-20 cursor-pointer rounded-lg border border-input bg-card px-2 text-xs text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 sm:h-8"
         >
           {TABLE_PAGE_SIZE_OPTIONS.map((option) => (
             <option key={option} value={option}>

@@ -255,10 +255,11 @@ describe("validasi & permission jalur peta", () => {
     }
   });
 
-  it("Kepala Teknisi hanya memantau tiket, peta, dan performa teknisi", () => {
+  it("Kepala Teknisi hanya memantau tiket, performa, peta, dan performa teknisi", () => {
     const keys = ROLE_PERMISSIONS_MAP[ROLES.KEPALA_TEKNISI];
     assert.ok(keys.includes(PERMISSIONS.DASHBOARD_VIEW));
     assert.ok(keys.includes(PERMISSIONS.TICKETS_VIEW));
+    assert.ok(keys.includes(PERMISSIONS.TICKETS_PERFORMANCE_VIEW));
     assert.ok(keys.includes(PERMISSIONS.TECHNICIANS_VIEW));
     assert.ok(keys.includes(PERMISSIONS.TECHNICIANS_PERFORMANCE_VIEW));
     assert.ok(keys.includes(PERMISSIONS.NETWORK_MAP_VIEW));
@@ -272,7 +273,6 @@ describe("validasi & permission jalur peta", () => {
       PERMISSIONS.TICKETS_TAKE,
       PERMISSIONS.TICKETS_COMPLETE,
       PERMISSIONS.TICKETS_VIEW_ASSIGNED,
-      PERMISSIONS.TICKETS_PERFORMANCE_VIEW,
       PERMISSIONS.CUSTOMERS_VIEW,
       PERMISSIONS.CUSTOMERS_MANAGE,
       PERMISSIONS.AREAS_VIEW,

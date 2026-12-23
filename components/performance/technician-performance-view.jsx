@@ -55,7 +55,11 @@ function formatDuration(minutes) {
   return `${remainder} menit`;
 }
 
-export function TechnicianPerformanceView({ data, period }) {
+export function TechnicianPerformanceView({
+  data,
+  period,
+  roleName = "TEKNISI",
+}) {
   const { summary, trend, typeDistribution, recentCompleted } = data;
 
   return (
@@ -64,7 +68,7 @@ export function TechnicianPerformanceView({ data, period }) {
         eyebrow="Performa"
         title="Performa Tiket"
         description="Ringkasan dan tren pekerjaan tiket pribadi Anda."
-        badge={<Badge variant="secondary">TEKNISI</Badge>}
+        badge={<Badge variant="secondary">{roleName}</Badge>}
       />
 
       <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -86,9 +90,9 @@ export function TechnicianPerformanceView({ data, period }) {
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard
-          title="Tiket Diambil"
+          title="Tiket Ditangani"
           value={summary.taken}
-          subtitle="Pada periode ini"
+          subtitle="Penugasan pada periode ini"
           icon={Ticket}
           tone="primary"
         />
@@ -116,7 +120,7 @@ export function TechnicianPerformanceView({ data, period }) {
         <StatCard
           title="Tingkat Penyelesaian"
           value={`${summary.completionRate}%`}
-          subtitle="Dari tiket yang diambil"
+          subtitle="Dari tiket yang ditangani"
           icon={Target}
           tone="sky"
         />
@@ -155,7 +159,7 @@ export function TechnicianPerformanceView({ data, period }) {
                       <TableHead>Tiket</TableHead>
                       <TableHead>Jenis</TableHead>
                       <TableHead>Pelanggan / Aktivitas</TableHead>
-                      <TableHead>Diambil</TableHead>
+                      <TableHead>Ditangani</TableHead>
                       <TableHead>Selesai</TableHead>
                       <TableHead className="text-right">Durasi</TableHead>
                     </TableRow>

@@ -149,7 +149,7 @@ export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
               value={sort}
               onChange={(event) => setSort(event.target.value)}
               aria-label="Urutkan antrian tiket"
-              className="h-8 shrink-0 cursor-pointer rounded-lg border border-input bg-card px-2.5 text-[11px] font-medium text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary"
+              className="h-9 shrink-0 cursor-pointer rounded-lg border border-input bg-card px-2.5 text-[11px] font-medium text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary sm:h-8"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>

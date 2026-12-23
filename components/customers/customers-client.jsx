@@ -244,7 +244,7 @@ export function CustomersClient({
               }}
               ariaLabel="Jumlah data per halaman"
               disabled={loading}
-              className="w-20"
+              className="w-24 sm:w-20"
               options={[
                 { value: "10", label: "10" },
                 { value: "20", label: "20" },

@@ -2,8 +2,6 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { DetailSkeleton } from "@/components/shared/skeletons";
 import { TicketDetailView } from "@/components/tickets/ticket-detail-view";
-import { canUseInventoryWritePermission } from "@/lib/inventory-access";
-import { getInventoryFormOptions } from "@/lib/inventory-service";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
 import { ServiceError } from "@/lib/service-error";
@@ -48,19 +46,10 @@ async function TicketDetailContent({ params }) {
     ticket.status === "PROSES" &&
     isAssignedToMe &&
     hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
-  const canCorrectMaterial =
-    ticket.status === "DONE" &&
-    user.roleName === ROLES.SUPER_ADMIN &&
-    hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
-  const canMutateInventory =
-    ticket.status === "DONE" &&
-    canUseInventoryWritePermission(
-      user.roleName,
-      hasPermission(user, PERMISSIONS.INVENTORY_MUTATE)
-    );
   const isSuperAdmin = user.roleName === ROLES.SUPER_ADMIN;
   const canCaptureEvidence =
-    isSuperAdmin || (isAssignedToMe && ticket.status === "PROSES");
+    ticket.status !== "DONE" &&
+    (isSuperAdmin || (isAssignedToMe && ticket.status === "PROSES"));
   const canSaveLocation =
     ticket.status === "PROSES" &&
     (isSuperAdmin ||
@@ -82,12 +71,9 @@ async function TicketDetailContent({ params }) {
     isAssignedToMe &&
     hasPermission(user, PERMISSIONS.TICKETS_TAKE);
 
-  const [materialOptions, correctionOptions] = await Promise.all([
-    canManageMaterial || canCorrectMaterial
-      ? getTicketMaterialOptions()
-      : Promise.resolve(null),
-    canMutateInventory ? getInventoryFormOptions() : Promise.resolve(null),
-  ]);
+  const materialOptions = canManageMaterial
+    ? await getTicketMaterialOptions()
+    : null;
 
   return (
     <TicketDetailView
@@ -98,15 +84,12 @@ async function TicketDetailContent({ params }) {
       canUpdate={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
       isTechnician={user.roleName === ROLES.TEKNISI}
       canManageMaterial={canManageMaterial}
-      canCorrectMaterial={canCorrectMaterial}
       canCaptureEvidence={canCaptureEvidence}
       canSaveLocation={canSaveLocation}
       canAssignTechnicians={canAssignTechnicians}
       canHandover={canHandover}
       isSuperAdmin={isSuperAdmin}
       materialOptions={materialOptions}
-      canMutateInventory={canMutateInventory}
-      correctionOptions={correctionOptions}
     />
   );
 }

@@ -279,7 +279,7 @@ test("material source, stock deduction, correction, and no-material flow", async
     assert.equal(await stockOf(item.id, location.id), 95);
   });
 
-  await t.test("non SUPER ADMIN tidak dapat mengoreksi material DONE", async () => {
+  await t.test("tiket DONE ditutup buku sehingga material tidak dapat diubah siapa pun", async () => {
     await assert.rejects(
       updateTicketMaterial({
         actor: technician,
@@ -293,62 +293,50 @@ test("material source, stock deduction, correction, and no-material flow", async
         },
         reason: "test",
       }),
-      (error) => error.statusCode === 403
+      (error) => error.statusCode === 409
     );
+
+    await assert.rejects(
+      updateTicketMaterial({
+        actor: superAdmin,
+        ticketId: globalThis.__workTicketId,
+        usageId: globalThis.__workUsageId,
+        data: {
+          source: "GUDANG_KANTOR",
+          itemId: item.id,
+          locationId: location.id,
+          quantity: "8",
+          notes: "koreksi pengujian",
+        },
+        reason: "salah input jumlah",
+      }),
+      (error) => error.statusCode === 409
+    );
+
+    assert.equal(await stockOf(item.id, location.id), 95);
+    const usage = await prisma.ticketMaterialUsage.findUnique({
+      where: { id: globalThis.__workUsageId },
+      select: { quantity: true },
+    });
+    assert.equal(Number(usage.quantity), 5);
   });
 
-  await t.test("SUPER ADMIN menaikkan jumlah hanya mengurangi selisih", async () => {
-    await updateTicketMaterial({
-      actor: superAdmin,
-      ticketId: globalThis.__workTicketId,
-      usageId: globalThis.__workUsageId,
-      data: {
-        source: "GUDANG_KANTOR",
-        itemId: item.id,
-        locationId: location.id,
-        quantity: "8",
-        notes: "koreksi pengujian",
-      },
-      reason: "salah input jumlah",
-    });
-
-    assert.equal(await stockOf(item.id, location.id), 92);
-    const transactions = await prisma.inventoryTransaction.findMany({
-      where: { ticketId: globalThis.__workTicketId },
-      orderBy: { createdAt: "asc" },
-      select: { type: true, quantity: true },
-    });
-    assert.deepEqual(
-      transactions.map((trx) => [trx.type, Number(trx.quantity)]),
-      [
-        ["PEMAKAIAN_TIKET", 5],
-        ["PENYESUAIAN_KELUAR", 3],
-      ]
-    );
-  });
-
-  await t.test("menghapus material DONE mengembalikan stok penuh", async () => {
+  await t.test("material tiket DONE tidak dapat dihapus meskipun oleh SUPER ADMIN", async () => {
     await assert.rejects(
       removeTicketMaterial({
         actor: superAdmin,
         ticketId: globalThis.__workTicketId,
         usageId: globalThis.__workUsageId,
+        reason: "material tidak jadi dipakai",
       }),
-      (error) => error.statusCode === 400
+      (error) => error.statusCode === 409
     );
 
-    await removeTicketMaterial({
-      actor: superAdmin,
-      ticketId: globalThis.__workTicketId,
-      usageId: globalThis.__workUsageId,
-      reason: "material tidak jadi dipakai",
-    });
-
-    assert.equal(await stockOf(item.id, location.id), 100);
+    assert.equal(await stockOf(item.id, location.id), 95);
     const count = await prisma.ticketMaterialUsage.count({
       where: { ticketId: globalThis.__workTicketId },
     });
-    assert.equal(count, 0);
+    assert.equal(count, 1);
   });
 
   await t.test("material reseller tidak mengurangi stok gudang kantor", async () => {
@@ -374,7 +362,7 @@ test("material source, stock deduction, correction, and no-material flow", async
       longitude: 106.8,
     });
 
-    assert.equal(await stockOf(item.id, location.id), 100);
+    assert.equal(await stockOf(item.id, location.id), 95);
     assert.equal(
       await prisma.inventoryBalance.findUnique({
         where: {
@@ -551,7 +539,7 @@ test("material source, stock deduction, correction, and no-material flow", async
   });
 
   await t.test(
-    "penambahan material setelah DONE wajib alasan dan mengurangi stok",
+    "penambahan material setelah DONE ditolak karena tiket sudah ditutup buku",
     async () => {
       const ticket = await createTicketFixture({ withAssignment: true });
 
@@ -577,39 +565,32 @@ test("material source, stock deduction, correction, and no-material flow", async
             },
           ],
         }),
-        (error) => error.statusCode === 400
+        (error) => error.statusCode === 409
       );
 
-      assert.equal(await stockOf(item.id, location.id), 100);
-
-      const updated = await addTicketMaterial({
-        actor: superAdmin,
-        ticketId: ticket.id,
-        items: [
-          {
-            source: "GUDANG_KANTOR",
-            itemId: item.id,
-            locationId: location.id,
-            quantity: "3",
-          },
-        ],
-        reason: "material terlewat dicatat saat DONE",
-      });
-
-      assert.equal(await stockOf(item.id, location.id), 97);
-      const added = updated.materialUsages.find(
-        (usage) => usage.itemId === item.id
+      await assert.rejects(
+        addTicketMaterial({
+          actor: superAdmin,
+          ticketId: ticket.id,
+          items: [
+            {
+              source: "GUDANG_KANTOR",
+              itemId: item.id,
+              locationId: location.id,
+              quantity: "3",
+            },
+          ],
+          reason: "material terlewat dicatat saat DONE",
+        }),
+        (error) => error.statusCode === 409
       );
-      assert.ok(added?.deductedAt);
 
+      assert.equal(await stockOf(item.id, location.id), 95);
       const transactions = await prisma.inventoryTransaction.findMany({
         where: { ticketId: ticket.id },
-        select: { type: true, quantity: true, ticketUsageId: true },
+        select: { id: true },
       });
-      assert.equal(transactions.length, 1);
-      assert.equal(transactions[0].type, "PENYESUAIAN_KELUAR");
-      assert.equal(Number(transactions[0].quantity), 3);
-      assert.equal(transactions[0].ticketUsageId, added.id);
+      assert.equal(transactions.length, 0);
     }
   );
 });

@@ -129,11 +129,38 @@ export function TechnicianTicketTrendChart({ trend }) {
       trend={trend}
       primaryKey="taken"
       secondaryKey="done"
-      primaryLabel="Diambil"
+      primaryLabel="Ditangani"
       secondaryLabel="Selesai"
       title="Tren Tiket"
-      subtitle="Tiket diambil dan diselesaikan per hari"
-      emptyDescription="Tren akan tampil setelah Anda mengambil atau menyelesaikan tiket."
+      subtitle="Tiket ditangani dan diselesaikan per hari"
+      emptyDescription="Tren akan tampil setelah Anda menangani atau menyelesaikan tiket."
+    />
+  );
+}
+
+export function GlobalTicketTrendChart({ trend }) {
+  return (
+    <PerformanceTrendChart
+      trend={trend}
+      primaryKey="created"
+      secondaryKey="completed"
+      primaryLabel="Dibuat"
+      secondaryLabel="Selesai"
+      title="Tren Seluruh Tiket"
+      subtitle="Tiket dibuat dan diselesaikan per hari"
+      emptyDescription="Tren akan tampil setelah ada tiket yang dibuat atau diselesaikan pada periode ini."
+    />
+  );
+}
+
+export function GlobalTypeDistribution({ items }) {
+  return (
+    <PerformanceTypeDistribution
+      items={items}
+      title="Distribusi Jenis Tiket"
+      subtitle="Tiket yang dibuat pada periode ini"
+      emptyTitle="Belum ada tiket"
+      emptyDescription="Distribusi jenis tiket akan tampil setelah ada tiket pada periode ini."
     />
   );
 }
@@ -254,6 +281,33 @@ export function HelpdeskTypeDistribution({ items }) {
       subtitle="Tiket yang Anda buat pada periode ini"
       emptyTitle="Belum ada tiket dibuat"
       emptyDescription="Distribusi jenis tiket akan tampil setelah Anda membuat tiket."
+    />
+  );
+}
+
+export function NocTicketTrendChart({ trend }) {
+  return (
+    <PerformanceTrendChart
+      trend={trend}
+      primaryKey="ticketsTaken"
+      secondaryKey="ticketsCompleted"
+      primaryLabel="Ditangani"
+      secondaryLabel="Selesai"
+      title="Tren Tiket NOC"
+      subtitle="Tiket ditangani dan diselesaikan tim NOC per hari"
+      emptyDescription="Tren akan tampil setelah tim NOC menangani atau menyelesaikan tiket pada periode ini."
+    />
+  );
+}
+
+export function NocTicketTypeDistribution({ items }) {
+  return (
+    <PerformanceTypeDistribution
+      items={items}
+      title="Distribusi Jenis Tiket NOC"
+      subtitle="Tiket yang ditangani NOC pada periode ini"
+      emptyTitle="Belum ada tiket NOC"
+      emptyDescription="Distribusi jenis tiket akan tampil setelah NOC menangani tiket."
     />
   );
 }

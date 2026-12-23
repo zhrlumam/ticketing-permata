@@ -315,6 +315,7 @@ export function TicketsClient({
 
   function canEditRow(ticket) {
     if (!canEdit) return false;
+    if (ticket.status === "DONE") return false;
     if (canViewAll) return true;
 
     return (
@@ -322,6 +323,10 @@ export function TicketsClient({
       (ticket.technicianIds?.includes(currentUserId) &&
         ticket.status !== "DONE")
     );
+  }
+
+  function canDeleteRow(ticket) {
+    return canViewAll && ticket.status !== "DONE";
   }
 
   function canCreateType(ticketType) {
@@ -648,7 +653,7 @@ export function TicketsClient({
                       <Pencil className="size-3.5" />
                     </Link>
                   ) : null}
-                  {canViewAll ? (
+                  {canDeleteRow(ticket) ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -783,7 +788,7 @@ export function TicketsClient({
                             <Pencil className="size-3.5" />
                           </Link>
                         ) : null}
-                        {canViewAll ? (
+                        {canDeleteRow(ticket) ? (
                           <Button
                             type="button"
                             variant="outline"

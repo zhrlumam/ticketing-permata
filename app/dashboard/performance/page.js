@@ -1,11 +1,12 @@
 import { Suspense } from "react";
-import { HelpdeskPerformanceView } from "@/components/performance/helpdesk-performance-view";
+import { GlobalTicketPerformanceView } from "@/components/performance/global-ticket-performance-view";
 import { TechnicianPerformanceView } from "@/components/performance/technician-performance-view";
 import { PageSkeleton } from "@/components/shared/skeletons";
-import { getHelpdeskPerformance } from "@/lib/helpdesk-performance-data";
+import { getGlobalTicketPerformance } from "@/lib/global-ticket-performance-data";
 import { normalizePerformancePeriod } from "@/lib/performance-period";
+import { isPersonalPerformanceRole } from "@/lib/performance-scope";
 import { requirePermission } from "@/lib/permissions";
-import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
+import { PERMISSIONS } from "@/lib/rbac-constants";
 import { getTechnicianPerformance } from "@/lib/technician-performance-data";
 
 export const metadata = {
@@ -20,17 +21,22 @@ async function PerformanceContent({ searchParams }) {
   const params = await searchParams;
   const period = normalizePerformancePeriod(params?.period);
 
-  if (user.roleName === ROLES.TEKNISI) {
+  // Performance per akun hanya untuk petugas yang menerima penugasan:
+  // TEKNISI dan NOC. Role pemantauan memakai ringkasan seluruh tiket.
+  if (isPersonalPerformanceRole(user.roleName)) {
     const data = await getTechnicianPerformance(user, period);
-    return <TechnicianPerformanceView data={data} period={period} />;
+    return (
+      <TechnicianPerformanceView
+        data={data}
+        period={period}
+        roleName={user.roleName}
+      />
+    );
   }
 
-  // Semua role yang diberi akses menu Performa Tiket (HELPDESK, SUPER ADMIN,
-  // atau role lain hasil pengaturan Role & Permission) memakai ringkasan
-  // performa tiket pribadi, tidak lagi ditolak ke /unauthorized.
-  const data = await getHelpdeskPerformance(user, period);
+  const data = await getGlobalTicketPerformance(period);
   return (
-    <HelpdeskPerformanceView
+    <GlobalTicketPerformanceView
       data={data}
       period={period}
       roleName={user.roleName}

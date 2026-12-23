@@ -727,65 +727,65 @@ export function PeriodRecap({
             : `Detail tiket ${typeLabel(recap.type)} periode ${recap.periodLabel}. Tanggal yang dipakai adalah tanggal selesai tiket.`
         }
         actions={
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-            <button
-              type="button"
-              onClick={handleCopy}
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "default" }),
+              "h-auto min-h-10 w-full justify-center whitespace-normal py-2 text-center leading-snug sm:w-auto"
+            )}
+          >
+            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            {copied ? "Tersalin" : "Salin Teks"}
+          </button>
+          {canExport ? (
+            <a
+              href={buildExportHref(recap, resellerFilter)}
               className={cn(
-                buttonVariants({ variant: "outline", size: "default" }),
-                "w-full justify-center sm:w-auto"
+                buttonVariants({ variant: "default", size: "default" }),
+                "h-auto min-h-10 w-full justify-center whitespace-normal py-2 text-center leading-snug sm:w-auto"
               )}
             >
-              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-              {copied ? "Tersalin" : "Salin Teks"}
+              <Download className="size-4" />
+              Export Excel
+            </a>
+          ) : null}
+          {isSubmission && canDeleteSubmission(recap) ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError("");
+                setDeleteTarget(recap);
+              }}
+              className={cn(
+                buttonVariants({ variant: "destructive", size: "default" }),
+                "h-auto min-h-10 w-full justify-center whitespace-normal py-2 text-center leading-snug sm:w-auto"
+              )}
+            >
+              <Trash2 className="size-4" />
+              Hapus Rekap
             </button>
-            {canExport ? (
-              <a
-                href={buildExportHref(recap, resellerFilter)}
-                className={cn(
-                  buttonVariants({ variant: "default", size: "default" }),
-                  "w-full justify-center sm:w-auto"
-                )}
-              >
-                <Download className="size-4" />
-                Export Excel
-              </a>
-            ) : null}
-            {isSubmission && canDeleteSubmission(recap) ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setDeleteError("");
-                  setDeleteTarget(recap);
-                }}
-                className={cn(
-                  buttonVariants({ variant: "destructive", size: "default" }),
-                  "w-full justify-center sm:w-auto"
-                )}
-              >
-                <Trash2 className="size-4" />
-                Hapus Rekap
-              </button>
-            ) : null}
-            {canNotify && !isSubmission ? (
-              <button
-                type="button"
-                onClick={openSubmitDialog}
-                disabled={sending}
-                className={cn(
-                  buttonVariants({ variant: "default", size: "default" }),
-                  "col-span-2 w-full justify-center sm:col-span-1 sm:w-auto"
-                )}
-              >
-                <Send className="size-4" />
-                {sending
-                  ? "Menyimpan..."
-                  : recap.type === "ALL"
-                    ? "Submit Semua Jenis ke Direktur Keuangan"
-                    : "Submit ke Direktur Keuangan"}
-              </button>
-            ) : null}
-          </div>
+          ) : null}
+          {canNotify && !isSubmission ? (
+            <button
+              type="button"
+              onClick={openSubmitDialog}
+              disabled={sending}
+              className={cn(
+                buttonVariants({ variant: "default", size: "default" }),
+                "h-auto min-h-10 w-full justify-center whitespace-normal py-2 text-center leading-snug sm:w-auto"
+              )}
+            >
+              <Send className="size-4" />
+              {sending
+                ? "Menyimpan..."
+                : recap.type === "ALL"
+                  ? "Submit Semua Jenis ke Direktur Keuangan"
+                  : "Submit ke Direktur Keuangan"}
+            </button>
+          ) : null}
+        </div>
         }
       />
 

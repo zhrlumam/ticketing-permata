@@ -142,7 +142,8 @@ export async function GET(request) {
 
   try {
     const report = await getNocTeamPerformance(period);
-    const { summary, nocUsers, activeActivities, recentWorks } = report;
+    const { summary, nocUsers, activeActivities, recentWorks, ticketSummary } =
+      report;
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "PermataOps";
@@ -200,6 +201,25 @@ export async function GET(request) {
 
     row += 1;
 
+    row = writeTitle(worksheet, row, 1, 6, "Ringkasan Performa Tiket NOC");
+    row = writeTable(worksheet, row, 1, {
+      headers: ["No", "Indikator", "Nilai"],
+      rows: [
+        [1, "Tiket Ditangani NOC", ticketSummary.taken],
+        [2, "Tiket Selesai NOC", ticketSummary.completed],
+        [3, "Tiket Sedang Dikerjakan", ticketSummary.active],
+        [4, "Tingkat Penyelesaian Tiket (%)", ticketSummary.completionRate],
+        [
+          5,
+          "Rata-rata Pengerjaan Tiket (menit)",
+          ticketSummary.averageDurationMinutes,
+        ],
+      ],
+      center: [0, 2],
+    });
+
+    row += 1;
+
     row = writeTitle(worksheet, row, 1, widths.length, "Kinerja per NOC");
     row = writeTable(worksheet, row, 1, {
       headers: [
@@ -234,6 +254,36 @@ export async function GET(request) {
         ])
       ),
       center: [0, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    });
+
+    row += 1;
+
+    row = writeTitle(worksheet, row, 1, 7, "Kinerja Tiket per NOC");
+    row = writeTable(worksheet, row, 1, {
+      headers: [
+        "No",
+        "NOC",
+        "Email",
+        "Status",
+        "Tiket Ditangani",
+        "Tiket Selesai",
+        "Sedang Dikerjakan",
+        "Rata-rata Pengerjaan (menit)",
+        "Tingkat Penyelesaian (%)",
+      ],
+      rows: numberedRows(
+        nocUsers.map((item) => [
+          item.name,
+          item.email || "-",
+          item.isActive ? "Aktif" : "Nonaktif",
+          item.ticketsTaken || 0,
+          item.ticketsCompleted || 0,
+          item.ticketsActive || 0,
+          item.averageTicketDurationMinutes || 0,
+          item.ticketCompletionRate || 0,
+        ])
+      ),
+      center: [0, 3, 4, 5, 6, 7, 8],
     });
 
     row += 1;

@@ -10,11 +10,15 @@ import {
   MapPin,
   Pencil,
   Target,
+  Ticket,
+  Timer,
   Users,
 } from "lucide-react";
 import {
   NocStatusDistribution,
   NocTeamTrendChart,
+  NocTicketTrendChart,
+  NocTicketTypeDistribution,
 } from "@/components/performance/performance-charts";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
@@ -35,7 +39,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatPerformanceChange } from "@/lib/performance-format";
+import {
+  formatPerformanceChange,
+  formatPerformanceDuration,
+} from "@/lib/performance-format";
 import { PERFORMANCE_PERIODS } from "@/lib/performance-period";
 import { cn } from "@/lib/utils";
 
@@ -171,15 +178,94 @@ function NocPerformanceTable({ rows }) {
   );
 }
 
+function NocTicketPerformanceTable({ rows }) {
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        icon={Users}
+        title="Belum ada personel NOC"
+        description="Tabel performa tiket NOC akan tampil setelah akun NOC tersedia."
+        className="py-10"
+      />
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <Table className="min-w-[760px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead>NOC</TableHead>
+            <TableHead className="text-center">Tiket Ditangani</TableHead>
+            <TableHead className="text-center">Tiket Selesai</TableHead>
+            <TableHead className="text-center">Sedang Dikerjakan</TableHead>
+            <TableHead className="text-center">Rata-rata Pengerjaan</TableHead>
+            <TableHead className="text-center">Tingkat Penyelesaian</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.id}>
+              <TableCell>
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                    {row.name}
+                    {!row.isActive ? (
+                      <Badge variant="muted">Nonaktif</Badge>
+                    ) : null}
+                  </p>
+                  {row.email ? (
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {row.email}
+                    </p>
+                  ) : null}
+                </div>
+              </TableCell>
+              <TableCell className="text-center font-stat text-sm font-semibold">
+                {row.ticketsTaken}
+              </TableCell>
+              <TableCell className="text-center font-stat text-sm font-semibold">
+                {row.ticketsCompleted}
+              </TableCell>
+              <TableCell className="text-center text-xs text-muted-foreground">
+                {row.ticketsActive}
+              </TableCell>
+              <TableCell className="text-center text-xs text-muted-foreground">
+                {row.ticketsCompleted > 0
+                  ? formatPerformanceDuration(row.averageTicketDurationMinutes)
+                  : "-"}
+              </TableCell>
+              <TableCell className="text-center text-xs text-muted-foreground">
+                {row.ticketsTaken > 0
+                  ? `${row.ticketCompletionRate}%`
+                  : "-"}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 export function NocTeamPerformanceView({ data, period }) {
   const {
     summary,
     trend,
     statusDistribution,
+    ticketSummary,
+    ticketTypeDistribution,
+    ticketTrend,
     nocUsers,
     activeActivities,
     recentWorks,
   } = data;
+  const ticketRows = [...(nocUsers || [])].sort(
+    (a, b) =>
+      (b.ticketsCompleted || 0) - (a.ticketsCompleted || 0) ||
+      (b.ticketsTaken || 0) - (a.ticketsTaken || 0) ||
+      a.name.localeCompare(b.name)
+  );
   const activePeriod =
     PERFORMANCE_PERIODS.find((option) => option.value === period) ||
     PERFORMANCE_PERIODS[1];
@@ -189,7 +275,7 @@ export function NocTeamPerformanceView({ data, period }) {
       <PageHeader
         eyebrow="Monitoring & Laporan"
         title="Performa NOC"
-        description="Pantau kegiatan, pekerjaan, dan revisi tim NOC dari Aktivitas."
+        description="Pantau kegiatan, pekerjaan, revisi, dan performa tiket tim NOC."
         badge={<Badge variant="secondary">TIM NOC</Badge>}
       />
 
@@ -300,6 +386,76 @@ export function NocTeamPerformanceView({ data, period }) {
         <NocStatusDistribution items={statusDistribution} />
       </section>
 
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="font-heading text-sm font-semibold text-foreground">
+              Performa Tiket NOC
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Dihitung dari penugasan tiket kepada akun ber-role NOC pada
+              periode ini.
+            </p>
+          </div>
+          <Badge variant="outline">
+            {ticketSummary.taken} tiket ditangani
+          </Badge>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <StatCard
+            title="Tiket Ditangani"
+            value={ticketSummary.taken}
+            subtitle="Penugasan pada periode ini"
+            icon={Ticket}
+            tone="primary"
+          />
+          <StatCard
+            title="Tiket Selesai"
+            value={ticketSummary.completed}
+            subtitle="Selesai pada periode ini"
+            icon={CheckCircle2}
+            tone="success"
+          />
+          <StatCard
+            title="Sedang Dikerjakan"
+            value={ticketSummary.active}
+            subtitle="Status saat ini"
+            icon={Clock}
+            tone="warning"
+          />
+          <StatCard
+            title="Rata-rata Pengerjaan"
+            value={formatPerformanceDuration(
+              ticketSummary.averageDurationMinutes
+            )}
+            subtitle="Tiket yang selesai"
+            icon={Timer}
+            tone="purple"
+          />
+          <StatCard
+            title="Tingkat Penyelesaian"
+            value={`${ticketSummary.completionRate}%`}
+            subtitle="Dari tiket yang ditangani"
+            icon={Target}
+            tone="sky"
+          />
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          Tingkat penyelesaian tiket = tiket yang ditangani pada periode ini
+          dan sudah selesai dibagi total tiket yang ditangani; rata-rata
+          pengerjaan dihitung dari waktu penugasan sampai selesai.
+        </p>
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-12">
+        <NocTicketTrendChart trend={ticketTrend || trend} />
+        <NocTicketTypeDistribution
+          items={ticketTypeDistribution || []}
+        />
+      </section>
+
       <Card className="overflow-hidden">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <div className="min-w-0">
@@ -313,6 +469,22 @@ export function NocTeamPerformanceView({ data, period }) {
         </CardHeader>
         <CardContent className="p-0 sm:p-0">
           <NocPerformanceTable rows={nocUsers} />
+        </CardContent>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <div className="min-w-0">
+            <CardTitle>Kinerja Tiket per NOC</CardTitle>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Diurutkan berdasarkan tiket selesai dan tiket yang ditangani
+              pada periode ini.
+            </p>
+          </div>
+          <Badge variant="outline">{ticketRows.length} personel</Badge>
+        </CardHeader>
+        <CardContent className="p-0 sm:p-0">
+          <NocTicketPerformanceTable rows={ticketRows} />
         </CardContent>
       </Card>
 

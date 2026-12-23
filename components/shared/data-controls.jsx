@@ -73,7 +73,7 @@ export function EntriesSelector({
         onChange={(e) => onChange(Number(e.target.value))}
         ariaLabel="Jumlah data per halaman"
         disabled={disabled}
-        className="w-16 sm:w-20"
+        className="w-24 sm:w-20"
         options={options}
       />
       <span>entries</span>
