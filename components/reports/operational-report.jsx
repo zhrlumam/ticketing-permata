@@ -534,7 +534,11 @@ function InstalasiSection({ data }) {
                   {formatNumber(row.count)}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right font-stat text-xs">
-                  {row.fee ? formatRupiah(row.fee) : "-"}
+                  {row.feeMixed
+                    ? "Beragam"
+                    : row.fee
+                      ? formatRupiah(row.fee)
+                      : "-"}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
                   {formatRupiah(row.totalFee)}
@@ -563,7 +567,13 @@ function InstalasiSection({ data }) {
               >
                 <MobileField
                   label="Fee per tiket"
-                  value={row.fee ? formatRupiah(row.fee) : "-"}
+                  value={
+                    row.feeMixed
+                      ? "Beragam"
+                      : row.fee
+                        ? formatRupiah(row.fee)
+                        : "-"
+                  }
                 />
                 <MobileField
                   label="Total fee"

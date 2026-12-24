@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Download,
   Layers,
   Loader2,
   MapPin,
@@ -38,7 +39,7 @@ import {
 } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -255,6 +256,23 @@ export function InventoryItemsClient({
     [formOptions.locations]
   );
 
+  const materialDownloadParams = new URLSearchParams();
+  if (debouncedSearch) materialDownloadParams.set("search", debouncedSearch);
+  if (categoryId && categoryId !== "all") {
+    materialDownloadParams.set("categoryId", categoryId);
+  }
+  if (locationId && locationId !== "all") {
+    materialDownloadParams.set("locationId", locationId);
+  }
+  if (status && status !== "all") {
+    materialDownloadParams.set("status", status);
+  }
+  const materialDownloadHref = `/api/inventory/export${
+    materialDownloadParams.toString()
+      ? `?${materialDownloadParams.toString()}`
+      : ""
+  }`;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -263,17 +281,17 @@ export function InventoryItemsClient({
         description="Sumber utama material yang digunakan teknisi di lapangan. Stok tersimpan per gudang dan berkurang otomatis saat tiket DONE."
         actions={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-            {canMutateInventory ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full sm:w-auto"
-                onClick={() => setMutationTargetItemId("")}
-              >
-                <ArrowLeftRight className="size-4" />
-                Mutasi Stok
-              </Button>
-            ) : null}
+            <a
+              href={materialDownloadHref}
+              download
+              className={cn(
+                buttonVariants({ variant: "outline", size: "default" }),
+                "w-full sm:w-auto"
+              )}
+            >
+              <Download className="size-4" />
+              Download Material
+            </a>
             {canManageInventory ? (
               <Button
                 type="button"

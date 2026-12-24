@@ -28,8 +28,19 @@ export const SERVICE_PACKAGE_SEED = [
   { name: "300 MBPS", speedMbps: 300, description: "Paket internet 300 MBPS" },
 ];
 
+const DEFAULT_SALES_FEE_BY_SPEED = new Map([
+  [15, 35000],
+  [25, 50000],
+  [40, 70000],
+  [50, 75000],
+  [60, 80000],
+  [100, 120000],
+  [200, 150000],
+]);
+
 export async function seedServicePackages(prisma) {
   for (const pkg of SERVICE_PACKAGE_SEED) {
+    const defaultSalesFee = DEFAULT_SALES_FEE_BY_SPEED.get(pkg.speedMbps) ?? 0;
     await prisma.servicePackage.upsert({
       where: { name: pkg.name },
       update: {
@@ -38,6 +49,7 @@ export async function seedServicePackages(prisma) {
       },
       create: {
         ...pkg,
+        salesFee: defaultSalesFee,
         isActive: true,
       },
     });

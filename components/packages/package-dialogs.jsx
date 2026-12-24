@@ -31,6 +31,7 @@ function PackageFormDialogInner({ mode, pkg, onOpenChange, onSuccess }) {
   const [form, setForm] = useState({
     name: pkg?.name || "",
     speedMbps: pkg?.speedMbps ?? "",
+    salesFee: pkg?.salesFee ?? "",
     description: pkg?.description || "",
     isActive: pkg?.isActive ?? true,
   });
@@ -138,6 +139,25 @@ function PackageFormDialogInner({ mode, pkg, onOpenChange, onSuccess }) {
             onChange={(e) => setValue("speedMbps", e.target.value)}
             disabled={submitting}
             placeholder="Contoh: 20"
+          />
+        </FormField>
+
+        <FormField
+          htmlFor="pkg-sales-fee"
+          label="Fee Sales (Rp)"
+          hint="Nilai fee per tiket instalasi DONE untuk paket ini. Isi 0 bila tidak ada fee."
+          error={fieldErrors.salesFee}
+        >
+          <Input
+            id="pkg-sales-fee"
+            type="number"
+            min="0"
+            step="1"
+            inputMode="numeric"
+            value={form.salesFee}
+            onChange={(e) => setValue("salesFee", e.target.value)}
+            disabled={submitting}
+            placeholder="Contoh: 75000"
           />
         </FormField>
 

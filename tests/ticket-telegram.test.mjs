@@ -403,6 +403,7 @@ test("template WhatsApp per jenis tiket memakai formatting WA dan link tiket", (
       type: "INSTALASI",
       typeLabel: "Instalasi",
       installation: { layanan: "Instalasi Baru" },
+      salesName: "Sales Uji",
       maintenance: null,
     },
     actor,
@@ -413,6 +414,7 @@ test("template WhatsApp per jenis tiket memakai formatting WA dan link tiket", (
   assert.match(instalasi, /\*Kategori Tiket:\* Instalasi/);
   assert.match(instalasi, /\*Kategori Layanan:\* Instalasi Baru/);
   assert.match(instalasi, /\*Paket:\* 50 MBPS/);
+  assert.match(instalasi, /\*Sales:\* Sales Uji/);
   assert.match(instalasi, /\*Link Tiket:\* https:\/\/ops\.example\.com\/dashboard\/tickets\/ticket-wa-1/);
   assert.match(
     instalasi,

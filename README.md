@@ -258,11 +258,11 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 - Notifikasi in-app.
 - Broadcast notifikasi melalui service lokal `ops-notifier` (`OPS_NOTIFIER_URL`, `OPS_NOTIFIER_API_TOKEN`, `OPS_NOTIFIER_SEND_TIMEOUT_MS`; fallback nama lama `WA_NOTIFIER_*`) dengan mode yang dideteksi dari `GET /status` dan routing `channel` eksplisit:
   - **Mode Telegram** (`status: telegram_only`): broadcast 5 event inti — tiket baru (dengan tombol inline **Lihat Tiket** ke `${APP_BASE_URL}/dashboard/tickets/{id}`), tiket diambil, serah terima, tiket selesai, dan tiket dihapus — memakai template pesan Telegram dengan `channel:"telegram"`. Routing topic opsional via `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI`, `TELEGRAM_TOPIC_AUDIT_HAPUS`; jika kosong dikirim ke chat utama.
-  - **Mode WhatsApp** (`status: connected`/`connecting`/`needs_qr`/`logged_out`): event **Tiket Baru** mengirim **dua request terpisah** — `channel:"telegram"` (template Telegram + `threadId`/`button`) dan `channel:"whatsapp"` (template WhatsApp per jenis tiket dengan formatting WA `*tebal*`/`_miring_`, informasi pendukung seperti kategori layanan/gangguan, paket/paket tujuan, ODP/keterangan, status, serta link tiket di dalam pesan, tanpa `threadId`/`button`). Event **Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus** dikirim **hanya** lewat `channel:"telegram"`; tidak ada request WhatsApp untuk event tersebut. Kegagalan salah satu channel dicatat ke console dan tidak menggagalkan aksi tiket utama.
+  - **Mode WhatsApp** (`status: connected`/`connecting`/`needs_qr`/`logged_out`): event **Tiket Baru** mengirim **dua request terpisah** — `channel:"telegram"` (template Telegram + `threadId`/`button`) dan `channel:"whatsapp"` (template WhatsApp per jenis tiket dengan formatting WA `*tebal*`/`_miring_`, informasi pendukung seperti kategori layanan/gangguan, paket/paket tujuan, sales khusus Instalasi, ODP/keterangan, status, serta link tiket di dalam pesan, tanpa `threadId`/`button`). Event **Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus** dikirim **hanya** lewat `channel:"telegram"`; tidak ada request WhatsApp untuk event tersebut. Kegagalan salah satu channel dicatat ke console dan tidak menggagalkan aksi tiket utama.
   - Klien `lib/wa-notifier.js` mendukung kontrak `docs/API.md` v1.4: field opsional `channel` (`whatsapp`/`telegram`/`both`), single-target, multi-target WhatsApp (`results[]`), `207 partial`, error `whatsapp_disconnected`, `telegram_disabled` (HTTP 503 fallback `disabled`), `invalid_request`, serta field `telegram` mirror untuk kompatibilitas mode `both`.
 - Master area dan reseller multi-area.
 - Master pelanggan dan import pelanggan dari Excel.
-- Master paket internet, layanan, dan tipe ODP.
+- Master paket internet (termasuk **Fee Sales (Rp)** per paket), layanan, dan tipe ODP.
 - Manajemen tiket:
   - Laporan Khusus
   - Instalasi
@@ -282,12 +282,13 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
   - Gudang stock
   - Safety stock
   - Mutasi dan riwayat stok
+  - Download Material (Excel data master material & stok sesuai filter aktif)
 - Performa Tiket: per akun untuk TEKNISI dan NOC; ringkasan seluruh tiket untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, dan KEPALA TEKNISI.
 - Performa Teknisi untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, dan KEPALA TEKNISI.
 - Modul NOC: Aktivitas/laporan harian NOC dan Performa NOC.
 - Peta Jaringan: upload file, jalur kustom, titik jaringan.
-- Laporan Operasional dengan export Excel.
-- Laporan Penggunaan Material dengan export Excel.
+- Laporan Operasional dengan export Excel; nilai Fee Sales tiket instalasi dihitung dari snapshot fee tiket yang diatur melalui **Fee Sales (Rp)** pada menu **Paket Internet**.
+- Laporan Penggunaan Material dengan export Excel (ringkasan **Jenis Material** dihitung unik per sumber Gudang Kantor/Reseller).
 - Laporan Persediaan Material (laporan persediaan material + riwayat transaksi stok) untuk SUPER ADMIN dan DIREKTUR KEUANGAN, dengan export Excel.
 - Omset per periode dengan import/export Excel, perbandingan periode, dan tagih via WhatsApp.
 - Rekap Periode.

@@ -30,7 +30,7 @@ export function MaterialFlowPanel({
         <div className="flex flex-wrap gap-1.5 sm:hidden">
           <Badge variant="info">{summary.usageCount} pemakaian</Badge>
           <Badge variant="secondary">{summary.ticketCount} tiket</Badge>
-          <Badge variant="warm">{summary.itemCount} material</Badge>
+          <Badge variant="warm">{summary.itemCount} jenis material</Badge>
           <Badge variant="muted">{summary.locationCount} gudang</Badge>
           <Badge variant="outline">Kantor: {summary.officeCount || 0}</Badge>
           <Badge variant="secondary">Reseller: {summary.resellerCount || 0}</Badge>

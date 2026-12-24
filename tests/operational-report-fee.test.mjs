@@ -34,6 +34,30 @@ test("getSalesFeeForSpeed mengenali angka dan nama paket", () => {
   assert.equal(getSalesFeeForSpeed(null), 0);
 });
 
+test("getSalesFeeForTicket memprioritaskan snapshot tiket", () => {
+  assert.equal(
+    getSalesFeeForTicket({
+      salesFeeSnapshot: 99000,
+      servicePackage: { speedMbps: 100, salesFee: 120000 },
+    }),
+    99000
+  );
+  assert.equal(
+    getSalesFeeForTicket({
+      salesFeeSnapshot: 0,
+      servicePackage: { speedMbps: 100, salesFee: 120000 },
+    }),
+    0
+  );
+  assert.equal(
+    getSalesFeeForTicket({
+      salesFeeSnapshot: null,
+      servicePackage: { speedMbps: 100, salesFee: 88000 },
+    }),
+    88000
+  );
+});
+
 test("getSalesFeeForTicket memprioritaskan kecepatan relasi paket", () => {
   assert.equal(
     getSalesFeeForTicket({

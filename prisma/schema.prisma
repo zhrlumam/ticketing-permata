@@ -286,6 +286,7 @@ model ServicePackage {
   id          String           @id @default(uuid()) @db.Uuid
   name        String           @unique
   speedMbps   Int?
+  salesFee    Decimal          @default(0) @db.Decimal(14, 2)
   description String?
   isActive    Boolean          @default(true)
 
@@ -381,6 +382,8 @@ model Ticket {
   packageId         String?      @db.Uuid
   packageName       String?
   salesName         String?
+  // Snapshot fee sales per tiket (diisi untuk tiket INSTALASI saat dibuat/DONE)
+  salesFeeSnapshot  Decimal?     @db.Decimal(14, 2)
 
   // Relasi mitra
   salesPartnerId    String?      @db.Uuid

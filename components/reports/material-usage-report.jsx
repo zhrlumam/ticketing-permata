@@ -356,9 +356,9 @@ export function MaterialUsageReport({
               tone="sky"
             />
             <StatCard
-              title="Material Berbeda"
+              title="Jenis Material"
               value={summary.itemCount}
-              subtitle="Jenis material"
+              subtitle="Unik per sumber"
               icon={Boxes}
               tone="purple"
             />
@@ -370,6 +370,14 @@ export function MaterialUsageReport({
               tone="warning"
             />
           </section>
+
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              Jenis Material
+            </span>{" "}
+            menghitung material unik per sumber (Gudang Kantor dan Reseller).
+            Material yang sama dari dua sumber dihitung terpisah.
+          </p>
 
           <div className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3.5 md:grid-cols-2">
             <div>

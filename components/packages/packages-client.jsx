@@ -30,6 +30,14 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
+const RUPIAH_FORMATTER = new Intl.NumberFormat("id-ID");
+
+function formatRupiah(value) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return "Rp0";
+  return `Rp${RUPIAH_FORMATTER.format(amount)}`;
+}
+
 export function PackagesClient({ initialPackages, canManagePackages }) {
   const toast = useToast();
   const [packages, setPackages] = useState(initialPackages);
@@ -227,6 +235,12 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
                       <p className="text-xs text-muted-foreground">
                         {pkg.speedMbps ? `${pkg.speedMbps} Mbps` : "Kecepatan belum diisi"}
                       </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Fee Sales:{" "}
+                        <span className="font-stat font-semibold text-foreground">
+                          {formatRupiah(pkg.salesFee)}
+                        </span>
+                      </p>
                     </div>
                     <StatusBadge isActive={pkg.isActive} />
                   </div>
@@ -274,6 +288,7 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
                   <TableRow>
                     <TableHead>Nama Paket</TableHead>
                     <TableHead>Kecepatan</TableHead>
+                    <TableHead>Fee Sales</TableHead>
                     <TableHead>Keterangan</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Aksi</TableHead>
@@ -287,6 +302,9 @@ export function PackagesClient({ initialPackages, canManagePackages }) {
                       </TableCell>
                       <TableCell className="font-stat text-xs text-primary">
                         {pkg.speedMbps ? `${pkg.speedMbps} Mbps` : "-"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-stat text-xs font-semibold text-foreground">
+                        {formatRupiah(pkg.salesFee)}
                       </TableCell>
                       <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
                         {pkg.description || "-"}

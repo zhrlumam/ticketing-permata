@@ -75,9 +75,9 @@ export function FinanceDirectorDashboard({ user, data }) {
           tone="sky"
         />
         <StatCard
-          title="Material Berbeda"
+          title="Jenis Material"
           value={materialSummary.itemCount}
-          subtitle="Jenis material"
+          subtitle="Unik per sumber"
           icon={Boxes}
           tone="purple"
         />

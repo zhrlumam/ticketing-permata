@@ -550,6 +550,15 @@ Paket master yang wajib tersedia:
 
 Halaman manajemen paket berada di `/dashboard/packages` (menu **Paket Internet**).
 
+### Fee Sales paket
+
+- Setiap `ServicePackage` memiliki `salesFee` (Rupiah per tiket instalasi `DONE`, default `0`).
+- Form tambah/edit paket memiliki input **Fee Sales (Rp)**; tabel dan card mobile menampilkan nilai fee per paket.
+- Migration awal mengisi `salesFee` paket lama mengikuti jadwal lama berdasarkan kecepatan: 15 Mbps = Rp35.000, 25 Mbps = Rp50.000, 40 Mbps = Rp70.000, 50 Mbps = Rp75.000, 60 Mbps = Rp80.000, 100 Mbps = Rp120.000, 200 Mbps = Rp150.000; kecepatan lain = Rp0.
+- Tiket `INSTALASI` menyimpan snapshot fee pada `Ticket.salesFeeSnapshot`: diisi dari `ServicePackage.salesFee` saat tiket dibuat dan diperbarui saat tiket `DONE`. Perubahan fee master setelah tiket `DONE` tidak mengubah snapshot historis; koreksi tiket `DONE` mempertahankan snapshot.
+- Laporan operasional menghitung fee sales per tiket dari snapshot tiket (`getSalesFeeForTicket`), lalu fallback ke `servicePackage.salesFee`, lalu jadwal lama hanya untuk tiket lama tanpa snapshot. Card **Nilai Fee Sales** di laporan tetap tampilan read-only.
+- Rekap per paket di laporan menampilkan **Beragam** pada kolom Fee per Tiket bila tiket dalam paket yang sama memiliki snapshot fee berbeda (mis. fee master berubah antar waktu).
+
 ## ServiceItem / Layanan
 
 Digunakan untuk menyimpan daftar layanan atau kendala pelanggan per jenis tiket:
@@ -721,6 +730,7 @@ Inventory terdiri dari:
 - Master material (`InventoryItem`) menyimpan kode material otomatis berdasarkan kode kategori (format `KODE-0001`), nama material, merek/tipe, satuan, minimum (safety) stok, serial number opsional, dan deskripsi.
 - Perubahan kategori atau kode kategori memperbarui prefix kode material terkait; riwayat penugasan/transaksi tetap mengacu pada ID material.
 - Minimum (safety) stok pada master material menjadi nilai safety stock default saldo gudang saat stok awal dibuat dan disinkronkan saat minimum stok material diubah.
+- Header halaman **Data Material & Stok** (`/dashboard/inventory`) memiliki tombol **Download Material** (menggantikan tombol Mutasi Stok di header) yang mengunduh file Excel `.xlsx` berisi daftar material dan stok sesuai filter aktif (pencarian, kategori, gudang, status). Mutasi stok tetap tersedia melalui submenu **Mutasi & Riwayat** dan aksi baris material. Download dicatat di `AuditLog` (`INVENTORY_MATERIAL_EXPORTED`).
 
 ## Istilah UI
 
@@ -849,7 +859,7 @@ Ketika tiket DONE:
 Broadcast keluar berjalan melalui service lokal `ops-notifier` (`POST /send`; klien mendeteksi mode dari `GET /status`) dengan template pesan terpisah per channel dan routing `channel` eksplisit (`"telegram"` / `"whatsapp"` / `"both"`):
 - **Mode Telegram** (`status: telegram_only`): 5 event inti — **Tiket Baru, Tiket Diambil, Serah Terima Tiket, Tiket Selesai, dan Tiket Dihapus** — dikirim dengan `channel:"telegram"` memakai template `buildTicketTelegramMessage`. Tiket Baru menyertakan tombol inline **Lihat Tiket** ke `${APP_BASE_URL}/dashboard/tickets/{ticketId}` dan dapat routing ke topic opsional via `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI` (Tiket Diambil/Serah Terima/Tiket Selesai), dan `TELEGRAM_TOPIC_AUDIT_HAPUS` (Tiket Dihapus); jika kosong dikirim ke chat utama.
 - **Mode WhatsApp** (`status: connected`/`connecting`/`needs_qr`/`logged_out`):
-  - **Tiket Baru** dikirim sebagai **dua request terpisah**: (1) `channel:"telegram"` dengan template `buildTicketTelegramMessage` + `threadId` + tombol Lihat Tiket; (2) `channel:"whatsapp"` dengan template `buildTicketWhatsAppMessage` **per jenis tiket** (Maintenance, Instalasi, Laporan Khusus, Terminasi), memakai formatting WhatsApp (`*tebal*`, `_miring_`), memuat informasi tiket yang relevan (pelanggan, kategori tiket, kategori layanan/kendala, kategori gangguan khusus Maintenance, paket/paket tujuan, aktivitas/jalur & ODP khusus Terminasi, teknisi, pembuat, waktu pembuatan WIB, status) serta **Link Tiket** ke detail tiket, tanpa `threadId`/`button`.
+  - **Tiket Baru** dikirim sebagai **dua request terpisah**: (1) `channel:"telegram"` dengan template `buildTicketTelegramMessage` + `threadId` + tombol Lihat Tiket; (2) `channel:"whatsapp"` dengan template `buildTicketWhatsAppMessage` **per jenis tiket** (Maintenance, Instalasi, Laporan Khusus, Terminasi), memakai formatting WhatsApp (`*tebal*`, `_miring_`), memuat informasi tiket yang relevan (pelanggan, kategori tiket, kategori layanan/kendala, kategori gangguan khusus Maintenance, paket/paket tujuan, sales khusus Instalasi, aktivitas/jalur & ODP khusus Terminasi, teknisi, pembuat, waktu pembuatan WIB, status) serta **Link Tiket** ke detail tiket, tanpa `threadId`/`button`.
   - **Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus** dikirim **hanya** dengan `channel:"telegram"` (template Telegram + `threadId`); tidak ada request `channel:"whatsapp"` untuk event tersebut.
   - Kegagalan salah satu channel dicatat ke console dan tidak menggagalkan channel lain maupun aksi tiket utama. Tidak ada lagi asumsi mode WhatsApp hanya mengirim satu request/mirror Tiket Baru.
 
@@ -879,6 +889,14 @@ Format export harus dicocokkan dengan file laporan teknisi perusahaan. Jangan me
 
 Data tiket DONE dapat dimasukkan ke rekap operasional bulanan.
 
+## Fee Sales pada Laporan Operasional
+
+- Fee sales tiket instalasi diambil dari snapshot `Ticket.salesFeeSnapshot` yang disimpan saat tiket dibuat dan diperbarui saat tiket `DONE`.
+- Perubahan `ServicePackage.salesFee` setelah tiket `DONE` tidak mengubah nilai historis laporan.
+- Total Fee Sales, Rekap per Sales, Rekap per Paket, dan Total Fee pada laporan memakai nilai snapshot tersebut.
+- Card **Nilai Fee Sales** tetap read-only seperti sebelumnya.
+- Sumber pengaturan nilai fee berada di menu **Layanan & Jaringan → Paket Internet** (`/dashboard/packages`).
+
 ## Laporan Penggunaan Material
 
 Laporan penggunaan material dibuat otomatis dari database, bukan upload file.
@@ -895,6 +913,7 @@ Aturan:
 - Periode mengikuti periode operasional (tanggal 20 s.d. 19 bulan berikutnya).
 - Filter periode memakai `Ticket.periodKey`.
 - Menampilkan material yang dipakai pada tiket, termasuk status sudah/belum dikurangi stok.
+- Ringkasan laporan: **Pemakaian Material** (jumlah baris pemakaian), **Tiket dengan Material** (tiket unik terkait), **Jenis Material** (material unik per sumber Gudang Kantor/Reseller; material sama dari dua sumber dihitung terpisah), dan **Gudang Terlibat** (gudang asal unik).
 - Bisa difilter berdasarkan periode operasional, jenis tiket, dan pencarian.
 - Export Excel menggunakan `ExcelJS`.
 - Permission:

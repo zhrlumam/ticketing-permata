@@ -49,4 +49,27 @@ test("summary kartu statistik inventaris tercatat dari database", async () => {
     assert.equal(typeof summary[key], "number", `${key} harus berupa angka`);
     assert.ok(summary[key] >= 0, `${key} tidak boleh negatif`);
   }
+
+  const activeResult = await listInventoryItems({
+    status: "active",
+    page: 1,
+    limit: 5,
+  });
+  assert.equal(activeResult.pagination.total, activeItems);
+  for (const item of activeResult.items) {
+    assert.equal(item.isActive, true);
+  }
+
+  const inactiveTotal = await prisma.inventoryItem.count({
+    where: { isActive: false },
+  });
+  const inactiveResult = await listInventoryItems({
+    status: "inactive",
+    page: 1,
+    limit: 5,
+  });
+  assert.equal(inactiveResult.pagination.total, inactiveTotal);
+  for (const item of inactiveResult.items) {
+    assert.equal(item.isActive, false);
+  }
 });
