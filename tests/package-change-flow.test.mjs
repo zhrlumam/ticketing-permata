@@ -79,6 +79,7 @@ test("perubahan paket otomatis untuk Upgrade/Downgrade saat tiket DONE", async (
       PERMISSIONS.TICKETS_CREATE,
       PERMISSIONS.TICKETS_VIEW,
       PERMISSIONS.TICKETS_UPDATE,
+      PERMISSIONS.TICKETS_UPDATE_DONE,
     ],
   };
   const technicianActor = {
@@ -230,23 +231,22 @@ test("perubahan paket otomatis untuk Upgrade/Downgrade saat tiket DONE", async (
     assert.equal(afterDone.packageId, packageLow.id);
   });
 
-  await t.test("edit setelah paket diterapkan ditolak karena tiket sudah ditutup buku", async () => {
+  await t.test("koreksi setelah paket diterapkan tidak mengubah paket tujuan", async () => {
     const parsed = createTicketSchema.parse({
       type: "LAPORAN_KHUSUS",
       layanan: "Upgrade",
       customerId: upgradeCustomerId,
       toPackageId: packageLow.id,
+      correctionReason: "Koreksi data tiket setelah DONE",
     });
 
-    await assert.rejects(
-      updateTicket({
-        actor: helpdeskActor,
-        ticketId: upgradeTicketId,
-        data: parsed,
-        meta: {},
-      }),
-      (error) => error.statusCode === 409
-    );
+    const updated = await updateTicket({
+      actor: helpdeskActor,
+      ticketId: upgradeTicketId,
+      data: parsed,
+      meta: {},
+    });
+    assert.equal(updated.specialReport?.toPackageName, packageHigh.name);
 
     const customer = await prisma.customer.findUnique({
       where: { id: upgradeCustomerId },

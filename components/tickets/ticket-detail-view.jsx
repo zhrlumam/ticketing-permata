@@ -497,7 +497,10 @@ export function TicketDetailView({
   currentUserRoleName = "",
   canComplete,
   canUpdate,
+  canEditTicket = false,
+  canCorrectClosed = false,
   isTechnician,
+  isSerpoTechnician = false,
   canManageMaterial = false,
   canCorrectMaterial = false,
   canCaptureEvidence = false,
@@ -592,6 +595,7 @@ export function TicketDetailView({
     );
   }
   const [savingNotes, setSavingNotes] = useState(false);
+  const [notesCorrectionReason, setNotesCorrectionReason] = useState("");
 
   // Material state
   const canEditMaterialNow = canManageMaterial || canCorrectMaterial;
@@ -671,6 +675,7 @@ export function TicketDetailView({
     (ticket.termination?.activities || []).length === 0;
   const missingInstallationActivity =
     ticket.type === "INSTALASI" &&
+    ticket.installationActivityEnabled === true &&
     (ticket.installation?.activities || []).length === 0;
   const canManageTerminationActivities =
     ticket.status === "PROSES" &&
@@ -680,7 +685,16 @@ export function TicketDetailView({
           assignment.technicianId === currentUserId &&
           assignment.status === "DIAMBIL"
       ));
-  const canManageInstallationActivities = canManageTerminationActivities;
+  const canManageInstallationActivities =
+    ticket.installationActivityEnabled === true &&
+    ticket.status === "PROSES" &&
+    (isSuperAdmin ||
+      (isSerpoTechnician &&
+        activeAssignments.some(
+          (assignment) =>
+            assignment.technicianId === currentUserId &&
+            assignment.status === "DIAMBIL"
+        )));
   const canCompleteNow =
     ticket.status === "PROSES" &&
     isAssignedToMe &&
@@ -689,13 +703,10 @@ export function TicketDetailView({
     !missingTerminationActivity &&
     !missingInstallationActivity;
   const canEditNotes =
-    ticket.status !== "DONE" &&
-    canUpdate &&
-    (!isTechnician || isAssignedToMe);
-  const canEditThisTicket =
-    ticket.status !== "DONE" &&
-    canUpdate &&
-    (!isTechnician || isAssignedToMe);
+    ticket.status === "DONE"
+      ? canCorrectClosed && canUpdate
+      : canUpdate && (!isTechnician || isAssignedToMe);
+  const canEditThisTicket = Boolean(canEditTicket);
   const hasWorkNote = Boolean(notes.trim() || ticket.generalNotes?.trim());
 
   const refreshMaterialOptions = useCallback(async () => {
@@ -1474,7 +1485,7 @@ export function TicketDetailView({
       "h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15";
 
     return (
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         <div className="space-y-1">
           <label className="block text-xs font-semibold text-foreground">
             Sumber Material
@@ -1499,8 +1510,8 @@ export function TicketDetailView({
           </select>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1">
             <label className="block text-xs font-semibold text-foreground">
               Material (Nama / Kode)
             </label>
@@ -1525,7 +1536,7 @@ export function TicketDetailView({
               emptyText="Material tidak ditemukan."
             />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <label className="block text-xs font-semibold text-foreground">
               {isReseller ? "Gudang Reseller" : "Gudang Kantor (Sumber Stok)"}
             </label>
@@ -1556,7 +1567,7 @@ export function TicketDetailView({
             ) : null}
           </div>
 
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <label className="block text-xs font-semibold text-foreground">
               Jumlah Pemakaian
               {selectedItem ? ` (${selectedItem.unit})` : ""}
@@ -1573,7 +1584,7 @@ export function TicketDetailView({
           </div>
 
           {isModemItem ? (
-            <div className="space-y-1.5 sm:col-span-2">
+            <div className="min-w-0 space-y-1.5 sm:col-span-2">
               <label className="block text-xs font-semibold text-foreground">
                 SN Modem (Wajib — {snCount} unit)
               </label>
@@ -1592,7 +1603,7 @@ export function TicketDetailView({
               </div>
             </div>
           ) : (
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <label className="block text-xs font-semibold text-foreground">
                 Catatan (Opsional)
               </label>
@@ -1702,7 +1713,7 @@ export function TicketDetailView({
 
     if (isEditing && editRow) {
       return (
-        <li key={usage.id} className="space-y-3 bg-muted/20 px-4 py-3">
+        <li key={usage.id} className="min-w-0 space-y-3 bg-muted/20 px-4 py-3">
           <p className="text-xs font-semibold text-foreground">
             Koreksi Material
           </p>
@@ -1893,13 +1904,23 @@ export function TicketDetailView({
   }
 
   async function handleSaveNotes() {
+    const closed = ticket.status === "DONE";
+    const reason = notesCorrectionReason.trim();
+    if (closed && !reason) {
+      toast.error("Alasan koreksi wajib diisi untuk tiket DONE.");
+      return;
+    }
+
     setSavingNotes(true);
 
     try {
       const response = await fetch(`/api/tickets/${ticket.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ generalNotes: notes }),
+        body: JSON.stringify({
+          generalNotes: notes,
+          ...(closed ? { correctionReason: reason } : {}),
+        }),
       });
       const payload = await response.json();
 
@@ -1908,7 +1929,14 @@ export function TicketDetailView({
         return;
       }
 
-      toast.success("Catatan pekerjaan disimpan.");
+      toast.success(
+        closed
+          ? "Catatan pekerjaan dikoreksi setelah DONE."
+          : "Catatan pekerjaan disimpan."
+      );
+      if (closed) {
+        setNotesCorrectionReason("");
+      }
       router.refresh();
     } catch {
       toast.error("Terjadi kesalahan saat menyimpan catatan.");
@@ -1965,19 +1993,29 @@ export function TicketDetailView({
     canHandover || canEditThisTicket || canCompleteNow;
 
   function renderTicketActionButtons({ fullWidth = false } = {}) {
-    const buttonClass = fullWidth
-      ? "w-full justify-center"
-      : "flex-1 justify-center sm:flex-none lg:hidden";
+    const topActionCount =
+      Number(Boolean(canHandover)) + Number(Boolean(canEditThisTicket));
+    const topButtonClass = cn(
+      "w-full min-w-0 justify-center",
+      !fullWidth &&
+        "h-auto min-h-10 whitespace-normal px-3 py-2 text-xs leading-tight sm:h-10 sm:whitespace-nowrap sm:px-4 sm:py-0 sm:text-sm",
+      !fullWidth && topActionCount === 1 ? "col-span-2" : null,
+      !fullWidth ? "sm:w-auto" : null
+    );
+    const completeButtonClass = cn(
+      "w-full justify-center",
+      !fullWidth ? "col-span-2 sm:col-span-1 sm:w-auto" : null
+    );
     const buttonSize = fullWidth ? "sm" : "default";
 
-    return (
+    const content = (
       <>
         {canHandover ? (
           <Button
             type="button"
             variant="outline"
             size={buttonSize}
-            className={buttonClass}
+            className={topButtonClass}
             onClick={() => setHandoverOpen(true)}
           >
             <ArrowLeftRight className="size-4" />
@@ -1992,18 +2030,18 @@ export function TicketDetailView({
                 variant: "outline",
                 size: buttonSize,
               }),
-              buttonClass
+              topButtonClass
             )}
           >
             <Pencil className="size-4" />
-            Edit Tiket
+            {ticket.status === "DONE" ? "Koreksi Tiket" : "Edit Tiket"}
           </Link>
         ) : null}
         {canCompleteNow ? (
           <Button
             type="button"
             size={buttonSize}
-            className={buttonClass}
+            className={completeButtonClass}
             onClick={() => {
               if (hasUnsavedDraftMaterial) {
                 toast.error(
@@ -2020,6 +2058,14 @@ export function TicketDetailView({
           </Button>
         ) : null}
       </>
+    );
+
+    if (fullWidth) return content;
+
+    return (
+      <div className="grid w-full grid-cols-2 items-stretch gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center lg:hidden">
+        {content}
+      </div>
     );
   }
 
@@ -2063,7 +2109,7 @@ export function TicketDetailView({
       />
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-8">
+        <div className="min-w-0 space-y-4 lg:col-span-8">
           {ticket.type !== "TERMINASI" ? (
             <Card>
               <CardHeader>
@@ -2254,7 +2300,8 @@ export function TicketDetailView({
             />
           ) : null}
 
-          {ticket.type === "INSTALASI" ? (
+          {ticket.type === "INSTALASI" &&
+          ticket.installationActivityEnabled === true ? (
             <TicketInstallationActivities
               ticket={ticket}
               canManage={canManageInstallationActivities}
@@ -2645,11 +2692,11 @@ export function TicketDetailView({
                       </div>
                     ) : null}
 
-                    <div className="space-y-3">
+                    <div className="min-w-0 space-y-3">
                       {draftRows.map((row, index) => (
                         <div
                           key={row.key}
-                          className="space-y-3 rounded-xl border border-border bg-background/50 p-3.5"
+                          className="min-w-0 space-y-3 rounded-xl border border-border bg-background/50 p-3.5"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -2771,15 +2818,15 @@ export function TicketDetailView({
                   {canEditMaterialNow && returnFormOpen ? (
                     <form
                       onSubmit={handleSaveReturn}
-                      className="space-y-3 rounded-xl border border-border bg-background/50 p-3.5"
+                      className="min-w-0 space-y-3 rounded-xl border border-border bg-background/50 p-3.5"
                     >
                       <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                         <Undo2 className="size-3.5 text-primary" />
                         Form Pengembalian Material
                       </p>
 
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1">
+                      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="min-w-0 space-y-1">
                           <label className="block text-xs font-semibold text-foreground">
                             Material yang Dikembalikan
                           </label>
@@ -2800,7 +2847,7 @@ export function TicketDetailView({
                             emptyText="Material tidak ditemukan."
                           />
                         </div>
-                        <div className="space-y-1">
+                        <div className="min-w-0 space-y-1">
                           <label className="block text-xs font-semibold text-foreground">
                             Gudang Tujuan
                           </label>
@@ -2819,7 +2866,7 @@ export function TicketDetailView({
                           />
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="min-w-0 space-y-1">
                           <label className="block text-xs font-semibold text-foreground">
                             Terkait Pemakaian (Opsional)
                           </label>
@@ -2843,7 +2890,7 @@ export function TicketDetailView({
                           </select>
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="min-w-0 space-y-1">
                           <label className="block text-xs font-semibold text-foreground">
                             Jumlah Dikembalikan
                             {(() => {
@@ -2881,7 +2928,7 @@ export function TicketDetailView({
 
                           if (!isModemReturn) {
                             return (
-                              <div className="space-y-1 sm:col-span-2">
+                              <div className="min-w-0 space-y-1 sm:col-span-2">
                                 <label className="block text-xs font-semibold text-foreground">
                                   Catatan / Kondisi Barang (Opsional)
                                 </label>
@@ -2911,11 +2958,11 @@ export function TicketDetailView({
                             .map((serial) => serial.trim());
 
                           return (
-                            <div className="space-y-1.5 sm:col-span-2">
+                            <div className="min-w-0 space-y-1.5 sm:col-span-2">
                               <label className="block text-xs font-semibold text-foreground">
                                 SN Modem yang Dikembalikan (Wajib — {snCount} unit)
                               </label>
-                              <div className="grid gap-2 sm:grid-cols-2">
+                              <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2">
                                 {Array.from({ length: snCount }).map(
                                   (_, snIndex) => (
                                     <SerialScanInput
@@ -3063,6 +3110,12 @@ export function TicketDetailView({
             <CardContent className="space-y-3">
               {canEditNotes ? (
                 <>
+                  {ticket.status === "DONE" ? (
+                    <div className="rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-warning">
+                      Mode koreksi tiket DONE. Perubahan catatan akan tercatat
+                      di riwayat dan audit log.
+                    </div>
+                  ) : null}
                   <textarea
                     ref={workNotesRef}
                     value={notes}
@@ -3071,6 +3124,27 @@ export function TicketDetailView({
                     placeholder="Tulis progres atau keterangan pekerjaan... Contoh: SPLIS ULANG"
                     className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
                   />
+                  {ticket.status === "DONE" ? (
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="notes-correction-reason"
+                        className="block text-xs font-semibold text-foreground"
+                      >
+                        Alasan Koreksi <span className="text-danger">*</span>
+                      </label>
+                      <input
+                        id="notes-correction-reason"
+                        type="text"
+                        value={notesCorrectionReason}
+                        onChange={(event) =>
+                          setNotesCorrectionReason(event.target.value)
+                        }
+                        placeholder="Contoh: koreksi catatan pekerjaan teknisi"
+                        disabled={savingNotes}
+                        className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+                      />
+                    </div>
+                  ) : null}
                   <div className="flex justify-end">
                     <Button
                       type="button"
@@ -3079,7 +3153,11 @@ export function TicketDetailView({
                       onClick={handleSaveNotes}
                       disabled={savingNotes}
                     >
-                      {savingNotes ? "Menyimpan..." : "Simpan Catatan"}
+                      {savingNotes
+                        ? "Menyimpan..."
+                        : ticket.status === "DONE"
+                          ? "Simpan Koreksi"
+                          : "Simpan Catatan"}
                     </Button>
                   </div>
                 </>

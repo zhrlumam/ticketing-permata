@@ -10,7 +10,6 @@ import {
   saveTicketEvidence,
 } from "@/lib/ticket-evidence-service";
 import { completeTicket, getTicketDetail } from "@/lib/ticket-service";
-import { saveTicketInstallationActivity } from "@/lib/ticket-installation-activity-service";
 import {
   MAX_TICKET_EVIDENCE_COUNT,
   TICKET_EVIDENCE_CATEGORIES,
@@ -24,6 +23,7 @@ const cleanup = {
   ticketIds: [],
   customerIds: [],
   userIds: [],
+  areaIds: [],
 };
 
 test.after(async () => {
@@ -54,6 +54,9 @@ test.after(async () => {
   });
   await prisma.customer.deleteMany({
     where: { id: { in: cleanup.customerIds } },
+  });
+  await prisma.area.deleteMany({
+    where: { id: { in: cleanup.areaIds } },
   });
   await prisma.user.deleteMany({
     where: { id: { in: cleanup.userIds } },
@@ -364,13 +367,6 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       installation: { layanan: "Instalasi Baru" },
     });
 
-    await saveTicketInstallationActivity({
-      actor,
-      ticketId: ticket.id,
-      description: "Pemasangan perangkat instalasi baru",
-      meta: {},
-    });
-
     await assert.rejects(
       completeTicket({
         actor,
@@ -434,4 +430,44 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       "https://www.google.com/maps?q=-6.3000001,106.9000001"
     );
   });
+
+  await t.test(
+    "pelanggan baru dari tiket Instalasi memakai prefix kode area",
+    async () => {
+      const area = await prisma.area.create({
+        data: {
+          code: `STM${Date.now().toString().slice(-5)}`,
+          name: "Area Uji Prefix",
+        },
+        select: { id: true, code: true },
+      });
+      cleanup.areaIds.push(area.id);
+
+      const ticket = await createProcessingTicket({
+        type: "INSTALASI",
+        customerName: "ANIK",
+        installation: { layanan: "Migrasi", areaId: area.id },
+      });
+
+      const completed = await completeTicket({
+        actor,
+        ticketId: ticket.id,
+        confirmNoMaterial: true,
+        generalNotes: "Instalasi selesai",
+        latitude: -6.3,
+        longitude: 106.9,
+        meta: {},
+      });
+      assert.equal(completed.status, "DONE");
+      assert.ok(completed.customerId);
+      cleanup.customerIds.push(completed.customerId);
+
+      const customer = await prisma.customer.findUnique({
+        where: { id: completed.customerId },
+        select: { name: true, areaId: true },
+      });
+      assert.equal(customer.name, `${area.code} - ANIK`);
+      assert.equal(customer.areaId, area.id);
+    }
+  );
 });

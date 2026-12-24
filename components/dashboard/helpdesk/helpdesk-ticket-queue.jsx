@@ -79,7 +79,7 @@ export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
             <div className="min-w-0">
               <CardTitle>Antrian Tiket Baru</CardTitle>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Tiket BARU yang belum ditugaskan ke Teknisi atau NOC.
+                Tiket BARU yang belum ditugaskan ke Teknisi, NOC, atau Helpdesk.
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
                 <Badge variant="info">{summary.queue} antrian</Badge>
@@ -165,7 +165,7 @@ export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
             <EmptyState
               icon={Inbox}
               title="Antrian kosong"
-              description="Semua tiket BARU sudah ditugaskan ke Teknisi atau NOC."
+              description="Semua tiket BARU sudah ditugaskan ke Teknisi, NOC, atau Helpdesk."
               className="py-10"
             />
           ) : visibleTickets.length === 0 ? (

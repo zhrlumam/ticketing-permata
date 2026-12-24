@@ -280,6 +280,7 @@ export function buildInitialValues(ticket) {
       longitude: "",
       latitude: "",
       broadcastEnabled: true,
+      correctionReason: "",
     };
   }
 
@@ -332,6 +333,7 @@ export function buildInitialValues(ticket) {
     longitude: detail.longitude ?? "",
     latitude: detail.latitude ?? "",
     broadcastEnabled: ticket.broadcastEnabled !== false,
+    correctionReason: "",
   };
 }
 
@@ -1520,7 +1522,9 @@ export function TicketCreateForm({
             ? "NOC"
             : roleName === ROLES.TEKNISI
               ? "Teknisi"
-              : roleName || "Petugas";
+              : roleName === ROLES.HELPDESK
+                ? "Helpdesk"
+                : roleName || "Petugas";
         const comboboxOptions = assignees.map((assignee) => ({
           value: assignee.id,
           label: assignee.name,
@@ -1539,7 +1543,7 @@ export function TicketCreateForm({
             label="Ditugaskan ke"
             htmlFor="assigneeId"
             required
-            hint="Pilih satu petugas Teknisi atau NOC. Tiket langsung berstatus PROSES dan melekat ke petugas yang dipilih."
+            hint="Pilih satu petugas Teknisi, NOC, atau Helpdesk. Tiket langsung berstatus PROSES dan melekat ke petugas yang dipilih."
           >
             <SearchableCombobox
               id="assigneeId"
@@ -1547,9 +1551,9 @@ export function TicketCreateForm({
               onChange={(value) => setValue("assigneeId", value || "")}
               options={comboboxOptions}
               disabled={submitting}
-              placeholder="Cari nama Teknisi atau NOC..."
+              placeholder="Cari nama Teknisi, NOC, atau Helpdesk..."
               searchPlaceholder="Ketik nama, email, atau role..."
-              emptyText="Petugas Teknisi atau NOC tidak ditemukan."
+              emptyText="Petugas Teknisi, NOC, atau Helpdesk tidak ditemukan."
               ariaLabel="Ditugaskan ke"
             />
           </FormField>
@@ -1779,8 +1783,17 @@ export function TicketCreateForm({
 
     if (!isEdit && canAssignAssignee && !values.assigneeId) {
       setErrorMessage(
-        "Pilih petugas Teknisi atau NOC pada field Ditugaskan ke terlebih dahulu."
+        "Pilih petugas Teknisi, NOC, atau Helpdesk pada field Ditugaskan ke terlebih dahulu."
       );
+      return;
+    }
+
+    if (
+      isEdit &&
+      ticket?.status === "DONE" &&
+      !String(values.correctionReason || "").trim()
+    ) {
+      setErrorMessage("Alasan koreksi wajib diisi untuk tiket DONE.");
       return;
     }
 
@@ -1826,6 +1839,13 @@ export function TicketCreateForm({
       }
       if (isEdit || !BROADCAST_OPTION_TYPES.has(type)) {
         delete payloadValues.broadcastEnabled;
+      }
+      if (isEdit && ticket?.status === "DONE") {
+        payloadValues.correctionReason = String(
+          payloadValues.correctionReason || ""
+        ).trim();
+      } else {
+        delete payloadValues.correctionReason;
       }
       if (type === "INSTALASI" && payloadValues.customerPhone) {
         payloadValues.customerPhone = normalizeWhatsappNumber(
@@ -1922,6 +1942,36 @@ export function TicketCreateForm({
                 <p className="mt-0.5 font-semibold text-foreground">
                   {ticket.periodLabel || ticket.periodKey}
                 </p>
+              </div>
+            </div>
+          ) : null}
+
+          {isEdit && ticket?.status === "DONE" ? (
+            <div className="space-y-2.5 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-3 text-[11px] leading-relaxed text-warning">
+              <p>
+                <strong>Mode Koreksi Tiket DONE (Tutup Buku).</strong> Perubahan
+                data utama akan tercatat di riwayat dan audit log. Material,
+                foto, aktivitas, penugasan, status, dan lokasi tetap terkunci.
+              </p>
+              <div className="space-y-1">
+                <label
+                  htmlFor="correctionReason"
+                  className="block text-xs font-semibold text-foreground"
+                >
+                  Alasan Koreksi <span className="text-danger">*</span>
+                </label>
+                <input
+                  id="correctionReason"
+                  name="correctionReason"
+                  type="text"
+                  value={values.correctionReason || ""}
+                  onChange={(event) =>
+                    setValue("correctionReason", event.target.value)
+                  }
+                  placeholder="Contoh: koreksi kesalahan input data oleh teknisi"
+                  disabled={submitting}
+                  className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+                />
               </div>
             </div>
           ) : null}

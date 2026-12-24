@@ -277,6 +277,7 @@ test("Aktivitas Instalasi: timeline, foto opsional, hapus saat PROSES, wajib seb
       });
       assert.equal(completed.status, "DONE");
       assert.equal(completed.installation?.activities?.length, 1);
+      assert.equal(completed.installationActivityEnabled, true);
       if (completed.customerId) cleanup.customerIds.push(completed.customerId);
 
       await assert.rejects(
@@ -304,6 +305,113 @@ test("Aktivitas Instalasi: timeline, foto opsional, hapus saat PROSES, wajib seb
       });
       assert.equal(stillThere, 1);
     });
+  } finally {
+    if (previousDisabled === undefined) delete process.env.OPS_NOTIFIER_DISABLED;
+    else process.env.OPS_NOTIFIER_DISABLED = previousDisabled;
+  }
+});
+
+test("tiket INSTALASI non-SERPO tidak memiliki Aktivitas Instalasi dan tidak mewajibkannya", async () => {
+  const previousDisabled = process.env.OPS_NOTIFIER_DISABLED;
+  process.env.OPS_NOTIFIER_DISABLED = "true";
+
+  try {
+    const [technicianRole, helpdeskRole] = await Promise.all([
+      requiredRole(ROLES.TEKNISI),
+      requiredRole(ROLES.HELPDESK),
+    ]);
+    const technician = await prisma.user.create({
+      data: {
+        name: `${RUN_ID}-TEKNISI`,
+        email: `${RUN_ID.toLowerCase()}-teknisi@test.local`,
+        password: "not-used-in-test",
+        isActive: true,
+        roleId: technicianRole.id,
+      },
+      select: { id: true, name: true },
+    });
+    cleanup.userIds.push(technician.id);
+    const helpdesk = await prisma.user.create({
+      data: {
+        name: `${RUN_ID}-HELPDESK`,
+        email: `${RUN_ID.toLowerCase()}-helpdesk@test.local`,
+        password: "not-used-in-test",
+        isActive: true,
+        roleId: helpdeskRole.id,
+      },
+      select: { id: true, name: true },
+    });
+    cleanup.userIds.push(helpdesk.id);
+
+    let servicePackage = await prisma.servicePackage.findFirst({
+      where: { isActive: true },
+      select: { id: true },
+    });
+    if (!servicePackage) {
+      servicePackage = await prisma.servicePackage.create({
+        data: { name: `${RUN_ID}-PAKET-NON-SERPO`, speedMbps: 50, isActive: true },
+        select: { id: true },
+      });
+      cleanup.packageIds.push(servicePackage.id);
+    }
+
+    const helpdeskActor = {
+      id: helpdesk.id,
+      name: helpdesk.name,
+      roleName: ROLES.HELPDESK,
+      permissions: [
+        ...ROLE_PERMISSIONS_MAP[ROLES.HELPDESK],
+        PERMISSIONS.TICKETS_VIEW,
+      ],
+    };
+    const technicianActor = {
+      id: technician.id,
+      name: technician.name,
+      roleName: ROLES.TEKNISI,
+      permissions: [...ROLE_PERMISSIONS_MAP[ROLES.TEKNISI]],
+      additionalRoles: [],
+    };
+
+    const created = await createTicket({
+      actor: helpdeskActor,
+      data: createTicketSchema.parse({
+        type: "INSTALASI",
+        layanan: "Migrasi",
+        customerName: `${RUN_ID} Pelanggan Non SERPO`,
+        packageId: servicePackage.id,
+        assigneeId: technician.id,
+      }),
+      meta: {},
+    });
+    cleanup.ticketIds.push(created.id);
+
+    assert.equal(created.status, "PROSES");
+    assert.equal(created.installationActivityEnabled, false);
+    assert.equal(created.assignments[0].technicianId, technician.id);
+
+    await assert.rejects(
+      saveTicketInstallationActivity({
+        actor: technicianActor,
+        ticketId: created.id,
+        description: "Tidak boleh untuk tiket non-SERPO",
+        meta: {},
+      }),
+      (error) =>
+        error.statusCode === 409 && /role tambahan SERPO/.test(error.message)
+    );
+
+    const completed = await completeTicket({
+      actor: technicianActor,
+      ticketId: created.id,
+      confirmNoMaterial: true,
+      generalNotes: "Selesai",
+      latitude: -6.2,
+      longitude: 106.8,
+      meta: {},
+    });
+    assert.equal(completed.status, "DONE");
+    assert.equal(completed.installationActivityEnabled, false);
+    if (completed.customerId) cleanup.customerIds.push(completed.customerId);
   } finally {
     if (previousDisabled === undefined) delete process.env.OPS_NOTIFIER_DISABLED;
     else process.env.OPS_NOTIFIER_DISABLED = previousDisabled;

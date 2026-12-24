@@ -234,9 +234,9 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 - **SUPER ADMIN** — akses penuh ke semua fitur dan menu, pengelolaan sistem, pengguna, audit, serta permission role lain; permission role SUPER ADMIN sendiri tidak dapat diubah.
 - **DIREKTUR KEUANGAN** — laporan material, laporan persediaan material dengan export Excel, pengelolaan master material (tambah/edit/kategori/satuan/gudang/safety stock/Serial Number), mutasi stok (masuk, keluar, transfer, penyesuaian), riwayat mutasi dengan audit trail, dan tiket read-only.
 - **DIREKTUR OPERASIONAL** — monitoring tiket, teknisi, stok, pelanggan, layanan.
-- **HELPDESK** — pembuatan tiket dengan satu field **Ditugaskan ke** (Teknisi/NOC), pelanggan, layanan, performa tiket, performa teknisi, filter **Tiket Saya**, serta handover tiket ke Helpdesk lain atau Teknisi. Tiket tidak lagi bebas diambil; pengambilan mandiri dinonaktifkan.
+- **HELPDESK** — pembuatan tiket dengan satu field **Ditugaskan ke** (Teknisi/NOC/Helpdesk), pelanggan, layanan, performa tiket, performa teknisi, filter **Tiket Saya**, koreksi data utama/Catatan Pekerjaan tiket `DONE` dengan alasan wajib melalui izin `tickets.update_done`, serta handover tiket ke Helpdesk lain atau Teknisi. Tiket tidak lagi bebas diambil; pengambilan mandiri dinonaktifkan.
 - **NOC** — menerima penugasan tiket dari Helpdesk, menyelesaikan tiket, handover hanya kepada Teknisi, Aktivitas/laporan harian NOC.
-- **TEKNISI** — menerima tiket yang ditugaskan Helpdesk/handover (tanpa Ambil Tiket mandiri), material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket, handover hanya antar Teknisi. Dapat membuat tiket **TERMINASI** dan **INSTALASI** secara mandiri **hanya jika** dipasangi role tambahan **SERPO** melalui menu Pengguna; tiket yang dibuat langsung berstatus `PROSES` dan melekat ke teknisi pembuatnya tanpa langkah Ambil Tiket. Tiket Instalasi memiliki card **Aktivitas Instalasi** (foto opsional, minimal 1 aktivitas sebelum `DONE`). Teknisi tanpa role SERPO tidak melihat card pembuatan tiket TERMINASI/INSTALASI di halaman Manajemen Tiket.
+- **TEKNISI** — menerima tiket yang ditugaskan Helpdesk/handover (tanpa Ambil Tiket mandiri), material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket, handover hanya antar Teknisi. Dapat membuat tiket **TERMINASI** dan **INSTALASI** secara mandiri **hanya jika** dipasangi role tambahan **SERPO** melalui menu Pengguna; tiket yang dibuat langsung berstatus `PROSES` dan melekat ke teknisi pembuatnya tanpa langkah Ambil Tiket. Tiket Instalasi yang ditangani Teknisi ber-SERPO memiliki card **Aktivitas Instalasi** (foto opsional, minimal 1 aktivitas sebelum `DONE`); tiket Instalasi yang ditangani Teknisi non-SERPO tidak menampilkan card tersebut. Teknisi tanpa role SERPO tidak melihat card pembuatan tiket TERMINASI/INSTALASI di halaman Manajemen Tiket.
 - **SERPO (role tambahan, bukan role utama)** — hanya dapat dipasang pada pengguna dengan role utama TEKNISI; memberi izin `tickets.create_termination` dan `tickets.create_installation` untuk membuat tiket TERMINASI dan INSTALASI mandiri. Role tambahan otomatis dilepas bila pengguna dipindah dari role TEKNISI.
 - **KEPALA TEKNISI** — pengawasan read-only: dashboard monitoring tiket dan beban teknisi, performa teknisi, peta jaringan.
 
@@ -268,11 +268,12 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
   - Instalasi
   - Maintenance
   - Terminasi / Pembukaan Jalur (Terminasi/Instalasi dapat dibuat mandiri oleh Teknisi hanya jika memiliki role tambahan SERPO; tiket langsung melekat ke pembuat)
-- Penugasan tiket langsung saat pembuatan oleh Helpdesk (satu field searchable **Ditugaskan ke** untuk Teknisi/NOC; tiket langsung `PROSES`), progres, penyelesaian, aktivitas tiket, bukti foto, serta handover/serah terima (NOC→Teknisi, Teknisi↔Teknisi, Helpdesk→Helpdesk/Teknisi).
+- Penugasan tiket langsung saat pembuatan oleh Helpdesk (satu field searchable **Ditugaskan ke** untuk Teknisi/NOC/Helpdesk; tiket langsung `PROSES`), progres, penyelesaian, aktivitas tiket, bukti foto, serta handover/serah terima (NOC→Teknisi, Teknisi↔Teknisi, Helpdesk→Helpdesk/Teknisi).
 - Foto tiket maksimal 3 per tiket; Maintenance dan Instalasi Baru wajib **Foto Rumah Customer** dan **Foto Pendukung** sebelum tiket dapat diselesaikan. Foto Rumah Customer ikut tersimpan ke data pelanggan bersama long/lat/maps dan tampil di detail pelanggan.
+- Saat pelanggan baru dibuat dari tiket Instalasi (`DONE`), nama pelanggan di master diberi prefix kode area `{KODE AREA} - {NAMA}` (contoh: Area `STM` + `ANIK` → `STM - ANIK`).
 - Opsi **Gunakan Broadcast** pada form pembuatan tiket Maintenance, Instalasi, dan Laporan Khusus (default aktif). Jika dimatikan, broadcast keluar Telegram/WhatsApp event Tiket Baru tidak dikirim, tetapi notifikasi in-app tetap dibuat. Tiket Terminasi tidak memiliki opsi ini dan selalu broadcast.
 - Aktivitas Terminasi: timeline catatan berkala + foto opsional (1 foto/aktivitas, terpisah dari kuota Foto Tiket) dengan jam otomatis server (WIB), dapat ditambah/dihapus selama `PROSES`, dan minimal 1 aktivitas wajib sebelum Tiket Terminasi dapat `DONE`.
-- Aktivitas Instalasi: timeline catatan berkala + foto opsional seperti Aktivitas Terminasi, terpisah dari kuota Foto Tiket, dapat ditambah/dihapus selama `PROSES`, dan minimal 1 aktivitas wajib sebelum Tiket Instalasi dapat `DONE`.
+- Aktivitas Instalasi: timeline catatan berkala + foto opsional seperti Aktivitas Terminasi, terpisah dari kuota Foto Tiket, khusus tiket Instalasi yang ditangani Teknisi dengan role tambahan SERPO; dapat ditambah/dihapus selama `PROSES`, dan minimal 1 aktivitas wajib sebelum tiket tersebut dapat `DONE`. Tiket Instalasi yang ditangani Teknisi non-SERPO tidak menampilkan card ini dan tidak diwajibkan aktivitas.
 - Material tiket terhubung ke inventory, termasuk pemakaian dan pengembalian material.
 - Inventory:
   - Kategori material
@@ -321,7 +322,7 @@ Contoh: 20 Desember 2026 – 19 Januari 2027.
 
 - Nomor tiket berlanjut lintas periode tanpa reset.
 - Tiket belum `DONE` dari periode sebelumnya otomatis **menggantung** ke periode baru dengan nomor tiket tetap.
-- Tiket `DONE` otomatis **ditutup buku** di periode selesainya dan tidak dapat diubah lagi.
+- Tiket `DONE` otomatis **ditutup buku** di periode selesainya dan terkunci. Pengecualian: Helpdesk dan Super Admin dapat mengoreksi data utama tiket dan Catatan Pekerjaan dengan alasan koreksi wajib; material, foto, aktivitas, lokasi, penugasan, status, dan hapus paksa tetap terkunci.
 
 ## Catatan Development
 

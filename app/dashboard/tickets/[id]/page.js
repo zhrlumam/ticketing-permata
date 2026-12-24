@@ -2,10 +2,19 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { DetailSkeleton } from "@/components/shared/skeletons";
 import { TicketDetailView } from "@/components/tickets/ticket-detail-view";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import {
+  canCorrectClosedTicket,
+  hasPermission,
+  isSerpoTechnician,
+  requirePermission,
+} from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
 import { ServiceError } from "@/lib/service-error";
-import { getTicketDetail, getTicketMaterialOptions } from "@/lib/ticket-service";
+import {
+  canEditTicket,
+  getTicketDetail,
+  getTicketMaterialOptions,
+} from "@/lib/ticket-service";
 import { uuidParamSchema } from "@/lib/validations/user";
 
 export const metadata = {
@@ -74,6 +83,8 @@ async function TicketDetailContent({ params }) {
   const materialOptions = canManageMaterial
     ? await getTicketMaterialOptions()
     : null;
+  const canEdit = canEditTicket(user, ticket);
+  const canCorrectClosed = canCorrectClosedTicket(user);
 
   return (
     <TicketDetailView
@@ -82,7 +93,10 @@ async function TicketDetailContent({ params }) {
       currentUserRoleName={user.roleName}
       canComplete={hasPermission(user, PERMISSIONS.TICKETS_COMPLETE)}
       canUpdate={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
+      canEditTicket={canEdit}
+      canCorrectClosed={canCorrectClosed}
       isTechnician={user.roleName === ROLES.TEKNISI}
+      isSerpoTechnician={isSerpoTechnician(user)}
       canManageMaterial={canManageMaterial}
       canCaptureEvidence={canCaptureEvidence}
       canSaveLocation={canSaveLocation}

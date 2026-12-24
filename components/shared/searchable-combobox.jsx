@@ -386,13 +386,13 @@ export function SearchableCombobox({
             }
           }}
           className={cn(
-            "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-input bg-card px-3.5 py-2 text-left font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10",
+            "flex min-h-11 w-full min-w-0 max-w-full cursor-pointer items-center justify-between gap-2 overflow-hidden rounded-xl border border-input bg-card px-3.5 py-2 text-left font-sans text-sm text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10",
             clearable && selectedOption && !disabled && "pr-16"
           )}
         >
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 max-w-full flex-1">
             {selectedOption ? (
-              <span className="block truncate font-medium text-foreground">
+              <span className="block max-w-full truncate font-medium text-foreground">
                 {selectedOption.label}
                 {selectedOption.sublabel ? (
                   <span className="ml-1.5 hidden text-xs font-normal text-muted-foreground sm:inline">
@@ -401,7 +401,7 @@ export function SearchableCombobox({
                 ) : null}
               </span>
             ) : (
-              <span className="block truncate text-muted-foreground/80">
+              <span className="block max-w-full truncate text-muted-foreground/80">
                 {placeholder}
               </span>
             )}

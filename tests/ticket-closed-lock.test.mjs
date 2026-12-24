@@ -108,7 +108,7 @@ test("tiket DONE ditutup buku: seluruh perubahan ditolak di server", async () =>
 
   await expectClosed(
     updateTicket({
-      actor: superAdmin,
+      actor: technician,
       ticketId,
       data: {},
       meta: {},
@@ -116,7 +116,7 @@ test("tiket DONE ditutup buku: seluruh perubahan ditolak di server", async () =>
   );
   await expectClosed(
     updateTicketNotes({
-      actor: superAdmin,
+      actor: technician,
       ticketId,
       generalNotes: "Ubah catatan",
       meta: {},

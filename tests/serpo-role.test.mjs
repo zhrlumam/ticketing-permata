@@ -771,6 +771,11 @@ test("hanya Teknisi ber-SERPO yang dapat membuat TERMINASI dan tiket langsung me
         false
       );
       assert.deepEqual(created.installation?.activities, []);
+      const createdDetail = await getTicketDetail({
+        user: techActor(technicianSerpo, true),
+        ticketId: created.id,
+      });
+      assert.equal(createdDetail.installationActivityEnabled, true);
 
       const mine = await listTickets({
         user: techActor(technicianSerpo, true),

@@ -81,6 +81,7 @@ export async function PATCH(request, context) {  const { user: actor, error } = 
       actor,
       ticketId: parsedId.data,
       generalNotes: parsedBody.data.generalNotes,
+      correctionReason: parsedBody.data.correctionReason,
       meta: getRequestMeta(request),
     });
 

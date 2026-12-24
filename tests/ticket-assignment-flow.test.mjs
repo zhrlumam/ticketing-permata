@@ -82,52 +82,64 @@ function actorFromUser(user, roleName) {
   };
 }
 
-test("Helpdesk menugaskan Teknisi/NOC saat create dan tiket tidak bisa diambil mandiri", async (t) => {
+test("Helpdesk menugaskan Teknisi/NOC/Helpdesk saat create dan tiket tidak bisa diambil mandiri", async (t) => {
   const previousDisabled = process.env.OPS_NOTIFIER_DISABLED;
   process.env.OPS_NOTIFIER_DISABLED = "true";
 
   try {
-    const [helpdeskRole, technicianRole, nocRole] = await Promise.all([
-      requiredRole(ROLES.HELPDESK),
-      requiredRole(ROLES.TEKNISI),
-      requiredRole(ROLES.NOC),
-    ]);
+    const [helpdeskRole, technicianRole, nocRole, otherRole] =
+      await Promise.all([
+        requiredRole(ROLES.HELPDESK),
+        requiredRole(ROLES.TEKNISI),
+        requiredRole(ROLES.NOC),
+        requiredRole(ROLES.KEPALA_TEKNISI),
+      ]);
 
     const helpdeskUser = await createTempUser(helpdeskRole.id, "HELPDESK");
     const technicianUser = await createTempUser(technicianRole.id, "TEKNISI");
     const nocUser = await createTempUser(nocRole.id, "NOC");
+    const otherRoleUser = await createTempUser(otherRole.id, "OTHER");
     const helpdeskActor = actorFromUser(helpdeskUser, ROLES.HELPDESK);
     const technicianActor = actorFromUser(technicianUser, ROLES.TEKNISI);
     const nocActor = actorFromUser(nocUser, ROLES.NOC);
 
-    await t.test("opsi Ditugaskan ke hanya berisi Teknisi dan NOC aktif", async () => {
-      const options = await getTicketFormOptions();
-      assert.ok(Array.isArray(options.assignees));
-      assert.ok(options.assignees.some((user) => user.id === technicianUser.id));
-      assert.ok(options.assignees.some((user) => user.id === nocUser.id));
-      assert.equal(
-        options.assignees.some((user) => user.id === helpdeskUser.id),
-        false
-      );
-      for (const assignee of options.assignees) {
-        assert.ok(
-          [ROLES.TEKNISI, ROLES.NOC].includes(assignee.roleName),
-          `Role ${assignee.roleName} tidak boleh menjadi assignee`
+    await t.test(
+      "opsi Ditugaskan ke berisi Teknisi, NOC, dan Helpdesk aktif",
+      async () => {
+        const options = await getTicketFormOptions();
+        assert.ok(Array.isArray(options.assignees));
+        assert.ok(options.assignees.some((user) => user.id === technicianUser.id));
+        assert.ok(options.assignees.some((user) => user.id === nocUser.id));
+        assert.ok(options.assignees.some((user) => user.id === helpdeskUser.id));
+        assert.equal(
+          options.assignees.some((user) => user.id === otherRoleUser.id),
+          false
+        );
+        for (const assignee of options.assignees) {
+          assert.ok(
+            [ROLES.TEKNISI, ROLES.NOC, ROLES.HELPDESK].includes(
+              assignee.roleName
+            ),
+            `Role ${assignee.roleName} tidak boleh menjadi assignee`
+          );
+        }
+      }
+    );
+
+    await t.test(
+      "assignee role lain di luar Teknisi/NOC/Helpdesk ditolak",
+      async () => {
+        const payload = createTicketSchema.parse({
+          type: "TERMINASI",
+          aktivitas: `${RUN_ID} Invalid`,
+          assigneeId: otherRoleUser.id,
+        });
+        await assert.rejects(
+          createTicket({ actor: helpdeskActor, data: payload, meta: {} }),
+          (error) => error.statusCode === 400
         );
       }
-    });
-
-    await t.test("assignee non Teknisi/NOC ditolak", async () => {
-      const payload = createTicketSchema.parse({
-        type: "TERMINASI",
-        aktivitas: `${RUN_ID} Invalid`,
-        assigneeId: helpdeskUser.id,
-      });
-      await assert.rejects(
-        createTicket({ actor: helpdeskActor, data: payload, meta: {} }),
-        (error) => error.statusCode === 400
-      );
-    });
+    );
 
     await t.test("create TERMINASI langsung ditugaskan ke Teknisi", async () => {
       const payload = createTicketSchema.parse({
@@ -181,6 +193,36 @@ test("Helpdesk menugaskan Teknisi/NOC saat create dan tiket tidak bisa diambil m
       });
       assert.equal(detail.id, created.id);
       assert.equal(detail.status, "PROSES");
+    });
+
+    await t.test("create TERMINASI langsung ditugaskan ke Helpdesk", async () => {
+      const payload = createTicketSchema.parse({
+        type: "TERMINASI",
+        aktivitas: `${RUN_ID} Assign Helpdesk`,
+        assigneeId: helpdeskUser.id,
+      });
+      const created = await createTicket({
+        actor: helpdeskActor,
+        data: payload,
+        meta: {},
+      });
+      cleanup.ticketIds.push(created.id);
+
+      assert.equal(created.status, "PROSES");
+      assert.equal(created.assignments.length, 1);
+      assert.equal(created.assignments[0].technicianId, helpdeskUser.id);
+      assert.equal(created.assignments[0].status, "DIAMBIL");
+      assert.ok(created.assignments[0].acceptedAt);
+
+      const notifications = await prisma.notification.findMany({
+        where: { ticketId: created.id, userId: helpdeskUser.id },
+        select: { title: true },
+      });
+      assert.ok(
+        notifications.some(
+          (notification) => notification.title === "Ditugaskan ke Tiket"
+        )
+      );
     });
 
     await t.test("create MAINTENANCE langsung ditugaskan ke NOC dan mengisi NOC tiket", async () => {

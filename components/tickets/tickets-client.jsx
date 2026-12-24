@@ -145,6 +145,7 @@ export function TicketsClient({
   creatableTypes = [],
   canTake,
   canEdit,
+  canCorrectClosed = false,
   currentUserId,
   currentUserName = "",
   isTechnician,
@@ -316,7 +317,7 @@ export function TicketsClient({
 
   function canEditRow(ticket) {
     if (!canEdit) return false;
-    if (ticket.status === "DONE") return false;
+    if (ticket.status === "DONE") return canCorrectClosed;
     if (canViewAll) return true;
 
     return (

@@ -263,8 +263,9 @@ export function TicketInstallationActivities({
           </p>
         ) : (
           <p className="rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-[11px] font-medium text-warning">
-            Hanya petugas pelaksana aktif yang dapat menambah atau menghapus
-            Aktivitas Instalasi saat tiket berstatus PROSES.
+            Hanya Teknisi dengan role tambahan SERPO yang sedang menangani tiket
+            ini yang dapat menambah atau menghapus Aktivitas Instalasi saat
+            tiket berstatus PROSES.
           </p>
         )}
 

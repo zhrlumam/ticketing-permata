@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { TicketsClient } from "@/components/tickets/tickets-client";
 import {
+  canCorrectClosedTicket,
   getTechnicianCreatableTicketTypes,
   hasPermission,
   requirePermission,
@@ -71,6 +72,7 @@ async function TicketsContent({ searchParams }) {
       creatableTypes={creatableTypes}
       canTake={hasPermission(user, PERMISSIONS.TICKETS_TAKE)}
       canEdit={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
+      canCorrectClosed={canCorrectClosedTicket(user)}
       currentUserId={user.id}
       currentUserName={user.name}
       isTechnician={isTechnician}
