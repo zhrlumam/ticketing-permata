@@ -142,6 +142,7 @@ export function TicketsClient({
   canUseMaterial = false,
   canViewAll,
   canCreate,
+  creatableTypes = [],
   canTake,
   canEdit,
   currentUserId,
@@ -331,13 +332,12 @@ export function TicketsClient({
 
   function canCreateType(ticketType) {
     if (!canCreate) return false;
-    if (isTechnician) return ticketType === "TERMINASI";
-    return true;
+    return creatableTypes.includes(ticketType);
   }
 
   const visibleTypeCards = isTechnician
-    ? TICKET_TYPE_FORM_ORDER.filter(
-        (ticketType) => ticketType === "TERMINASI" && canCreate
+    ? TICKET_TYPE_FORM_ORDER.filter((ticketType) =>
+        creatableTypes.includes(ticketType)
       )
     : TICKET_TYPE_FORM_ORDER;
 

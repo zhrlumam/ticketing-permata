@@ -100,6 +100,12 @@ const TEXTAREA_FIELDS = new Set([
   "kendala",
 ]);
 
+const BROADCAST_OPTION_TYPES = new Set([
+  "MAINTENANCE",
+  "INSTALASI",
+  "LAPORAN_KHUSUS",
+]);
+
 const EXISTING_CUSTOMER_HIDDEN_FIELDS = new Set([
   "customerPhone",
   "nik",
@@ -273,6 +279,7 @@ export function buildInitialValues(ticket) {
       namaOdp: "",
       longitude: "",
       latitude: "",
+      broadcastEnabled: true,
     };
   }
 
@@ -324,6 +331,7 @@ export function buildInitialValues(ticket) {
     namaOdp: detail.namaOdp || "",
     longitude: detail.longitude ?? "",
     latitude: detail.latitude ?? "",
+    broadcastEnabled: ticket.broadcastEnabled !== false,
   };
 }
 
@@ -1816,6 +1824,9 @@ export function TicketCreateForm({
         delete payloadValues.longitude;
         delete payloadValues.mapUrl;
       }
+      if (isEdit || !BROADCAST_OPTION_TYPES.has(type)) {
+        delete payloadValues.broadcastEnabled;
+      }
       if (type === "INSTALASI" && payloadValues.customerPhone) {
         payloadValues.customerPhone = normalizeWhatsappNumber(
           payloadValues.customerPhone
@@ -1984,6 +1995,37 @@ export function TicketCreateForm({
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {TYPE_FIELDS[type].map(renderField)}
             </div>
+
+            {!isEdit && BROADCAST_OPTION_TYPES.has(type) ? (
+              <div className="mt-4 rounded-xl border border-border bg-background/60 p-3.5">
+                <label
+                  htmlFor="broadcastEnabled"
+                  className="flex cursor-pointer items-start gap-3"
+                >
+                  <input
+                    id="broadcastEnabled"
+                    name="broadcastEnabled"
+                    type="checkbox"
+                    checked={values.broadcastEnabled !== false}
+                    onChange={(event) =>
+                      setValue("broadcastEnabled", event.target.checked)
+                    }
+                    disabled={submitting}
+                    className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-input accent-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-foreground">
+                      Gunakan Broadcast
+                    </span>
+                    <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
+                      Jika dimatikan, broadcast keluar Telegram/WhatsApp untuk
+                      event Tiket Baru tidak dikirim. Notifikasi in-app tetap
+                      dibuat.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            ) : null}
 
             {canUseMaterial && !isNewTermination ? (
               isEdit && ticket.status === "DONE" ? (

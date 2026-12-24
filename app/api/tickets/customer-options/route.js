@@ -9,6 +9,7 @@ export async function GET(request) {
   const { error } = await authorizeApi([
     PERMISSIONS.TICKETS_CREATE,
     PERMISSIONS.TICKETS_CREATE_TERMINATION,
+    PERMISSIONS.TICKETS_CREATE_INSTALLATION,
     PERMISSIONS.TICKETS_UPDATE,
   ]);
   if (error) {

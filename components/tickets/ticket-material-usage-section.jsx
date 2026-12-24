@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { Package, Plus, Trash2 } from "lucide-react";
 import { SearchableCombobox } from "@/components/shared/searchable-combobox";
+import { SerialScanInput } from "@/components/shared/serial-scan-input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -410,17 +411,17 @@ export function TicketMaterialUsageSection({
                     </label>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {Array.from({ length: snCount }).map((_, snIndex) => (
-                        <input
+                        <SerialScanInput
                           key={snIndex}
-                          type="text"
                           value={snValues[snIndex] || ""}
-                          onChange={(event) =>
-                            updateSerialNumber(snIndex, event.target.value)
+                          onChange={(value) =>
+                            updateSerialNumber(snIndex, value)
                           }
                           placeholder={`SN Modem ${snIndex + 1} (contoh: ZTEG12345678)`}
-                          aria-label={`SN Modem unit ${snIndex + 1}`}
+                          ariaLabel={`SN Modem unit ${snIndex + 1}`}
                           disabled={disabled}
                           className={inputClass}
+                          scannerTitle={`Scan Barcode Modem — Unit ${snIndex + 1}`}
                         />
                       ))}
                     </div>

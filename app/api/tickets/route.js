@@ -61,6 +61,7 @@ export async function POST(request) {
   const { user: actor, error } = await authorizeApi([
     PERMISSIONS.TICKETS_CREATE,
     PERMISSIONS.TICKETS_CREATE_TERMINATION,
+    PERMISSIONS.TICKETS_CREATE_INSTALLATION,
   ]);
   if (error) {
     return error;

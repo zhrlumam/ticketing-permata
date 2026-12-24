@@ -236,8 +236,8 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 - **DIREKTUR OPERASIONAL** — monitoring tiket, teknisi, stok, pelanggan, layanan.
 - **HELPDESK** — pembuatan tiket dengan satu field **Ditugaskan ke** (Teknisi/NOC), pelanggan, layanan, performa tiket, performa teknisi, filter **Tiket Saya**, serta handover tiket ke Helpdesk lain atau Teknisi. Tiket tidak lagi bebas diambil; pengambilan mandiri dinonaktifkan.
 - **NOC** — menerima penugasan tiket dari Helpdesk, menyelesaikan tiket, handover hanya kepada Teknisi, Aktivitas/laporan harian NOC.
-- **TEKNISI** — menerima tiket yang ditugaskan Helpdesk/handover (tanpa Ambil Tiket mandiri), material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket, handover hanya antar Teknisi. Dapat membuat tiket **TERMINASI** secara mandiri **hanya jika** dipasangi role tambahan **SERPO** melalui menu Pengguna; tiket Terminasi yang dibuat langsung berstatus `PROSES` dan melekat ke teknisi pembuatnya tanpa langkah Ambil Tiket. Form pembuatan Terminasi hanya berisi data utama; lokasi GPS dan material dilengkapi setelah tiket dibuat melalui halaman detail tiket selama belum `DONE`. Teknisi tanpa role SERPO tidak melihat card tiket Terminasi di halaman Manajemen Tiket.
-- **SERPO (role tambahan, bukan role utama)** — hanya dapat dipasang pada pengguna dengan role utama TEKNISI; memberi izin `tickets.create_termination` untuk membuat tiket TERMINASI mandiri. Role tambahan otomatis dilepas bila pengguna dipindah dari role TEKNISI.
+- **TEKNISI** — menerima tiket yang ditugaskan Helpdesk/handover (tanpa Ambil Tiket mandiri), material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket, handover hanya antar Teknisi. Dapat membuat tiket **TERMINASI** dan **INSTALASI** secara mandiri **hanya jika** dipasangi role tambahan **SERPO** melalui menu Pengguna; tiket yang dibuat langsung berstatus `PROSES` dan melekat ke teknisi pembuatnya tanpa langkah Ambil Tiket. Tiket Instalasi memiliki card **Aktivitas Instalasi** (foto opsional, minimal 1 aktivitas sebelum `DONE`). Teknisi tanpa role SERPO tidak melihat card pembuatan tiket TERMINASI/INSTALASI di halaman Manajemen Tiket.
+- **SERPO (role tambahan, bukan role utama)** — hanya dapat dipasang pada pengguna dengan role utama TEKNISI; memberi izin `tickets.create_termination` dan `tickets.create_installation` untuk membuat tiket TERMINASI dan INSTALASI mandiri. Role tambahan otomatis dilepas bila pengguna dipindah dari role TEKNISI.
 - **KEPALA TEKNISI** — pengawasan read-only: dashboard monitoring tiket dan beban teknisi, performa teknisi, peta jaringan.
 
 ## Modul yang Sudah Tersedia
@@ -267,10 +267,12 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
   - Laporan Khusus
   - Instalasi
   - Maintenance
-  - Terminasi / Pembukaan Jalur (mandiri oleh Teknisi hanya jika memiliki role tambahan SERPO; tiket langsung melekat ke pembuat)
+  - Terminasi / Pembukaan Jalur (Terminasi/Instalasi dapat dibuat mandiri oleh Teknisi hanya jika memiliki role tambahan SERPO; tiket langsung melekat ke pembuat)
 - Penugasan tiket langsung saat pembuatan oleh Helpdesk (satu field searchable **Ditugaskan ke** untuk Teknisi/NOC; tiket langsung `PROSES`), progres, penyelesaian, aktivitas tiket, bukti foto, serta handover/serah terima (NOC→Teknisi, Teknisi↔Teknisi, Helpdesk→Helpdesk/Teknisi).
 - Foto tiket maksimal 3 per tiket; Maintenance dan Instalasi Baru wajib **Foto Rumah Customer** dan **Foto Pendukung** sebelum tiket dapat diselesaikan. Foto Rumah Customer ikut tersimpan ke data pelanggan bersama long/lat/maps dan tampil di detail pelanggan.
+- Opsi **Gunakan Broadcast** pada form pembuatan tiket Maintenance, Instalasi, dan Laporan Khusus (default aktif). Jika dimatikan, broadcast keluar Telegram/WhatsApp event Tiket Baru tidak dikirim, tetapi notifikasi in-app tetap dibuat. Tiket Terminasi tidak memiliki opsi ini dan selalu broadcast.
 - Aktivitas Terminasi: timeline catatan berkala + foto opsional (1 foto/aktivitas, terpisah dari kuota Foto Tiket) dengan jam otomatis server (WIB), dapat ditambah/dihapus selama `PROSES`, dan minimal 1 aktivitas wajib sebelum Tiket Terminasi dapat `DONE`.
+- Aktivitas Instalasi: timeline catatan berkala + foto opsional seperti Aktivitas Terminasi, terpisah dari kuota Foto Tiket, dapat ditambah/dihapus selama `PROSES`, dan minimal 1 aktivitas wajib sebelum Tiket Instalasi dapat `DONE`.
 - Material tiket terhubung ke inventory, termasuk pemakaian dan pengembalian material.
 - Inventory:
   - Kategori material

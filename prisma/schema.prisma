@@ -143,6 +143,7 @@ model User {
   nocActivities         NocActivity[]    @relation("NocActivityCreator")
   nocReportAttachments  NocReportAttachment[] @relation("NocReportAttachmentUploader")
   terminationActivities TicketTerminationActivity[] @relation("TerminationActivityCreator")
+  installationActivities TicketInstallationActivity[] @relation("InstallationActivityCreator")
 
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
@@ -388,6 +389,9 @@ model Ticket {
   // Pembuat tiket
   createdById       String       @db.Uuid
 
+  // Opsi broadcast keluar event Tiket Baru saat tiket dibuat (false = tidak broadcast).
+  broadcastEnabled  Boolean      @default(true)
+
   generalNotes         String?
   completedAt          DateTime?
   completionLatitude   Float?
@@ -419,6 +423,7 @@ model Ticket {
   materialReturns   TicketMaterialReturn[]
   evidences         TicketEvidence[]
   terminationActivities TicketTerminationActivity[]
+  installationActivities TicketInstallationActivity[]
   inventoryTransactions InventoryTransaction[]
   notifications     Notification[]
 
@@ -575,6 +580,29 @@ model TicketTerminationActivity {
 
   ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   createdBy User?  @relation("TerminationActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+}
+
+// ======================================================
+// 11c. AKTIVITAS INSTALASI / TIMELINE PEKERJAAN
+// Catatan berkala teknisi saat mengerjakan Tiket Instalasi.
+// Terpisah dari TicketActivity (log sistem) dan kuota Foto Tiket.
+// ======================================================
+
+model TicketInstallationActivity {
+  id            String   @id @default(uuid()) @db.Uuid
+  ticketId      String   @db.Uuid
+  description   String   @db.Text
+  photoPath     String?
+  photoMimeType String?
+  photoFileName String?
+  photoSize     Int?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("InstallationActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([ticketId, createdAt])
 }

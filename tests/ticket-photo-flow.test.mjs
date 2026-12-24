@@ -10,6 +10,7 @@ import {
   saveTicketEvidence,
 } from "@/lib/ticket-evidence-service";
 import { completeTicket, getTicketDetail } from "@/lib/ticket-service";
+import { saveTicketInstallationActivity } from "@/lib/ticket-installation-activity-service";
 import {
   MAX_TICKET_EVIDENCE_COUNT,
   TICKET_EVIDENCE_CATEGORIES,
@@ -361,6 +362,13 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       type: "INSTALASI",
       customerName: `${RUN_ID} Pelanggan Instalasi Baru`,
       installation: { layanan: "Instalasi Baru" },
+    });
+
+    await saveTicketInstallationActivity({
+      actor,
+      ticketId: ticket.id,
+      description: "Pemasangan perangkat instalasi baru",
+      meta: {},
     });
 
     await assert.rejects(

@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { TicketsClient } from "@/components/tickets/tickets-client";
 import {
+  getTechnicianCreatableTicketTypes,
   hasPermission,
-  isSerpoTechnician,
   requirePermission,
 } from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
+import { TICKET_TYPE_FORM_ORDER } from "@/lib/ticket-constants";
 import {
   getTicketFormOptions,
   getTicketMaterialOptions,
@@ -32,9 +33,12 @@ async function TicketsContent({ searchParams }) {
 
   const canViewAll = hasPermission(user, PERMISSIONS.TICKETS_VIEW);
   const isTechnician = user.roleName === ROLES.TEKNISI;
-  const canCreate = isTechnician
-    ? isSerpoTechnician(user)
-    : hasPermission(user, PERMISSIONS.TICKETS_CREATE);
+  const creatableTypes = isTechnician
+    ? getTechnicianCreatableTicketTypes(user)
+    : hasPermission(user, PERMISSIONS.TICKETS_CREATE)
+      ? TICKET_TYPE_FORM_ORDER
+      : [];
+  const canCreate = creatableTypes.length > 0;
   const canUseMaterial =
     canCreate && hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
   const initialScope = canViewAll ? "all" : "mine";
@@ -64,6 +68,7 @@ async function TicketsContent({ searchParams }) {
       canUseMaterial={canUseMaterial}
       canViewAll={canViewAll}
       canCreate={canCreate}
+      creatableTypes={creatableTypes}
       canTake={hasPermission(user, PERMISSIONS.TICKETS_TAKE)}
       canEdit={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
       currentUserId={user.id}

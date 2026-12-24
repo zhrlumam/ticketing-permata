@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "@/lib/prisma";
 import {
+  canTechnicianCreateTicketType,
+  getTechnicianCreatableTicketTypes,
   isSerpoTechnician,
 } from "@/lib/permissions";
 import {
@@ -33,6 +35,7 @@ const cleanup = {
   itemIds: [],
   locationIds: [],
   categoryIds: [],
+  packageIds: [],
 };
 
 test.after(async () => {
@@ -61,6 +64,9 @@ test.after(async () => {
   });
   await prisma.inventoryCategory.deleteMany({
     where: { id: { in: cleanup.categoryIds } },
+  });
+  await prisma.servicePackage.deleteMany({
+    where: { id: { in: cleanup.packageIds } },
   });
   await prisma.user.deleteMany({
     where: { id: { in: cleanup.userIds } },
@@ -99,10 +105,11 @@ async function createTempUser({ roleId, suffix, additionalRoleIds = [] }) {
   return user;
 }
 
-test("definisi RBAC: SERPO role tambahan dengan izin khusus Terminasi", () => {
+test("definisi RBAC: SERPO role tambahan dengan izin khusus Terminasi dan Instalasi", () => {
   assert.ok(ROLE_PERMISSIONS_MAP[ROLES.SERPO]);
   assert.deepEqual(ROLE_PERMISSIONS_MAP[ROLES.SERPO], [
     PERMISSIONS.TICKETS_CREATE_TERMINATION,
+    PERMISSIONS.TICKETS_CREATE_INSTALLATION,
   ]);
   assert.equal(
     ROLE_PERMISSIONS_MAP[ROLES.TEKNISI].includes(
@@ -122,13 +129,51 @@ test("definisi RBAC: SERPO role tambahan dengan izin khusus Terminasi", () => {
         definition.key === PERMISSIONS.TICKETS_CREATE_TERMINATION
     )
   );
+  assert.ok(
+    PERMISSION_DEFINITIONS.some(
+      (definition) =>
+        definition.key === PERMISSIONS.TICKETS_CREATE_INSTALLATION
+    )
+  );
 
   const serpoTechUser = {
     roleName: ROLES.TEKNISI,
-    permissions: [PERMISSIONS.TICKETS_CREATE_TERMINATION],
+    permissions: [
+      PERMISSIONS.TICKETS_CREATE_TERMINATION,
+      PERMISSIONS.TICKETS_CREATE_INSTALLATION,
+    ],
     additionalRoles: [{ name: ROLES.SERPO }],
   };
   assert.equal(isSerpoTechnician(serpoTechUser), true);
+  assert.equal(canTechnicianCreateTicketType(serpoTechUser, "TERMINASI"), true);
+  assert.equal(canTechnicianCreateTicketType(serpoTechUser, "INSTALASI"), true);
+  assert.equal(canTechnicianCreateTicketType(serpoTechUser, "MAINTENANCE"), false);
+  assert.equal(canTechnicianCreateTicketType(serpoTechUser, "LAPORAN_KHUSUS"), false);
+  assert.deepEqual(getTechnicianCreatableTicketTypes(serpoTechUser), [
+    "INSTALASI",
+    "TERMINASI",
+  ]);
+
+  const installationOnly = {
+    ...serpoTechUser,
+    permissions: [PERMISSIONS.TICKETS_CREATE_INSTALLATION],
+  };
+  assert.equal(canTechnicianCreateTicketType(installationOnly, "INSTALASI"), true);
+  assert.equal(canTechnicianCreateTicketType(installationOnly, "TERMINASI"), false);
+  assert.deepEqual(getTechnicianCreatableTicketTypes(installationOnly), [
+    "INSTALASI",
+  ]);
+
+  const terminationOnly = {
+    ...serpoTechUser,
+    permissions: [PERMISSIONS.TICKETS_CREATE_TERMINATION],
+  };
+  assert.equal(canTechnicianCreateTicketType(terminationOnly, "INSTALASI"), false);
+  assert.equal(canTechnicianCreateTicketType(terminationOnly, "TERMINASI"), true);
+  assert.deepEqual(getTechnicianCreatableTicketTypes(terminationOnly), [
+    "TERMINASI",
+  ]);
+
   assert.equal(
     isSerpoTechnician({
       roleName: ROLES.TEKNISI,
@@ -471,7 +516,18 @@ test("hanya Teknisi ber-SERPO yang dapat membuat TERMINASI dan tiket langsung me
         }),
         (error) =>
           error.statusCode === 403 &&
-          /hanya dapat membuat tiket jenis TERMINASI/.test(error.message)
+          /hanya dapat membuat tiket jenis TERMINASI atau INSTALASI/.test(
+            error.message
+          )
+      );
+
+      await assert.rejects(
+        createTicket({
+          actor: techActor(technicianSerpo, true),
+          data: { type: "LAPORAN_KHUSUS" },
+          meta: {},
+        }),
+        (error) => error.statusCode === 403
       );
     });
 
@@ -661,6 +717,121 @@ test("hanya Teknisi ber-SERPO yang dapat membuat TERMINASI dan tiket langsung me
       });
       assert.equal(storedTicket.completionLatitude, -6.2);
       assert.equal(storedTicket.completionLongitude, 106.8);
+    });
+
+    await t.test("Teknisi ber-SERPO dapat membuat INSTALASI langsung PROSES dan melekat ke pembuat", async () => {
+      let servicePackage = await prisma.servicePackage.findFirst({
+        where: { isActive: true },
+        select: { id: true },
+      });
+      if (!servicePackage) {
+        servicePackage = await prisma.servicePackage.create({
+          data: { name: `${RUN_ID}-PAKET`, speedMbps: 50, isActive: true },
+          select: { id: true },
+        });
+        cleanup.packageIds.push(servicePackage.id);
+      }
+
+      const instalasiPayload = createTicketSchema.parse({
+        type: "INSTALASI",
+        layanan: "Instalasi Baru",
+        salesName: "Sales Uji",
+        customerName: `${RUN_ID} Lembaga Trial`,
+        customerPhone: "081234567890",
+        packageId: servicePackage.id,
+        keterangan: "Instalasi trial lembaga",
+      });
+      const created = await createTicket({
+        actor: techActor(technicianSerpo, true),
+        data: instalasiPayload,
+        meta: {},
+      });
+      cleanup.ticketIds.push(created.id);
+
+      assert.equal(created.type, "INSTALASI");
+      assert.equal(created.status, "PROSES");
+      assert.equal(created.createdBy.id, technicianSerpo.id);
+      assert.equal(created.installation?.layanan, "Instalasi Baru");
+      assert.equal(created.assignments.length, 1);
+      assert.equal(created.assignments[0].technicianId, technicianSerpo.id);
+      assert.equal(created.assignments[0].status, "DIAMBIL");
+      assert.ok(created.assignments[0].acceptedAt);
+      assert.equal(
+        created.activities.some(
+          (activity) =>
+            activity.action === "TIKET_DIBUAT" &&
+            activity.toStatus === "PROSES"
+        ),
+        true
+      );
+      assert.equal(
+        created.activities.some(
+          (activity) => activity.action === "TIKET_DIAMBIL"
+        ),
+        false
+      );
+      assert.deepEqual(created.installation?.activities, []);
+
+      const mine = await listTickets({
+        user: techActor(technicianSerpo, true),
+        scope: "mine",
+        limit: 20,
+      });
+      assert.ok(mine.items.some((item) => item.id === created.id));
+
+      const notifications = await prisma.notification.findMany({
+        where: { ticketId: created.id },
+        select: { title: true },
+      });
+      assert.ok(
+        notifications.some(
+          (notification) => notification.title === "Tiket Instalasi Dibuat"
+        )
+      );
+    });
+
+    await t.test("izin INSTALASI dan TERMINASI SERPO dapat dibatasi terpisah", async () => {
+      let servicePackage = await prisma.servicePackage.findFirst({
+        where: { isActive: true },
+        select: { id: true },
+      });
+      if (!servicePackage) {
+        servicePackage = await prisma.servicePackage.create({
+          data: { name: `${RUN_ID}-PAKET-SPLIT`, speedMbps: 50, isActive: true },
+          select: { id: true },
+        });
+        cleanup.packageIds.push(servicePackage.id);
+      }
+
+      const installOnlyActor = {
+        ...techActor(technicianSerpo, true),
+        permissions: [
+          ...ROLE_PERMISSIONS_MAP[ROLES.TEKNISI],
+          PERMISSIONS.TICKETS_CREATE_INSTALLATION,
+          PERMISSIONS.TICKETS_VIEW,
+        ],
+      };
+      const created = await createTicket({
+        actor: installOnlyActor,
+        data: createTicketSchema.parse({
+          type: "INSTALASI",
+          layanan: "Migrasi",
+          customerName: `${RUN_ID} Lembaga Migrasi`,
+          packageId: servicePackage.id,
+        }),
+        meta: {},
+      });
+      cleanup.ticketIds.push(created.id);
+      assert.equal(created.type, "INSTALASI");
+
+      await assert.rejects(
+        createTicket({
+          actor: installOnlyActor,
+          data: terminasiPayload,
+          meta: {},
+        }),
+        (error) => error.statusCode === 403
+      );
     });
 
     await t.test("Helpdesk tetap dapat membuat TERMINASI berstatus BARU", async () => {

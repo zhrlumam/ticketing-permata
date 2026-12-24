@@ -26,11 +26,13 @@ import { InventoryMutationDialog } from "@/components/inventory/inventory-dialog
 import { AddTechnicianDialog } from "@/components/tickets/add-technician-dialog";
 import { HandoverTicketDialog } from "@/components/tickets/handover-ticket-dialog";
 import { TicketEvidenceCamera } from "@/components/tickets/ticket-evidence-camera";
+import { TicketInstallationActivities } from "@/components/tickets/ticket-installation-activities";
 import { TicketTerminationActivities } from "@/components/tickets/ticket-termination-activities";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CopyTextButton } from "@/components/customers/copy-text-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchableCombobox } from "@/components/shared/searchable-combobox";
+import { SerialScanInput } from "@/components/shared/serial-scan-input";
 import { EmptyState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -667,6 +669,9 @@ export function TicketDetailView({
   const missingTerminationActivity =
     ticket.type === "TERMINASI" &&
     (ticket.termination?.activities || []).length === 0;
+  const missingInstallationActivity =
+    ticket.type === "INSTALASI" &&
+    (ticket.installation?.activities || []).length === 0;
   const canManageTerminationActivities =
     ticket.status === "PROSES" &&
     (isSuperAdmin ||
@@ -675,12 +680,14 @@ export function TicketDetailView({
           assignment.technicianId === currentUserId &&
           assignment.status === "DIAMBIL"
       ));
+  const canManageInstallationActivities = canManageTerminationActivities;
   const canCompleteNow =
     ticket.status === "PROSES" &&
     isAssignedToMe &&
     canComplete &&
     missingEvidenceCategories.length === 0 &&
-    !missingTerminationActivity;
+    !missingTerminationActivity &&
+    !missingInstallationActivity;
   const canEditNotes =
     ticket.status !== "DONE" &&
     canUpdate &&
@@ -1572,16 +1579,14 @@ export function TicketDetailView({
               </label>
               <div className="grid gap-2 sm:grid-cols-2">
                 {Array.from({ length: snCount }).map((_, snIndex) => (
-                  <input
+                  <SerialScanInput
                     key={snIndex}
-                    type="text"
                     value={snValues[snIndex] || ""}
-                    onChange={(event) =>
-                      updateSerialNumber(snIndex, event.target.value)
-                    }
+                    onChange={(value) => updateSerialNumber(snIndex, value)}
                     placeholder={`SN Modem ${snIndex + 1} (contoh: ZTEG12345678)`}
-                    aria-label={`SN Modem unit ${snIndex + 1}`}
+                    ariaLabel={`SN Modem unit ${snIndex + 1}`}
                     className={inputClass}
+                    scannerTitle={`Scan Barcode Modem — Unit ${snIndex + 1}`}
                   />
                 ))}
               </div>
@@ -2249,6 +2254,14 @@ export function TicketDetailView({
             />
           ) : null}
 
+          {ticket.type === "INSTALASI" ? (
+            <TicketInstallationActivities
+              ticket={ticket}
+              canManage={canManageInstallationActivities}
+              coords={coords}
+            />
+          ) : null}
+
           <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
@@ -2905,24 +2918,24 @@ export function TicketDetailView({
                               <div className="grid gap-2 sm:grid-cols-2">
                                 {Array.from({ length: snCount }).map(
                                   (_, snIndex) => (
-                                    <input
+                                    <SerialScanInput
                                       key={snIndex}
-                                      type="text"
                                       value={snValues[snIndex] || ""}
-                                      onChange={(event) => {
+                                      onChange={(value) => {
                                         const next = Array.from(
                                           { length: snCount },
                                           (_, i) => snValues[i] || ""
                                         );
-                                        next[snIndex] = event.target.value;
+                                        next[snIndex] = value;
                                         setReturnDraft((prev) => ({
                                           ...prev,
                                           notes: next.join(", "),
                                         }));
                                       }}
                                       placeholder={`SN Modem ${snIndex + 1} (contoh: ZTEG12345678)`}
-                                      aria-label={`SN Modem dikembalikan unit ${snIndex + 1}`}
+                                      ariaLabel={`SN Modem dikembalikan unit ${snIndex + 1}`}
                                       className="h-10 w-full rounded-xl border border-input bg-card px-3.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
+                                      scannerTitle={`Scan Barcode Modem Dikembalikan — Unit ${snIndex + 1}`}
                                     />
                                   )
                                 )}
@@ -3149,6 +3162,10 @@ export function TicketDetailView({
                 <DetailRow
                   label="PERIODE"
                   value={ticket.periodLabel || ticket.periodKey}
+                />
+                <DetailRow
+                  label="BROADCAST"
+                  value={ticket.broadcastEnabled === false ? "Nonaktif" : "Aktif"}
                 />
                 <DetailRow label="TGL" value={formatDate(ticket.ticketDate)} />
                 <div className="space-y-1.5">
