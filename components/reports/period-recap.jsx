@@ -15,6 +15,7 @@ import {
   Send,
   Ticket,
   Trash2,
+  XCircle,
 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
@@ -32,6 +33,7 @@ import { cn } from "@/lib/utils";
 
 const RECAP_TYPES = {
   MAINTENANCE: "Maintenance",
+  PEMELIHARAAN: "Pemeliharaan",
   INSTALASI: "Instalasi",
   LAPORAN_KHUSUS: "Laporan Khusus",
   TERMINASI: "Terminasi",
@@ -73,7 +75,7 @@ const TYPE_OPTIONS = [
 function typeLabel(type) {
   return type === "ALL" ? "semua jenis tiket" : RECAP_TYPES[type] || type;
 }
-const STATUS_OPTIONS = ["DONE", "PROSES", "BARU"];
+const STATUS_OPTIONS = ["DONE", "MENUNGGU_VERIFIKASI", "DITOLAK", "PROSES", "BARU"];
 
 function buildExportHref(recap, resellerFilter = "ALL") {
   const params = new URLSearchParams();
@@ -547,6 +549,10 @@ export function PeriodRecap({
       ? {
           BARU: filteredEntries.filter((e) => e.status === "BARU").length,
           PROSES: filteredEntries.filter((e) => e.status === "PROSES").length,
+          MENUNGGU_VERIFIKASI: filteredEntries.filter(
+            (e) => e.status === "MENUNGGU_VERIFIKASI"
+          ).length,
+          DITOLAK: filteredEntries.filter((e) => e.status === "DITOLAK").length,
           DONE: filteredEntries.filter((e) => e.status === "DONE").length,
         }
       : recap.counts;
@@ -1320,7 +1326,7 @@ function MaterialFinanceSection({ materialFinance }) {
 function RecapBody({ recap, isSubmission, materialFinance }) {
   return (
     <div className="space-y-4">
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         <StatCard
           title="Tiket Ditampilkan"
           value={recap.total}
@@ -1328,9 +1334,23 @@ function RecapBody({ recap, isSubmission, materialFinance }) {
           icon={Ticket}
           tone="primary"
         />
-        <StatCard title="DONE" value={recap.counts.DONE} subtitle="Selesai pada periode ini" icon={Check} tone="sky" />
-        <StatCard title="PROSES" value={recap.counts.PROSES} subtitle="Sedang dikerjakan" icon={FileText} tone="warning" />
-        <StatCard title="BARU" value={recap.counts.BARU} subtitle="Belum diambil teknisi" icon={FileText} tone="purple" />
+        <StatCard title="DONE" value={recap.counts.DONE || 0} subtitle="Selesai pada periode ini" icon={Check} tone="sky" />
+        <StatCard
+          title="MENUNGGU VERIFIKASI"
+          value={recap.counts.MENUNGGU_VERIFIKASI || 0}
+          subtitle="Diajukan ke Helpdesk"
+          icon={FileText}
+          tone="sky"
+        />
+        <StatCard
+          title="VERIFIKASI DITOLAK"
+          value={recap.counts.DITOLAK || 0}
+          subtitle="Verifikasi ditolak oleh Helpdesk"
+          icon={XCircle}
+          tone="warning"
+        />
+        <StatCard title="PROSES" value={recap.counts.PROSES || 0} subtitle="Sedang dikerjakan" icon={FileText} tone="warning" />
+        <StatCard title="BARU" value={recap.counts.BARU || 0} subtitle="Belum diambil teknisi" icon={FileText} tone="purple" />
       </section>
 
       {isSubmission ? <MaterialFinanceSection materialFinance={materialFinance} /> : null}

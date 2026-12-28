@@ -8,6 +8,7 @@ import {
   Download,
   Network,
   Package,
+  Settings,
   Ticket,
 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
@@ -35,6 +36,7 @@ const TABS = [
   { id: "instalasi", label: "Instalasi Baru", icon: Package },
   { id: "laporan-khusus", label: "Laporan Khusus", icon: ClipboardList },
   { id: "gangguan", label: "Gangguan", icon: AlertTriangle },
+  { id: "pemeliharaan", label: "Pemeliharaan", icon: Settings },
   { id: "terminasi", label: "Terminasi", icon: Network },
 ];
 
@@ -406,7 +408,7 @@ function FeeSalesCard({ schedule, totalFee }) {
         <div>
           <CardTitle>Nilai Fee Sales</CardTitle>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Fee sales per tiket instalasi berdasarkan kecepatan paket.
+            Fee sales per tiket instalasi berdasarkan paket di menu Paket Internet.
           </p>
         </div>
         <div className="w-full rounded-xl border border-border/70 bg-muted/20 px-3 py-2 text-left sm:w-auto sm:text-right">
@@ -419,21 +421,27 @@ function FeeSalesCard({ schedule, totalFee }) {
         </div>
       </CardHeader>
       <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-          {schedule.map((item) => (
-            <li
-              key={item.speedMbps}
-              className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5 text-center"
-            >
-              <p className="text-[11px] font-medium text-muted-foreground">
-                {item.speedMbps} Mbps
-              </p>
-              <p className="mt-0.5 font-stat text-xs font-semibold text-foreground">
-                {formatRupiah(item.fee)}
-              </p>
-            </li>
-          ))}
-        </ul>
+        {schedule.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Belum ada paket internet dengan nilai fee sales. Atur Fee Sales pada menu Paket Internet.
+          </p>
+        ) : (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {schedule.map((item, index) => (
+              <li
+                key={item.id ?? `${item.name}-${item.speedMbps ?? index}`}
+                className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5 text-center"
+              >
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  {item.name || `${item.speedMbps} Mbps`}
+                </p>
+                <p className="mt-0.5 font-stat text-xs font-semibold text-foreground">
+                  {formatRupiah(item.fee)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </CardContent>
     </Card>
   );
@@ -1008,6 +1016,182 @@ function GangguanSection({ data }) {
   );
 }
 
+function PemeliharaanSection({ data }) {
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <TableCard
+          title="Rekap Pemeliharaan per Jenis Pekerjaan"
+          description="Jumlah tiket pemeliharaan selesai berdasarkan jenis pekerjaan."
+          badge={`${formatNumber(data.total)} pemeliharaan`}
+        >
+          <PaginatedTable
+            rows={data.byJobType}
+            header={
+              <TableRow>
+                <TableHead className="w-12">No</TableHead>
+                <TableHead>Jenis Pekerjaan</TableHead>
+                <TableHead className="text-right">Jumlah</TableHead>
+              </TableRow>
+            }
+            renderRow={(row, index) => (
+              <TableRow key={row.key}>
+                <TableCell className="text-xs text-muted-foreground">
+                  {index + 1}
+                </TableCell>
+                <TableCell className="text-xs text-foreground">
+                  {row.name}
+                </TableCell>
+                <TableCell className="text-right font-stat text-xs font-semibold">
+                  {formatNumber(row.count)}
+                </TableCell>
+              </TableRow>
+            )}
+            totalRow={
+              <TotalRow>
+                <TableCell />
+                <TableCell className="text-xs">Total</TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {formatNumber(data.total)}
+                </TableCell>
+              </TotalRow>
+            }
+            renderMobileRow={(row, index) => (
+              <MobileRow
+                key={row.key}
+                index={index}
+                title={row.name}
+                badge={`${formatNumber(row.count)} tiket`}
+              />
+            )}
+            mobileTotal={
+              <MobileTotal value={`${formatNumber(data.total)} pemeliharaan`} />
+            }
+          />
+        </TableCard>
+
+        <TableCard
+          title="Rekap Pemeliharaan per Objek"
+          description="Jumlah tiket pemeliharaan selesai berdasarkan objek infrastruktur."
+          badge={`${formatNumber(data.total)} pemeliharaan`}
+        >
+          <PaginatedTable
+            rows={data.byObject}
+            header={
+              <TableRow>
+                <TableHead className="w-12">No</TableHead>
+                <TableHead>Objek</TableHead>
+                <TableHead className="text-right">Jumlah</TableHead>
+              </TableRow>
+            }
+            renderRow={(row, index) => (
+              <TableRow key={row.key}>
+                <TableCell className="text-xs text-muted-foreground">
+                  {index + 1}
+                </TableCell>
+                <TableCell className="text-xs text-foreground">
+                  {row.name}
+                </TableCell>
+                <TableCell className="text-right font-stat text-xs font-semibold">
+                  {formatNumber(row.count)}
+                </TableCell>
+              </TableRow>
+            )}
+            totalRow={
+              <TotalRow>
+                <TableCell />
+                <TableCell className="text-xs">Total</TableCell>
+                <TableCell className="text-right font-stat text-xs">
+                  {formatNumber(data.total)}
+                </TableCell>
+              </TotalRow>
+            }
+            renderMobileRow={(row, index) => (
+              <MobileRow
+                key={row.key}
+                index={index}
+                title={row.name}
+                badge={`${formatNumber(row.count)} tiket`}
+              />
+            )}
+            mobileTotal={
+              <MobileTotal value={`${formatNumber(data.total)} pemeliharaan`} />
+            }
+          />
+        </TableCard>
+      </div>
+
+      <TableCard
+        title="Daftar Tiket Pemeliharaan Selesai"
+        description="Rincian tiket pemeliharaan DONE pada periode ini."
+        badge={`${formatNumber(data.total)} tiket`}
+      >
+        <PaginatedTable
+          tableClassName="min-w-max"
+          rows={data.rows}
+          header={
+            <TableRow>
+              <TableHead>No Tiket</TableHead>
+              <TableHead>Jenis Pekerjaan</TableHead>
+              <TableHead>Objek</TableHead>
+              <TableHead>Nama / ID Objek</TableHead>
+              <TableHead>Lokasi</TableHead>
+              <TableHead>Prioritas</TableHead>
+              <TableHead>Teknisi</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          }
+          renderRow={(row) => (
+            <TableRow key={row.id}>
+              <TableCell className="whitespace-nowrap text-xs font-semibold text-foreground">
+                {row.ticketNumber}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-xs text-foreground">
+                {row.jenisPemeliharaan}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-xs text-foreground">
+                {row.objek}
+              </TableCell>
+              <TableCell className="max-w-48 truncate text-xs text-foreground">
+                {row.namaObjek}
+              </TableCell>
+              <TableCell className="max-w-48 truncate text-xs text-foreground">
+                {row.lokasi}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-xs text-foreground">
+                {row.prioritas}
+              </TableCell>
+              <TableCell className="max-w-48 truncate text-xs text-foreground">
+                {row.teknisi}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-xs text-foreground">
+                {row.status}
+              </TableCell>
+            </TableRow>
+          )}
+          renderMobileRow={(row, index) => (
+            <MobileRow
+              key={row.id}
+              index={index}
+              title={`${row.ticketNumber} · ${row.namaObjek}`}
+              badge={row.status}
+            >
+              <MobileBreakdown
+                items={[
+                  { label: "Jenis", value: row.jenisPemeliharaan },
+                  { label: "Objek", value: row.objek },
+                  { label: "Lokasi", value: row.lokasi },
+                  { label: "Teknisi", value: row.teknisi },
+                ]}
+              />
+            </MobileRow>
+          )}
+        />
+      </TableCard>
+    </div>
+  );
+}
+
 function TerminasiSection({ data }) {
   return (
     <TableCard
@@ -1068,6 +1252,7 @@ export function OperationalReport({ report, periodOptions, canExport }) {
     instalasi: report.instalasi.totalTickets,
     "laporan-khusus": report.laporanKhusus.total,
     gangguan: report.gangguan.total,
+    pemeliharaan: report.pemeliharaan?.total ?? 0,
     terminasi: report.terminasi.total,
   };
 
@@ -1176,6 +1361,14 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               tone="warning"
               className="p-3.5 sm:p-5"
             />
+            <StatCard
+              title="Pemeliharaan"
+              value={formatNumber(report.summary.pemeliharaan)}
+              subtitle="Tiket pemeliharaan selesai"
+              icon={Settings}
+              tone="success"
+              className="p-3.5 sm:p-5"
+            />
           </section>
 
           <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/30 p-1 sm:flex sm:flex-wrap">
@@ -1222,6 +1415,9 @@ export function OperationalReport({ report, periodOptions, canExport }) {
           ) : null}
           {activeTab === "gangguan" ? (
             <GangguanSection data={report.gangguan} />
+          ) : null}
+          {activeTab === "pemeliharaan" ? (
+            <PemeliharaanSection data={report.pemeliharaan} />
           ) : null}
           {activeTab === "terminasi" ? (
             <TerminasiSection data={report.terminasi} />

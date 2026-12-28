@@ -72,4 +72,42 @@ test("summary kartu statistik inventaris tercatat dari database", async () => {
   for (const item of inactiveResult.items) {
     assert.equal(item.isActive, false);
   }
+
+  // Filter "Stok Menipis" hanya mengembalikan material dengan stok menipis
+  // dan jumlahnya sama dengan kartu statistik.
+  const lowStockResult = await listInventoryItems({
+    lowStock: true,
+    page: 1,
+    limit: 50,
+  });
+  assert.equal(lowStockResult.pagination.total, lowStockCount);
+  for (const item of lowStockResult.items) {
+    assert.equal(item.isActive, true);
+    assert.ok(Number(item.minimumStock) > 0);
+    assert.ok(
+      item.balances.length === 0 ||
+        item.balances.some(
+          (balance) =>
+            Number(balance.quantity) <=
+            Math.max(Number(balance.safetyStock), Number(item.minimumStock))
+        ),
+      `${item.name} tidak boleh muncul pada filter stok menipis`
+    );
+  }
+
+  // Filter tetap bisa digabung dengan pencarian/filter lain.
+  const lowStockActive = await listInventoryItems({
+    lowStock: true,
+    status: "active",
+    page: 1,
+    limit: 50,
+  });
+  assert.equal(lowStockActive.pagination.total, lowStockCount);
+  const lowStockInactive = await listInventoryItems({
+    lowStock: true,
+    status: "inactive",
+    page: 1,
+    limit: 50,
+  });
+  assert.equal(lowStockInactive.pagination.total, 0);
 });

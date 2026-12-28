@@ -80,6 +80,7 @@ export function InventoryItemsClient({
   const [categoryId, setCategoryId] = useState("all");
   const [locationId, setLocationId] = useState("all");
   const [status, setStatus] = useState("all");
+  const [lowStockOnly, setLowStockOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(initialData.pagination?.limit ?? 10);
 
@@ -111,6 +112,7 @@ export function InventoryItemsClient({
       targetCategoryId,
       targetLocationId,
       targetStatus,
+      targetLowStock = false,
       targetLimit = limit,
       signal,
     } = {}) => {
@@ -124,6 +126,7 @@ export function InventoryItemsClient({
           categoryId: targetCategoryId || "all",
           locationId: targetLocationId || "all",
           status: targetStatus || "all",
+          lowStock: targetLowStock ? "1" : "0",
         });
         if (targetSearch) {
           params.set("search", targetSearch);
@@ -183,12 +186,22 @@ export function InventoryItemsClient({
       targetCategoryId: categoryId,
       targetLocationId: locationId,
       targetStatus: status,
+      targetLowStock: lowStockOnly,
       targetLimit: limit,
       signal: controller.signal,
     });
 
     return () => controller.abort();
-  }, [page, debouncedSearch, categoryId, locationId, status, limit, fetchItems]);
+  }, [
+    page,
+    debouncedSearch,
+    categoryId,
+    locationId,
+    status,
+    lowStockOnly,
+    limit,
+    fetchItems,
+  ]);
 
   async function handleDeleteItem() {
     if (!deleteTarget) return;
@@ -227,6 +240,7 @@ export function InventoryItemsClient({
       targetCategoryId: categoryId,
       targetLocationId: locationId,
       targetStatus: status,
+      targetLowStock: lowStockOnly,
     });
     refreshMaterialOptions();
   }
@@ -344,9 +358,18 @@ export function InventoryItemsClient({
         <StatCard
           title="Stok Menipis"
           value={summary.lowStockCount ?? 0}
-          subtitle="Menyentuh batas safety stock"
+          subtitle={
+            lowStockOnly
+              ? "Filter aktif — klik untuk tampilkan semua"
+              : "Klik untuk melihat material stok menipis"
+          }
           icon={AlertTriangle}
           tone={(summary.lowStockCount ?? 0) > 0 ? "warning" : "muted"}
+          active={lowStockOnly}
+          onClick={() => {
+            setLowStockOnly((previous) => !previous);
+            setPage(1);
+          }}
         />
       </section>
 
@@ -436,6 +459,27 @@ export function InventoryItemsClient({
           </Button>
         </div>
 
+        {lowStockOnly ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-warning-soft/60 px-4 py-2.5 text-xs text-warning sm:px-6">
+            <span className="flex items-center gap-2 font-medium">
+              <AlertTriangle className="size-3.5 shrink-0" />
+              Menampilkan hanya material dengan stok menipis (
+              {summary.lowStockCount ?? 0})
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLowStockOnly(false);
+                setPage(1);
+              }}
+            >
+              Tampilkan Semua Material
+            </Button>
+          </div>
+        ) : null}
+
         {errorMessage ? (
           <ErrorState
             title="Gagal memuat data material"
@@ -446,15 +490,31 @@ export function InventoryItemsClient({
           <LoadingState message="Memuat daftar material..." />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={Package}
-            title="Belum ada data material"
+            icon={lowStockOnly ? AlertTriangle : Package}
+            title={
+              lowStockOnly ? "Tidak ada material stok menipis" : "Belum ada data material"
+            }
             description={
-              debouncedSearch || categoryId !== "all" || locationId !== "all"
-                ? "Tidak ada material yang sesuai dengan filter."
-                : "Tambahkan kategori, gudang stock, dan data material agar teknisi dapat memilih material pada tiket."
+              lowStockOnly
+                ? "Semua material aktif berada di atas batas minimum/safety stock untuk filter yang dipilih."
+                : debouncedSearch || categoryId !== "all" || locationId !== "all"
+                  ? "Tidak ada material yang sesuai dengan filter."
+                  : "Tambahkan kategori, gudang stock, dan data material agar teknisi dapat memilih material pada tiket."
             }
             action={
-              canManageInventory ? (
+              lowStockOnly ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setLowStockOnly(false);
+                    setPage(1);
+                  }}
+                >
+                  Tampilkan Semua Material
+                </Button>
+              ) : canManageInventory ? (
                 <Button
                   type="button"
                   size="sm"
@@ -759,6 +819,7 @@ export function InventoryItemsClient({
                 targetCategoryId: categoryId,
                 targetLocationId: locationId,
                 targetStatus: status,
+                targetLowStock: lowStockOnly,
               });
               refreshMaterialOptions();
             }}

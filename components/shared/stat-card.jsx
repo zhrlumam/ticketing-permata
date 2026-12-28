@@ -35,11 +35,26 @@ export function StatCard({
   tone = "primary",
   badge,
   className,
+  onClick,
+  active = false,
 }) {
   const style = TONE_STYLES[tone] || TONE_STYLES.primary;
+  const interactive = typeof onClick === "function";
+  const Component = interactive ? "button" : "div";
 
   return (
-    <div className={cn("surface-card min-w-0 p-3.5 sm:p-5", className)}>
+    <Component
+      type={interactive ? "button" : undefined}
+      onClick={onClick}
+      aria-pressed={interactive ? active : undefined}
+      className={cn(
+        "surface-card min-w-0 p-3.5 text-left sm:p-5",
+        interactive &&
+          "w-full cursor-pointer transition hover:border-primary/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/15",
+        active && "border-primary/60 ring-2 ring-primary/20",
+        className
+      )}
+    >
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0">
           <p className="text-[11px] leading-snug font-medium text-muted-foreground sm:text-xs">
@@ -72,6 +87,6 @@ export function StatCard({
           {badge}
         </div>
       ) : null}
-    </div>
+    </Component>
   );
 }

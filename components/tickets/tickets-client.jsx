@@ -12,6 +12,7 @@ import {
   Plus,
   Power,
   RefreshCw,
+  Settings,
   Ticket,
   Trash2,
   Wifi,
@@ -65,7 +66,15 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
 });
 
-const EMPTY_SUMMARY = { total: 0, baru: 0, proses: 0, done: 0 };
+const EMPTY_SUMMARY = {
+  total: 0,
+  baru: 0,
+  proses: 0,
+  menungguVerifikasi: 0,
+  ditolak: 0,
+  done: 0,
+  dibatalkan: 0,
+};
 
 const TYPE_CARD_META = {
   INSTALASI: {
@@ -75,6 +84,10 @@ const TYPE_CARD_META = {
   MAINTENANCE: {
     icon: Wrench,
     description: "Perbaikan dan pengecekan",
+  },
+  PEMELIHARAAN: {
+    icon: Settings,
+    description: "Perawatan & pemeriksaan infrastruktur",
   },
   LAPORAN_KHUSUS: {
     icon: ClipboardList,
@@ -90,13 +103,21 @@ function normalizeSummary(summary) {
   const total = Number(summary?.total);
   const baru = Number(summary?.baru);
   const proses = Number(summary?.proses);
+  const menungguVerifikasi = Number(summary?.menungguVerifikasi);
   const done = Number(summary?.done);
+  const ditolak = Number(summary?.ditolak);
+  const dibatalkan = Number(summary?.dibatalkan);
 
   return {
     total: Number.isFinite(total) ? total : 0,
     baru: Number.isFinite(baru) ? baru : 0,
     proses: Number.isFinite(proses) ? proses : 0,
+    menungguVerifikasi: Number.isFinite(menungguVerifikasi)
+      ? menungguVerifikasi
+      : 0,
+    ditolak: Number.isFinite(ditolak) ? ditolak : 0,
     done: Number.isFinite(done) ? done : 0,
+    dibatalkan: Number.isFinite(dibatalkan) ? dibatalkan : 0,
   };
 }
 
@@ -179,6 +200,19 @@ export function TicketsClient({
   const [deleteError, setDeleteError] = useState("");
 
   const [createType, setCreateType] = useState(null);
+
+  // Sinkronkan data dari server (mis. setelah revalidatePath) agar
+  // perubahan status tiket (mis. PROSES -> DITOLAK) langsung tampil.
+  // Pola React "adjust state when a prop changes": setState hanya
+  // dipanggil saat initialData berubah, tanpa useEffect.
+  const [lastInitialData, setLastInitialData] = useState(initialData);
+  if (lastInitialData !== initialData) {
+    setLastInitialData(initialData);
+    setTickets(initialData.items);
+    setPagination(initialData.pagination);
+    setSummary(() => normalizeSummary(initialData.summary ?? EMPTY_SUMMARY));
+    setTypeSummary(() => normalizeTypeSummary(initialData.typeSummary));
+  }
 
   const isFirstRender = useRef(true);
   const requestIdRef = useRef(0);
@@ -316,19 +350,19 @@ export function TicketsClient({
   ];
 
   function canEditRow(ticket) {
+    if (isTechnician) return false;
     if (!canEdit) return false;
+    if (ticket.status === "MENUNGGU_VERIFIKASI") return false;
     if (ticket.status === "DONE") return canCorrectClosed;
-    if (canViewAll) return true;
-
-    return (
-      !isTechnician ||
-      (ticket.technicianIds?.includes(currentUserId) &&
-        ticket.status !== "DONE")
-    );
+    return canViewAll;
   }
 
   function canDeleteRow(ticket) {
-    return canViewAll && ticket.status !== "DONE";
+    return (
+      canViewAll &&
+      ticket.status !== "DONE" &&
+      ticket.status !== "MENUNGGU_VERIFIKASI"
+    );
   }
 
   function canCreateType(ticketType) {
@@ -376,18 +410,40 @@ export function TicketsClient({
 
       <section
         aria-label="Ringkasan tiket"
-        className="surface-card grid grid-cols-2 divide-x divide-y divide-border overflow-hidden sm:grid-cols-4 sm:divide-y-0"
+        className="surface-card grid grid-cols-2 divide-x divide-y divide-border overflow-hidden sm:grid-cols-7 sm:divide-y-0"
       >
         <SummaryCell label="Total" value={summary.total} tone="text-foreground" />
         <SummaryCell label="Baru" value={summary.baru} tone="text-info" />
         <SummaryCell label="Proses" value={summary.proses} tone="text-warning" />
+        <SummaryCell
+          label="Menunggu Verifikasi"
+          value={summary.menungguVerifikasi}
+          tone="text-purple"
+        />
+        <SummaryCell
+          label="Verifikasi Ditolak"
+          value={summary.ditolak}
+          tone="text-danger"
+        />
         <SummaryCell label="Selesai" value={summary.done} tone="text-success" />
+        <SummaryCell
+          label="Dibatalkan"
+          value={summary.dibatalkan}
+          tone="text-danger"
+        />
       </section>
 
       {visibleTypeCards.length > 0 ? (
       <section
         aria-label="Jenis tiket"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className={cn(
+          "grid gap-3 sm:grid-cols-2",
+          visibleTypeCards.length === 3
+            ? "lg:grid-cols-3"
+            : visibleTypeCards.length === 5
+              ? "lg:grid-cols-3 xl:grid-cols-5"
+              : "xl:grid-cols-4"
+        )}
       >
         {visibleTypeCards.map((ticketType) => {
           const meta = TYPE_CARD_META[ticketType];
@@ -397,7 +453,7 @@ export function TicketsClient({
           return (
             <div
               key={ticketType}
-              className="surface-card relative overflow-hidden p-3.5"
+              className="surface-card relative flex h-full flex-col overflow-hidden p-3.5"
             >
               <div
                 aria-hidden="true"
@@ -432,14 +488,17 @@ export function TicketsClient({
                 ) : null}
               </div>
 
-              <div className="mt-3 grid grid-cols-2 rounded-lg bg-muted/40 px-1 py-2 sm:grid-cols-4">
+              <div className="mt-auto pt-3">
+                <div className="grid grid-cols-3 gap-x-2 gap-y-2.5 rounded-lg bg-muted/40 px-2.5 py-2.5">
                 {[
                   ["Total", counts.total, "text-foreground"],
                   ["Baru", counts.baru, "text-info"],
                   ["Proses", counts.proses, "text-warning"],
                   ["Selesai", counts.done, "text-success"],
+                  ["Ditolak", counts.ditolak, "text-danger"],
+                  ["Dibatalkan", counts.dibatalkan, "text-danger"],
                 ].map(([label, value, tone]) => (
-                  <div key={label} className="text-center">
+                  <div key={label} className="min-w-0 text-center">
                     <p
                       className={cn(
                         "font-stat text-base font-semibold leading-tight",
@@ -448,11 +507,12 @@ export function TicketsClient({
                     >
                       {value}
                     </p>
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <p className="mt-0.5 truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                       {label}
                     </p>
                   </div>
                 ))}
+                </div>
               </div>
             </div>
           );
@@ -486,7 +546,7 @@ export function TicketsClient({
             onClear={() => {
               setSearch("");
             }}
-            placeholder="Cari nomor tiket, nama, atau telepon..."
+            placeholder="Cari nomor tiket, pelanggan, objek, atau lokasi..."
             className="sm:col-span-2 lg:col-span-1"
           />
 

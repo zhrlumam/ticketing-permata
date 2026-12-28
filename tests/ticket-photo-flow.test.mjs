@@ -9,7 +9,11 @@ import {
   deleteTicketEvidence,
   saveTicketEvidence,
 } from "@/lib/ticket-evidence-service";
-import { completeTicket, getTicketDetail } from "@/lib/ticket-service";
+import {
+  completeTicket,
+  getTicketDetail,
+  verifyTicket,
+} from "@/lib/ticket-service";
 import {
   MAX_TICKET_EVIDENCE_COUNT,
   TICKET_EVIDENCE_CATEGORIES,
@@ -122,6 +126,12 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       PERMISSIONS.TICKETS_TAKE,
       PERMISSIONS.TICKETS_COMPLETE,
     ],
+  };
+  const verifier = {
+    id: technician.id,
+    name: "Test Verifier",
+    roleName: ROLES.SUPER_ADMIN,
+    permissions: [],
   };
 
   const fakeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
@@ -304,7 +314,7 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       name: "pendukung.jpg",
     });
 
-    const completed = await completeTicket({
+    const submitted = await completeTicket({
       actor,
       ticketId: ticket.id,
       confirmNoMaterial: true,
@@ -313,10 +323,10 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       longitude: 106.8,
       meta: {},
     });
-    assert.equal(completed.status, "DONE");
-    assert.equal(completed.evidences.length, 2);
+    assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+    assert.equal(submitted.evidences.length, 2);
 
-    // Tiket DONE sudah ditutup buku: foto tidak dapat ditambah maupun dihapus.
+    // Tiket menunggu verifikasi sudah ditutup buku: foto tidak dapat ditambah maupun dihapus.
     const customerBeforeLock = await prisma.customer.findUnique({
       where: { id: customer.id },
       select: {
@@ -344,6 +354,14 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       }),
       (error) => error.statusCode === 409
     );
+
+    const completed = await verifyTicket({
+      actor: verifier,
+      ticketId: ticket.id,
+      meta: {},
+    });
+    assert.equal(completed.status, "DONE");
+    assert.equal(completed.evidences.length, 2);
 
     const afterLockedDelete = await prisma.customer.findUnique({
       where: { id: customer.id },
@@ -395,13 +413,21 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       name: "pendukung-instalasi.jpg",
     });
 
-    const completed = await completeTicket({
+    const submitted = await completeTicket({
       actor,
       ticketId: ticket.id,
       confirmNoMaterial: true,
       generalNotes: "Instalasi selesai",
       latitude: -6.3,
       longitude: 106.9,
+      meta: {},
+    });
+    assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+    assert.equal(submitted.customerId, null);
+
+    const completed = await verifyTicket({
+      actor: verifier,
+      ticketId: ticket.id,
       meta: {},
     });
     assert.equal(completed.status, "DONE");
@@ -449,13 +475,21 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
         installation: { layanan: "Migrasi", areaId: area.id },
       });
 
-      const completed = await completeTicket({
+      const submitted = await completeTicket({
         actor,
         ticketId: ticket.id,
         confirmNoMaterial: true,
         generalNotes: "Instalasi selesai",
         latitude: -6.3,
         longitude: 106.9,
+        meta: {},
+      });
+      assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+      assert.equal(submitted.customerId, null);
+
+      const completed = await verifyTicket({
+        actor: verifier,
+        ticketId: ticket.id,
         meta: {},
       });
       assert.equal(completed.status, "DONE");

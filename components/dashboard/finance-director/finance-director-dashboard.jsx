@@ -113,7 +113,7 @@ export function FinanceDirectorDashboard({ user, data }) {
         </CardHeader>
 
         <CardContent className="p-0 sm:p-0">
-          <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
+          <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-5 sm:divide-y-0">
             <OperationalCell
               label="Total Tiket"
               value={ticketStats.total}
@@ -128,6 +128,11 @@ export function FinanceDirectorDashboard({ user, data }) {
               label="Proses"
               value={ticketStats.proses}
               toneClass="bg-warning"
+            />
+            <OperationalCell
+              label="Menunggu Verifikasi"
+              value={ticketStats.menungguVerifikasi ?? 0}
+              toneClass="bg-purple"
             />
             <OperationalCell
               label="Selesai"

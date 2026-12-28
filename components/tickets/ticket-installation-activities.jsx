@@ -261,18 +261,25 @@ export function TicketInstallationActivities({
           <p className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-[11px] text-muted-foreground">
             Tiket sudah selesai (DONE). Aktivitas Instalasi bersifat read-only.
           </p>
+        ) : ticket.status === "MENUNGGU_VERIFIKASI" ? (
+          <p className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-[11px] text-muted-foreground">
+            Tiket sedang menunggu verifikasi Helpdesk. Aktivitas Instalasi
+            bersifat read-only sampai diverifikasi atau ditolak.
+          </p>
         ) : (
           <p className="rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-[11px] font-medium text-warning">
             Hanya Teknisi dengan role tambahan SERPO yang sedang menangani tiket
             ini yang dapat menambah atau menghapus Aktivitas Instalasi saat
-            tiket berstatus PROSES.
+            tiket berstatus PROSES atau DITOLAK.
           </p>
         )}
 
         {activities.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-muted/25 px-4 py-5 text-center text-xs text-muted-foreground">
             Belum ada Aktivitas Instalasi.
-            {ticket.status === "PROSES" && canManage
+            {(ticket.status === "PROSES" ||
+              ticket.status === "DITOLAK") &&
+            canManage
               ? " Isi minimal satu aktivitas agar tiket dapat diselesaikan."
               : ""}
           </div>

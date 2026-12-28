@@ -3,6 +3,7 @@ import { CalendarDays, LogOut, Mail, Phone } from "lucide-react";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
 import { EditProfileCard } from "@/components/profile/edit-profile-card";
 import { ProfileAvatarEditor } from "@/components/profile/profile-avatar-editor";
+import { PushNotificationCard } from "@/components/profile/push-notification-card";
 import { getAvatarUrl } from "@/lib/user-service";
 import { PageHeader } from "@/components/shared/page-header";
 import { RoleBadge, StatusBadge } from "@/components/shared/status-badge";
@@ -154,6 +155,7 @@ async function ProfileContent() {
               phone: profile.phone || "",
             }}
           />
+          <PushNotificationCard />
           <ChangePasswordCard />
         </div>
 

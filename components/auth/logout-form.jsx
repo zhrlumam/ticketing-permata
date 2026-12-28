@@ -12,6 +12,10 @@ export function LogoutForm({ children, className }) {
 
     setIsPending(true);
     try {
+      await fetch("/api/presence/offline", {
+        method: "POST",
+        keepalive: true,
+      }).catch(() => {});
       await signOut({ redirect: false, redirectTo: "/login" });
       // Navigasi relatif di client agar origin + port aktif (termasuk di balik NAT) tetap terbawa.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination

@@ -8,7 +8,7 @@ import {
   requirePermission,
 } from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
-import { TICKET_TYPE_FORM_ORDER } from "@/lib/ticket-constants";
+import { TICKET_STATUSES, TICKET_TYPE_FORM_ORDER } from "@/lib/ticket-constants";
 import {
   getTicketFormOptions,
   getTicketMaterialOptions,
@@ -20,7 +20,7 @@ export const metadata = {
   title: "Manajemen Tiket",
 };
 
-const VALID_STATUSES = ["BARU", "PROSES", "DONE"];
+const VALID_STATUSES = TICKET_STATUSES;
 
 async function TicketsContent({ searchParams }) {
   const user = await requirePermission([

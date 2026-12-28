@@ -7,6 +7,7 @@ const TYPE_COLOR_MAP = {
   LAPORAN_KHUSUS: "bg-primary",
   INSTALASI: "bg-purple-light",
   MAINTENANCE: "bg-warning",
+  PEMELIHARAAN: "bg-info",
   TERMINASI: "bg-success",
 };
 

@@ -7,6 +7,7 @@ import {
   completeTicket,
   removeTicketMaterial,
   updateTicketMaterial,
+  verifyTicket,
 } from "@/lib/ticket-service";
 import { getPeriodKey } from "@/lib/ticket-period";
 import {
@@ -207,7 +208,7 @@ test("material source, stock deduction, correction, and no-material flow", async
     globalThis.__workUsageId = usage.id;
   });
 
-  await t.test("gagal DONE jika stok tidak mencukupi dan tidak mengubah status", async () => {
+  await t.test("pengajuan tidak memotong stok; verifikasi gagal jika stok tidak mencukupi", async () => {
     const ticketId = globalThis.__workTicketId;
     await prisma.inventoryBalance.update({
       where: {
@@ -216,12 +217,19 @@ test("material source, stock deduction, correction, and no-material flow", async
       data: { quantity: 2 },
     });
 
+    const submitted = await completeTicket({
+      actor: technician,
+      ticketId,
+      latitude: -6.2,
+      longitude: 106.8,
+    });
+    assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+    assert.equal(await stockOf(item.id, location.id), 2);
+
     await assert.rejects(
-      completeTicket({
-        actor: technician,
+      verifyTicket({
+        actor: superAdmin,
         ticketId,
-        latitude: -6.2,
-        longitude: 106.8,
       }),
       (error) => error.statusCode === 409
     );
@@ -230,7 +238,7 @@ test("material source, stock deduction, correction, and no-material flow", async
       where: { id: ticketId },
       select: { status: true },
     });
-    assert.equal(ticket.status, "PROSES");
+    assert.equal(ticket.status, "MENUNGGU_VERIFIKASI");
     assert.equal(await stockOf(item.id, location.id), 2);
 
     await prisma.inventoryBalance.update({
@@ -241,15 +249,14 @@ test("material source, stock deduction, correction, and no-material flow", async
     });
   });
 
-  await t.test("DONE mengurangi stok tepat sekali dan idempoten", async () => {
+  await t.test("verifikasi DONE mengurangi stok tepat sekali dan idempoten", async () => {
     const ticketId = globalThis.__workTicketId;
 
-    await completeTicket({
-      actor: technician,
+    const verified = await verifyTicket({
+      actor: superAdmin,
       ticketId,
-      latitude: -6.2,
-      longitude: 106.8,
     });
+    assert.equal(verified.status, "DONE");
 
     assert.equal(await stockOf(item.id, location.id), 95);
 
@@ -267,11 +274,9 @@ test("material source, stock deduction, correction, and no-material flow", async
     assert.equal(Number(transactions[0].quantity), 5);
 
     await assert.rejects(
-      completeTicket({
-        actor: technician,
+      verifyTicket({
+        actor: superAdmin,
         ticketId,
-        latitude: -6.2,
-        longitude: 106.8,
       }),
       (error) => error.statusCode === 409
     );
@@ -361,6 +366,7 @@ test("material source, stock deduction, correction, and no-material flow", async
       latitude: -6.2,
       longitude: 106.8,
     });
+    await verifyTicket({ actor: superAdmin, ticketId: ticket.id });
 
     assert.equal(await stockOf(item.id, location.id), 95);
     assert.equal(
@@ -532,10 +538,16 @@ test("material source, stock deduction, correction, and no-material flow", async
         noMaterialNoteById: true,
       },
     });
-    assert.equal(saved.status, "DONE");
+    assert.equal(saved.status, "MENUNGGU_VERIFIKASI");
     assert.equal(saved.generalNotes, "SPLIS ULANG");
     assert.equal(saved.noMaterialNote, "SPLIS ULANG");
     assert.equal(saved.noMaterialNoteById, user.id);
+
+    const verified = await verifyTicket({
+      actor: superAdmin,
+      ticketId: ticket.id,
+    });
+    assert.equal(verified.status, "DONE");
   });
 
   await t.test(
@@ -551,6 +563,7 @@ test("material source, stock deduction, correction, and no-material flow", async
         latitude: -6.2,
         longitude: 106.8,
       });
+      await verifyTicket({ actor: superAdmin, ticketId: ticket.id });
 
       await assert.rejects(
         addTicketMaterial({

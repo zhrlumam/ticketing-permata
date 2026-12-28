@@ -43,7 +43,7 @@ export function TicketMaterialUsageSection({
   materialOptions = null,
   disabled = false,
   title = "Transaksi Penggunaan Material",
-  description = "Pilih sumber material terlebih dahulu. Material kantor mengurangi stok saat tiket DONE, material reseller hanya dicatat sebagai pemakaian dari reseller.",
+  description = "Pilih sumber material terlebih dahulu. Material kantor mengurangi stok saat tiket selesai (DONE), material reseller hanya dicatat sebagai pemakaian dari reseller.",
 }) {
   const materialItems = useMemo(
     () => materialOptions?.items || [],

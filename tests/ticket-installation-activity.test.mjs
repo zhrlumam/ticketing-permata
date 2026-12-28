@@ -8,6 +8,7 @@ import {
   completeTicket,
   createTicket,
   getTicketDetail,
+  verifyTicket,
 } from "@/lib/ticket-service";
 import {
   deleteTicketInstallationActivity,
@@ -266,7 +267,7 @@ test("Aktivitas Instalasi: timeline, foto opsional, hapus saat PROSES, wajib seb
     });
 
     await t.test("tiket INSTALASI dapat DONE setelah minimal 1 aktivitas; setelah DONE read-only", async () => {
-      const completed = await completeTicket({
+      const submitted = await completeTicket({
         actor,
         ticketId: ticket.id,
         confirmNoMaterial: true,
@@ -275,9 +276,35 @@ test("Aktivitas Instalasi: timeline, foto opsional, hapus saat PROSES, wajib seb
         longitude: 106.8,
         meta: {},
       });
+      assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+      assert.equal(submitted.installation?.activities?.length, 1);
+      assert.equal(submitted.installationActivityEnabled, true);
+
+      const helpdeskRole = await requiredRole(ROLES.HELPDESK);
+      const helpdeskUser = await prisma.user.create({
+        data: {
+          name: `${RUN_ID}-VERIFIER`,
+          email: `${RUN_ID.toLowerCase()}-verifier@test.local`,
+          password: "not-used-in-test",
+          isActive: true,
+          roleId: helpdeskRole.id,
+        },
+        select: { id: true, name: true },
+      });
+      cleanup.userIds.push(helpdeskUser.id);
+      const verifier = {
+        id: helpdeskUser.id,
+        name: helpdeskUser.name,
+        roleName: ROLES.HELPDESK,
+        permissions: [...ROLE_PERMISSIONS_MAP[ROLES.HELPDESK]],
+      };
+      const completed = await verifyTicket({
+        actor: verifier,
+        ticketId: ticket.id,
+        meta: {},
+      });
       assert.equal(completed.status, "DONE");
       assert.equal(completed.installation?.activities?.length, 1);
-      assert.equal(completed.installationActivityEnabled, true);
       if (completed.customerId) cleanup.customerIds.push(completed.customerId);
 
       await assert.rejects(
@@ -400,13 +427,21 @@ test("tiket INSTALASI non-SERPO tidak memiliki Aktivitas Instalasi dan tidak mew
         error.statusCode === 409 && /role tambahan SERPO/.test(error.message)
     );
 
-    const completed = await completeTicket({
+    const submitted = await completeTicket({
       actor: technicianActor,
       ticketId: created.id,
       confirmNoMaterial: true,
       generalNotes: "Selesai",
       latitude: -6.2,
       longitude: 106.8,
+      meta: {},
+    });
+    assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+    assert.equal(submitted.installationActivityEnabled, false);
+
+    const completed = await verifyTicket({
+      actor: helpdeskActor,
+      ticketId: created.id,
       meta: {},
     });
     assert.equal(completed.status, "DONE");

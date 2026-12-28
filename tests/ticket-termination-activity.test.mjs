@@ -4,7 +4,13 @@ import { unlink } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { prisma } from "@/lib/prisma";
-import { createTicket, completeTicket, getTicketDetail, updateTicketLocation } from "@/lib/ticket-service";
+import {
+  createTicket,
+  completeTicket,
+  getTicketDetail,
+  updateTicketLocation,
+  verifyTicket,
+} from "@/lib/ticket-service";
 import {
   deleteTicketTerminationActivity,
   getTicketTerminationActivityFile,
@@ -105,6 +111,24 @@ test("Aktivitas Terminasi: timeline, foto opsional, hapus saat PROSES, wajib seb
   try {
     const serpoUser = await createSerpoTechnician();
     const actor = serpoActor(serpoUser);
+    const helpdeskRole = await requiredRole(ROLES.HELPDESK);
+    const helpdeskUser = await prisma.user.create({
+      data: {
+        name: `${RUN_ID}-HELPDESK`,
+        email: `${RUN_ID.toLowerCase()}-helpdesk@test.local`,
+        password: "not-used-in-test",
+        isActive: true,
+        roleId: helpdeskRole.id,
+      },
+      select: { id: true, name: true },
+    });
+    cleanup.userIds.push(helpdeskUser.id);
+    const verifier = {
+      id: helpdeskUser.id,
+      name: helpdeskUser.name,
+      roleName: ROLES.HELPDESK,
+      permissions: [...ROLE_PERMISSIONS_MAP[ROLES.HELPDESK]],
+    };
     const payload = createTicketSchema.parse({
       type: "TERMINASI",
       aktivitas: `${RUN_ID} Pembukaan Jalur`,
@@ -233,7 +257,7 @@ test("Aktivitas Terminasi: timeline, foto opsional, hapus saat PROSES, wajib seb
     });
 
     await t.test("tiket bisa DONE setelah minimal 1 aktivitas; setelah DONE read-only", async () => {
-      const completed = await completeTicket({
+      const submitted = await completeTicket({
         actor,
         ticketId: ticket.id,
         confirmNoMaterial: true,
@@ -242,13 +266,30 @@ test("Aktivitas Terminasi: timeline, foto opsional, hapus saat PROSES, wajib seb
         longitude: 106.8,
         meta: {},
       });
-      assert.equal(completed.status, "DONE");
-      assert.equal(Number(completed.termination.latitude), -6.2);
-      assert.equal(Number(completed.termination.longitude), 106.8);
+      assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+      assert.equal(Number(submitted.termination.latitude), -6.2);
+      assert.equal(Number(submitted.termination.longitude), 106.8);
       assert.match(
-        completed.termination.mapUrl,
+        submitted.termination.mapUrl,
         /^https:\/\/maps\.google\.com\/\?q=-6\.2,106\.8$/
       );
+
+      await assert.rejects(
+        saveTicketTerminationActivity({
+          actor,
+          ticketId: ticket.id,
+          description: "Tidak boleh saat menunggu verifikasi",
+          meta: {},
+        }),
+        (error) => error.statusCode === 409
+      );
+
+      const completed = await verifyTicket({
+        actor: verifier,
+        ticketId: ticket.id,
+        meta: {},
+      });
+      assert.equal(completed.status, "DONE");
 
       await assert.rejects(
         updateTicketLocation({

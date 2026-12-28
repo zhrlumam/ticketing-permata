@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   Clock,
+  Hourglass,
   Inbox,
   PackageSearch,
   Ticket,
@@ -51,7 +52,7 @@ export function OperationalDirectorDashboard({ user, data }) {
         }
       />
 
-      <section className="hidden gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-4">
+      <section className="hidden gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
           title="Belum Diambil"
           value={summary.queue}
@@ -65,6 +66,13 @@ export function OperationalDirectorDashboard({ user, data }) {
           subtitle="Tiket PROSES"
           icon={Clock}
           tone="purple"
+        />
+        <StatCard
+          title="Menunggu Verifikasi"
+          value={summary.menungguVerifikasi || 0}
+          subtitle="Tiket MENUNGGU VERIFIKASI HELPDESK"
+          icon={Hourglass}
+          tone="warning"
         />
         <StatCard
           title="Perlu Perhatian"

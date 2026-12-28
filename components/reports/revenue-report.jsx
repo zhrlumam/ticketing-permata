@@ -67,13 +67,40 @@ const PERCENT_FORMATTER = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 2,
 });
 
-const BAR_COLORS = [
-  "bg-chart-1",
-  "bg-chart-2",
-  "bg-chart-3",
-  "bg-chart-4",
-  "bg-chart-5",
+const CHART_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-3)",
+  "#0EA5E9",
 ];
+
+function formatCompactRupiah(value) {
+  const num = Number(value) || 0;
+  if (num >= 1_000_000_000) {
+    return `${NUMBER_FORMATTER.format(Number((num / 1_000_000_000).toFixed(2)))} M`;
+  }
+  if (num >= 1_000_000) {
+    return `${NUMBER_FORMATTER.format(Number((num / 1_000_000).toFixed(1)))} jt`;
+  }
+  if (num >= 1_000) {
+    return `${NUMBER_FORMATTER.format(Math.round(num / 1_000))} rb`;
+  }
+  return NUMBER_FORMATTER.format(num);
+}
+
+function formatShortPeriod(periodKey, fallbackLabel) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(periodKey || ""));
+  if (!match) return fallbackLabel || "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "short",
+    year: "2-digit",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
 
 function formatNumber(value) {
   return NUMBER_FORMATTER.format(value ?? 0);
@@ -101,91 +128,328 @@ function WhatsAppIcon({ className }) {
   );
 }
 
-function ResellerBarChart({ rows, total }) {
-  const max = rows[0]?.total || 0;
+function buildDonutSegments(rows, maxSegments = 6) {
+  const top = rows.slice(0, maxSegments);
+  const rest = rows.slice(maxSegments);
+  const segments = top.map((row, index) => ({
+    name: row.name,
+    total: row.total,
+    share: row.share ?? 0,
+    color: CHART_COLORS[index % CHART_COLORS.length],
+  }));
+  if (rest.length > 0) {
+    segments.push({
+      name: `Lainnya (${rest.length} reseller)`,
+      total: rest.reduce((sum, row) => sum + row.total, 0),
+      share: rest.reduce((sum, row) => sum + (row.share ?? 0), 0),
+      color: "#94A3B8",
+    });
+  }
+  return segments;
+}
 
+function ResellerBarChart({ rows, total }) {
   if (rows.length === 0) {
     return (
-      <p className="px-4 py-10 text-center text-xs text-muted-foreground sm:px-5">
-        Belum ada data omset pada periode ini.
-      </p>
+      <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center sm:px-5">
+        <Store className="size-8 text-muted-foreground/70" />
+        <p className="text-xs text-muted-foreground">
+          Belum ada data omset pada periode ini.
+        </p>
+      </div>
     );
   }
 
+  const max = rows[0]?.total || 0;
+  const segments = buildDonutSegments(rows);
+  const totalValue = rows.reduce((sum, row) => sum + row.total, 0) || 1;
+  const { stops } = segments.reduce(
+    (accumulator, segment) => {
+      const start = accumulator.cursor;
+      const end = start + (segment.total / totalValue) * 100;
+      return {
+        cursor: end,
+        stops: [
+          ...accumulator.stops,
+          `${segment.color} ${start}% ${end}%`,
+        ],
+      };
+    },
+    { cursor: 0, stops: [] }
+  );
+  const donutBackground = stops.length
+    ? `conic-gradient(from -90deg, ${stops.join(", ")})`
+    : "var(--muted)";
+
   return (
-    <ul className="space-y-3 px-4 py-4 sm:px-5">
-      {rows.map((row, index) => (
-        <li key={row.name}>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate text-xs font-semibold text-foreground">
-              {row.name}
+    <div className="grid gap-5 px-4 py-5 sm:px-5 lg:grid-cols-[minmax(190px,230px)_minmax(0,1fr)] lg:gap-7">
+      <div className="flex flex-col items-center gap-4">
+        <div
+          className="relative size-40 shrink-0 rounded-full shadow-sm"
+          style={{ background: donutBackground }}
+          role="img"
+          aria-label={`Komposisi omset per reseller, total ${formatRupiah(total)}`}
+        >
+          <div className="absolute inset-[22%] flex flex-col items-center justify-center rounded-full bg-card text-center shadow-md ring-1 ring-border/60">
+            <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              Total
             </span>
-            <span className="shrink-0 font-stat text-xs text-muted-foreground">
-              {formatNumber(row.count)} pelanggan · {formatPercent(row.share)}
+            <span className="font-stat text-sm font-semibold text-foreground">
+              {formatCompactRupiah(total)}
             </span>
           </div>
-          <div className="mt-1 flex items-center gap-3">
-            <div className="h-3.5 flex-1 overflow-hidden rounded-md bg-muted/60">
-              <div
-                className={cn(
-                  "h-full rounded-md transition-all",
-                  BAR_COLORS[index % BAR_COLORS.length]
-                )}
-                style={{
-                  width: max > 0 ? `${Math.max((row.total / max) * 100, 1.5)}%` : "0%",
-                }}
+        </div>
+        <ul className="w-full space-y-1.5">
+          {segments.map((segment) => (
+            <li
+              key={segment.name}
+              className="flex items-center gap-2 text-[11px]"
+            >
+              <span
+                className="size-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: segment.color }}
               />
-            </div>
-            <span className="w-36 shrink-0 text-right font-stat text-xs font-semibold text-foreground sm:w-44">
-              {formatRupiah(row.total)}
-            </span>
-          </div>
-        </li>
-      ))}
-      <li className="border-t border-border pt-3 text-xs text-muted-foreground">
-        Total {formatRupiah(total)} dari {rows.length} reseller
-      </li>
-    </ul>
+              <span
+                className="min-w-0 flex-1 truncate text-muted-foreground"
+                title={segment.name}
+              >
+                {segment.name}
+              </span>
+              <span className="font-stat shrink-0 font-medium text-foreground">
+                {formatPercent(segment.share)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="min-w-0 space-y-3">
+        <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+          <span>Peringkat Reseller</span>
+          <span>Omset · Pelanggan</span>
+        </div>
+        <ul className="max-h-[360px] space-y-3 overflow-y-auto pr-1">
+          {rows.map((row, index) => (
+            <li key={row.name}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="font-stat flex size-5 shrink-0 items-center justify-center rounded-md bg-muted/70 text-[10px] font-semibold text-muted-foreground">
+                    {index + 1}
+                  </span>
+                  <span
+                    className="truncate text-xs font-semibold text-foreground"
+                    title={row.name}
+                  >
+                    {row.name}
+                  </span>
+                </span>
+                <span className="shrink-0 font-stat text-xs text-muted-foreground">
+                  {formatNumber(row.count)} pelanggan · {formatPercent(row.share ?? 0)}
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center gap-3 pl-7">
+                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted/60">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width:
+                        row.total > 0 && max > 0
+                          ? `${Math.max((row.total / max) * 100, 2)}%`
+                          : "0%",
+                      backgroundColor:
+                        CHART_COLORS[index % CHART_COLORS.length],
+                    }}
+                  />
+                </div>
+                <span className="w-32 shrink-0 text-right font-stat text-xs font-semibold text-foreground sm:w-40">
+                  {formatRupiah(row.total)}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border pt-3 text-xs text-muted-foreground">
+          <span>Total {formatRupiah(total)}</span>
+          <span>{rows.length} reseller</span>
+        </div>
+      </div>
+    </div>
   );
 }
 
 function TrendChart({ trend }) {
-  const max = Math.max(...trend.map((item) => item.totalAmount), 0);
+  const [activeIndex, setActiveIndex] = useState(null);
 
   if (trend.length === 0) {
     return (
-      <p className="px-4 py-10 text-center text-xs text-muted-foreground sm:px-5">
-        Belum ada riwayat omset.
-      </p>
+      <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center sm:px-5">
+        <CalendarRange className="size-8 text-muted-foreground/70" />
+        <p className="text-xs text-muted-foreground">Belum ada riwayat omset.</p>
+      </div>
     );
   }
 
+  const width = 640;
+  const height = 250;
+  const padding = { top: 58, right: 20, bottom: 38, left: 58 };
+  const plotWidth = width - padding.left - padding.right;
+  const plotHeight = height - padding.top - padding.bottom;
+  const maxValue = Math.max(...trend.map((item) => item.totalAmount), 0);
+  const niceMax = maxValue > 0 ? maxValue * 1.15 : 1;
+  const gridLines = [0, 0.25, 0.5, 0.75, 1];
+  const bottomY = padding.top + plotHeight;
+  const points = trend.map((item, index) => {
+    const x =
+      trend.length === 1
+        ? padding.left + plotWidth / 2
+        : padding.left + (index / (trend.length - 1)) * plotWidth;
+    const y = bottomY - (item.totalAmount / niceMax) * plotHeight;
+    return { ...item, x, y };
+  });
+  const buildSmoothPath = (list) => {
+    if (list.length === 0) return "";
+    let path = `M ${list[0].x} ${list[0].y}`;
+    for (let index = 1; index < list.length; index += 1) {
+      const previous = list[index - 1];
+      const current = list[index];
+      const controlX = (previous.x + current.x) / 2;
+      path += ` C ${controlX} ${previous.y}, ${controlX} ${current.y}, ${current.x} ${current.y}`;
+    }
+    return path;
+  };
+  const linePath = buildSmoothPath(points);
+  const areaPath =
+    points.length > 1
+      ? `${linePath} L ${points[points.length - 1].x} ${bottomY} L ${points[0].x} ${bottomY} Z`
+      : "";
+  const labelStep = Math.max(1, Math.ceil(points.length / 7));
+  const activePoint = activeIndex !== null ? points[activeIndex] : null;
+
   return (
-    <div className="flex h-44 items-end gap-2 px-4 pb-4 pt-6 sm:gap-3 sm:px-5">
-      {trend.map((item, index) => (
+    <div className="relative px-2 pb-2 pt-1 sm:px-3 sm:pb-3">
+      {activePoint ? (
         <div
-          key={item.periodKey}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
-          title={`${item.periodLabel}: ${formatRupiah(item.totalAmount)} (${formatNumber(item.entryCount)} pelanggan)`}
+          className="pointer-events-none absolute z-10 min-w-36 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-left text-[11px] text-white shadow-xl"
+          style={{
+            left: `${(activePoint.x / width) * 100}%`,
+            top: `${(activePoint.y / height) * 100}%`,
+            transform: "translate(-50%, calc(-100% - 12px))",
+          }}
         >
-          <span className="max-w-full truncate font-stat text-[10px] text-muted-foreground">
-            {Math.round(item.totalAmount / 1000000)}jt
-          </span>
-          <div
-            className={cn(
-              "w-full max-w-10 rounded-t-md",
-              index === trend.length - 1 ? "bg-chart-1" : "bg-chart-3"
-            )}
-            style={{
-              height: `${max > 0 ? Math.max((item.totalAmount / max) * 100, 3) : 3}%`,
-              minHeight: 6,
-            }}
-          />
-          <span className="max-w-full truncate text-[10px] font-medium text-muted-foreground">
-            {item.periodLabel.split(" ").slice(0, 2).join(" ")}
-          </span>
+          <p className="font-semibold">{activePoint.periodLabel}</p>
+          <p className="font-stat mt-0.5 text-white/80">
+            {formatRupiah(activePoint.totalAmount)}
+          </p>
+          <p className="text-white/60">
+            {formatNumber(activePoint.entryCount)} pelanggan
+          </p>
         </div>
-      ))}
+      ) : null}
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-auto w-full overflow-visible"
+        role="img"
+        aria-label="Grafik tren omset per periode"
+      >
+        <defs>
+          <linearGradient id="revenueTrendArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {gridLines.map((ratio) => {
+          const y = bottomY - ratio * plotHeight;
+          return (
+            <g key={ratio}>
+              <line
+                x1={padding.left}
+                x2={padding.left + plotWidth}
+                y1={y}
+                y2={y}
+                stroke="var(--border)"
+                strokeWidth="1"
+                strokeDasharray={ratio === 0 ? undefined : "4 4"}
+              />
+              <text
+                x={padding.left - 10}
+                y={y + 3.5}
+                textAnchor="end"
+                fontSize="10"
+                fill="var(--muted-foreground)"
+              >
+                {formatCompactRupiah(niceMax * ratio)}
+              </text>
+            </g>
+          );
+        })}
+
+        {areaPath ? <path d={areaPath} fill="url(#revenueTrendArea)" /> : null}
+        {linePath ? (
+          <path
+            d={linePath}
+            fill="none"
+            stroke="var(--chart-1)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : null}
+
+        {points.map((point, index) => {
+          const isActive = activeIndex === index;
+          const isLast = index === points.length - 1;
+          return (
+            <g
+              key={point.periodKey}
+              onMouseEnter={() => setActiveIndex(index)}
+              onMouseLeave={() => setActiveIndex(null)}
+              onTouchStart={() => setActiveIndex(index)}
+            >
+              {isActive ? (
+                <line
+                  x1={point.x}
+                  x2={point.x}
+                  y1={padding.top}
+                  y2={bottomY}
+                  stroke="var(--chart-1)"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                  opacity="0.5"
+                />
+              ) : null}
+              <circle
+                cx={point.x}
+                cy={point.y}
+                r="20"
+                fill="transparent"
+                className="cursor-pointer"
+              />
+              <circle
+                cx={point.x}
+                cy={point.y}
+                r={isActive ? 6 : isLast ? 4.5 : 3.5}
+                fill="var(--chart-1)"
+                stroke="var(--card)"
+                strokeWidth="2"
+                className="transition-all duration-150"
+              />
+              {index % labelStep === 0 || isLast ? (
+                <text
+                  x={point.x}
+                  y={height - 14}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight={isLast ? "600" : "400"}
+                  fill="var(--muted-foreground)"
+                >
+                  {formatShortPeriod(point.periodKey, point.periodLabel)}
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }
@@ -258,7 +522,23 @@ function BreakdownTable({ title, description, rows, badge, showDelta = false }) 
                     <TableCell className="font-stat text-xs text-muted-foreground">
                       {index + 1}
                     </TableCell>
-                    <TableCell className="text-xs text-foreground">{row.name}</TableCell>
+                    <TableCell className="text-xs text-foreground">
+                      <div className="max-w-[260px]">
+                        <span className="block truncate" title={row.name}>
+                          {row.name}
+                        </span>
+                        {total > 0 && row.total > 0 ? (
+                          <div className="mt-1 h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-muted/70">
+                            <div
+                              className="h-full rounded-full bg-chart-1"
+                              style={{
+                                width: `${Math.max((row.total / total) * 100, 2)}%`,
+                              }}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-right font-stat text-xs">
                       {formatNumber(row.count)}
                     </TableCell>
@@ -319,6 +599,16 @@ function BreakdownTable({ title, description, rows, badge, showDelta = false }) 
                     {formatRupiah(row.total)}
                   </span>
                 </div>
+                {total > 0 && row.total > 0 ? (
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/70">
+                    <div
+                      className="h-full rounded-full bg-chart-1"
+                      style={{
+                        width: `${Math.max((row.total / total) * 100, 2)}%`,
+                      }}
+                    />
+                  </div>
+                ) : null}
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-muted-foreground">Pelanggan</dt>
@@ -364,16 +654,28 @@ function BreakdownTable({ title, description, rows, badge, showDelta = false }) 
   );
 }
 
-function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
+function UploadOmsetCard({ canUpload, defaultPeriod, periodOptions = [] }) {
   const router = useRouter();
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [period, setPeriod] = useState(defaultPeriod || "");
+  const [lastDefaultPeriod, setLastDefaultPeriod] = useState(defaultPeriod);
   const [status, setStatus] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [confirmReplaceOpen, setConfirmReplaceOpen] = useState(false);
 
+  if (defaultPeriod !== lastDefaultPeriod) {
+    setLastDefaultPeriod(defaultPeriod);
+    setPeriod(defaultPeriod || "");
+  }
+
   if (!canUpload) return null;
+
+  const selectedPeriodOption = periodOptions.find(
+    (option) => option.value === period
+  );
+  const hasDataForPeriod = Boolean(selectedPeriodOption);
+  const selectedPeriodLabel = selectedPeriodOption?.label || "Periode Ini";
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -423,7 +725,9 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
       });
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      router.refresh();
+      router.push(
+        `/dashboard/reports/revenue?period=${encodeURIComponent(period)}`
+      );
     } catch {
       setStatus({ type: "error", message: "Upload omset gagal. Periksa koneksi lalu coba lagi." });
     } finally {
@@ -578,8 +882,8 @@ function UploadOmsetCard({ canUpload, defaultPeriod, hasDataForPeriod }) {
       <ConfirmDialog
         open={confirmReplaceOpen}
         onOpenChange={setConfirmReplaceOpen}
-        title="Ganti Data Periode Ini?"
-        description="Periode ini sudah ada data omset. Upload akan menggantikan data sebelumnya secara permanen."
+        title={`Ganti Data ${selectedPeriodLabel}?`}
+        description={`Periode ${selectedPeriodLabel} sudah ada data omset. Upload akan menggantikan data periode tersebut secara permanen.`}
         confirmLabel="Ya, Ganti Data"
         cancelLabel="Batal"
         variant="warning"
@@ -1170,7 +1474,7 @@ export function RevenueReport({ report, canUpload, canExport, canDelete }) {
       <UploadOmsetCard
         canUpload={canUpload}
         defaultPeriod={report.periodKey}
-        hasDataForPeriod={report.hasData}
+        periodOptions={report.periodOptions}
       />
 
       {report.hasData ? (

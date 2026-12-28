@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { SidebarContent } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
+import { PresenceHeartbeat } from "@/components/dashboard/presence-heartbeat";
 import { ToastProvider } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { usePresence } from "@/lib/use-presence";
@@ -72,6 +73,7 @@ export function DashboardShell({
 
   return (
     <ToastProvider>
+      <PresenceHeartbeat />
       <div className="flex min-h-screen bg-background text-foreground">
         {/* Desktop Sidebar */}
         <aside

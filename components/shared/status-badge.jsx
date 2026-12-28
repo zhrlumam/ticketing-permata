@@ -13,10 +13,25 @@ const TICKET_STATUS_CONFIG = {
     variant: "warning",
     dot: "bg-warning",
   },
+  MENUNGGU_VERIFIKASI: {
+    label: "MENUNGGU VERIFIKASI",
+    variant: "secondary",
+    dot: "bg-purple",
+  },
+  DITOLAK: {
+    label: "Verifikasi Ditolak",
+    variant: "destructive",
+    dot: "bg-destructive",
+  },
   DONE: {
     label: "DONE",
     variant: "success",
     dot: "bg-success",
+  },
+  DIBATALKAN: {
+    label: "DIBATALKAN",
+    variant: "destructive",
+    dot: "bg-destructive",
   },
 };
 

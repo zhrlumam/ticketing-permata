@@ -22,12 +22,16 @@ enum TicketType {
   INSTALASI
   MAINTENANCE
   TERMINASI
+  PEMELIHARAAN
 }
 
 enum TicketStatus {
   BARU
   PROSES
+  MENUNGGU_VERIFIKASI
+  DITOLAK
   DONE
+  DIBATALKAN
 }
 
 enum AssignmentStatus {
@@ -67,6 +71,8 @@ enum TicketEvidenceCategory {
   BUKTI
   RUMAH_CUSTOMER
   PENDUKUNG
+  SEBELUM
+  SESUDAH
 }
 
 // ======================================================
@@ -117,6 +123,10 @@ model User {
   avatarPath       String?
   avatarMimeType   String?
   isActive         Boolean            @default(true)
+  lastLoginAt      DateTime?
+  lastSeenAt       DateTime?
+  isOnline         Boolean            @default(false)
+  activePath       String?
 
   roleId           String             @db.Uuid
   role             Role               @relation(fields: [roleId], references: [id])
@@ -127,6 +137,7 @@ model User {
   assignedBy       TicketAssignment[] @relation("AssignmentCreator")
   ticketActivities TicketActivity[]
   notifications    Notification[]
+  pushSubscriptions PushSubscription[]
   revenueImports        RevenueImport[] @relation("RevenueImportUploader")
   periodRecapSubmissions PeriodRecapSubmission[] @relation("PeriodRecapSubmitter")
   auditLogs             AuditLog[]
@@ -360,6 +371,32 @@ model OdpType {
   updatedAt DateTime @updatedAt
 }
 
+model MaintenanceObject {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String   @unique
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PushSubscription {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  deviceName String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 // ======================================================
 // 7. TICKET / TABEL UTAMA TIKET
 // ======================================================
@@ -370,6 +407,13 @@ model Ticket {
   periodKey         String
   type              TicketType
   status            TicketStatus @default(BARU)
+
+  // Arsip pembatalan tiket (diisi saat dibatalkan oleh Helpdesk / Super Admin)
+  cancelledAt         DateTime?
+  cancelledById       String?      @db.Uuid
+  cancelledByName     String?
+  cancelledReason     String?
+  cancelledFromStatus TicketStatus?
 
   // Data umum tiket
   ticketDate        DateTime     @default(now())
@@ -419,6 +463,7 @@ model Ticket {
   installation      TicketInstallation?
   maintenance       TicketMaintenance?
   termination       TicketTermination?
+  pemeliharaan      TicketPemeliharaan?
 
   assignments       TicketAssignment[]
   activities        TicketActivity[]
@@ -535,6 +580,32 @@ model TicketMaintenance {
   keterangan       String?
 
   ticket           Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// ======================================================
+// 10b. DETAIL PEMELIHARAAN (perawatan/pemeriksaan infrastruktur)
+// Terpisah dari MAINTENANCE (gangguan pelanggan).
+// ======================================================
+
+model TicketPemeliharaan {
+  id                 String   @id @default(uuid()) @db.Uuid
+  ticketId           String   @unique @db.Uuid
+
+  lokasi             String?
+  alamatLengkap      String?
+  objek              String?
+  namaObjek          String?
+  keteranganObjek    String?
+  jenisPemeliharaan  String?
+  uraianPekerjaan    String?
+  kondisiAwal        String?
+  prioritas          String?  @default("NORMAL")
+  keteranganTambahan String?
+  catatanHasil       String?
+  longitude          Decimal? @db.Decimal(10, 7)
+  latitude           Decimal? @db.Decimal(10, 7)
+
+  ticket             Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 }
 
 // ======================================================

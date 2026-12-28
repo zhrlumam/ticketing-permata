@@ -266,7 +266,11 @@ test("mode Semua Jenis Tiket: getPeriodRecap menggabungkan semua jenis", async (
   assert.equal(recap.type, "ALL");
   assert.ok(Array.isArray(recap.entries));
   for (const entry of recap.entries) {
-    assert.ok(["MAINTENANCE", "INSTALASI", "LAPORAN_KHUSUS", "TERMINASI"].includes(entry.type));
+    assert.ok(
+      ["MAINTENANCE", "INSTALASI", "LAPORAN_KHUSUS", "TERMINASI", "PEMELIHARAAN"].includes(
+        entry.type
+      )
+    );
   }
 });
 
@@ -282,5 +286,8 @@ test("judul rekap memakai rentang periode 20-19", () => {
   });
   assert.match(text, /REKAP MAINTENANCE 20 NOVEMBER - 19 DESEMBER 2026/);
   assert.match(text, /SELASA 15-12-2026/);
-  assert.match(text, /RINGKASAN PERIODE: DONE 1, PROSES 2, BARU 3/);
+  assert.match(
+    text,
+    /RINGKASAN PERIODE: DONE 1, MENUNGGU_VERIFIKASI 0, DITOLAK 0, PROSES 2, BARU 3/
+  );
 });

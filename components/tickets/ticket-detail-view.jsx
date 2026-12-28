@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  Ban,
   ArrowLeftRight,
   Camera,
   CheckCircle2,
@@ -29,6 +30,7 @@ import { TicketEvidenceCamera } from "@/components/tickets/ticket-evidence-camer
 import { TicketInstallationActivities } from "@/components/tickets/ticket-installation-activities";
 import { TicketTerminationActivities } from "@/components/tickets/ticket-termination-activities";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { CancelTicketDialog } from "@/components/tickets/cancel-ticket-dialog";
 import { CopyTextButton } from "@/components/customers/copy-text-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchableCombobox } from "@/components/shared/searchable-combobox";
@@ -58,9 +60,13 @@ import {
 } from "@/lib/service-item-constants";
 import {
   MAX_TICKET_EVIDENCE_COUNT,
+  PEMELIHARAAN_JOB_TYPE_LABELS,
+  PEMELIHARAAN_OBJECT_LABELS,
+  PEMELIHARAAN_PRIORITY_LABELS,
   TICKET_ACTIVITY_LABELS,
   TICKET_EVIDENCE_CATEGORIES,
   TICKET_EVIDENCE_CATEGORY_LABELS,
+  getAllowedTicketEvidenceCategories,
   getRequiredTicketEvidenceCategories,
 } from "@/lib/ticket-constants";
 import { cn } from "@/lib/utils";
@@ -350,6 +356,96 @@ function TypeDetail({ ticket }) {
     );
   }
 
+  if (ticket.type === "PEMELIHARAAN") {
+    const detail = ticket.pemeliharaan || {};
+    const hasLocation =
+      (detail.latitude ?? ticket.completionLatitude) != null &&
+      (detail.longitude ?? ticket.completionLongitude) != null;
+    const mapUrl =
+      (detail.latitude != null && detail.longitude != null
+        ? `https://maps.google.com/?q=${detail.latitude},${detail.longitude}`
+        : ticket.completionLatitude != null && ticket.completionLongitude != null
+          ? `https://maps.google.com/?q=${ticket.completionLatitude},${ticket.completionLongitude}`
+          : null);
+    const priority = detail.prioritas || "NORMAL";
+    return (
+      <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+        <DetailRow
+          label="TANGGAL KEGIATAN"
+          value={formatDateTime(ticket.createdAt || ticket.ticketDate)}
+        />
+        <DetailRow
+          label="PRIORITAS"
+          value={
+            <Badge
+              variant={
+                priority === "MENDESAK"
+                  ? "destructive"
+                  : priority === "TINGGI"
+                    ? "warning"
+                    : "secondary"
+              }
+            >
+              {PEMELIHARAAN_PRIORITY_LABELS[priority] || priority}
+            </Badge>
+          }
+        />
+        <DetailRow label="LOKASI / AREA" value={detail.lokasi} />
+        <DetailRow label="ALAMAT LENGKAP" value={detail.alamatLengkap} />
+        <DetailRow
+          label="OBJEK"
+          value={
+            PEMELIHARAAN_OBJECT_LABELS[detail.objek] ||
+            detail.objek ||
+            null
+          }
+        />
+        <DetailRow label="NAMA / ID OBJEK" value={detail.namaObjek} />
+        <DetailRow
+          label="JENIS PEMELIHARAAN"
+          value={
+            PEMELIHARAAN_JOB_TYPE_LABELS[detail.jenisPemeliharaan] ||
+            detail.jenisPemeliharaan ||
+            null
+          }
+        />
+        <DetailRow
+          label="TEKNISI PELAKSANA"
+          value={getAssignedNamesByRole(ticket, "TEKNISI")}
+        />
+        <DetailRow label="DIBUAT OLEH" value={ticket.createdBy?.name} />
+        <DetailRow
+          label="URAIAN PEKERJAAN"
+          value={detail.uraianPekerjaan}
+          className="sm:col-span-2"
+        />
+        <DetailRow
+          label="KONDISI AWAL OBJEK"
+          value={detail.kondisiAwal}
+          className="sm:col-span-2"
+        />
+        <DetailRow
+          label="KETERANGAN TAMBAHAN"
+          value={detail.keteranganTambahan || ticket.generalNotes}
+          className="sm:col-span-2"
+        />
+        {hasLocation ? (
+          <DetailRow
+            label="KOORDINAT GPS"
+            value={
+              mapUrl ? (
+                <MapLink href={mapUrl} />
+              ) : (
+                `${detail.latitude ?? ticket.completionLatitude}, ${detail.longitude ?? ticket.completionLongitude}`
+              )
+            }
+            className="sm:col-span-2"
+          />
+        ) : null}
+      </dl>
+    );
+  }
+
   const detail = ticket.termination || {};
   const hasRealtimeLocation =
     (detail.latitude ?? ticket.completionLatitude) != null &&
@@ -410,6 +506,13 @@ function getTicketIssueSummary(ticket) {
       ticket.specialReport?.kendala ||
       ticket.specialReport?.kategori ||
       "laporan khusus"
+    );
+  }
+  if (ticket.type === "PEMELIHARAAN") {
+    return (
+      ticket.pemeliharaan?.namaObjek ||
+      ticket.pemeliharaan?.uraianPekerjaan ||
+      "pemeliharaan infrastruktur"
     );
   }
   return TICKET_TYPE_LABELS[ticket.type] || "penanganan tiket";
@@ -496,6 +599,7 @@ export function TicketDetailView({
   currentUserId,
   currentUserRoleName = "",
   canComplete,
+  canVerify = false,
   canUpdate,
   canEditTicket = false,
   canCorrectClosed = false,
@@ -518,6 +622,9 @@ export function TicketDetailView({
   const [confirmAction, setConfirmAction] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [verificationLoading, setVerificationLoading] = useState(false);
+  const [verificationError, setVerificationError] = useState("");
+  const [verificationRejectReason, setVerificationRejectReason] = useState("");
   const [notes, setNotes] = useState(
     ticket.generalNotes || ticket.noMaterialNote || ""
   );
@@ -527,20 +634,29 @@ export function TicketDetailView({
     const lat =
       ticket.type === "TERMINASI"
         ? ticket.termination?.latitude ?? ticket.completionLatitude
-        : ticket.completionLatitude ?? ticket.termination?.latitude;
+        : ticket.type === "PEMELIHARAAN"
+          ? ticket.pemeliharaan?.latitude ?? ticket.completionLatitude
+          : ticket.completionLatitude ?? ticket.termination?.latitude;
     const lng =
       ticket.type === "TERMINASI"
         ? ticket.termination?.longitude ?? ticket.completionLongitude
-        : ticket.completionLongitude ?? ticket.termination?.longitude;
+        : ticket.type === "PEMELIHARAAN"
+          ? ticket.pemeliharaan?.longitude ?? ticket.completionLongitude
+          : ticket.completionLongitude ?? ticket.termination?.longitude;
     return lat != null && lng != null
       ? { lat: String(lat), lng: String(lng) }
       : null;
   });
 
   async function handleGetLocation() {
-    if (ticket.status === "DONE") {
+    if (
+      ticket.status === "DONE" ||
+      ticket.status === "MENUNGGU_VERIFIKASI"
+    ) {
       toast.error(
-        "Tiket sudah selesai (DONE). Lokasi tidak dapat diubah lagi."
+        ticket.status === "DONE"
+          ? "Tiket sudah selesai (DONE). Lokasi tidak dapat diubah lagi."
+          : "Tiket sedang menunggu verifikasi Helpdesk. Lokasi tidak dapat diubah."
       );
       return;
     }
@@ -662,6 +778,9 @@ export function TicketDetailView({
   const evidenceLimitReached = evidenceCount >= MAX_TICKET_EVIDENCE_COUNT;
   const requiredEvidenceCategories =
     getRequiredTicketEvidenceCategories(ticket);
+  const optionalEvidenceCategories = getAllowedTicketEvidenceCategories(
+    ticket
+  ).filter((category) => !requiredEvidenceCategories.includes(category));
   const evidenceCountByCategory = evidenceList.reduce((map, evidence) => {
     const category = evidence.category || TICKET_EVIDENCE_CATEGORIES.BUKTI;
     map.set(category, (map.get(category) || 0) + 1);
@@ -678,7 +797,7 @@ export function TicketDetailView({
     ticket.installationActivityEnabled === true &&
     (ticket.installation?.activities || []).length === 0;
   const canManageTerminationActivities =
-    ticket.status === "PROSES" &&
+    (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     (isSuperAdmin ||
       activeAssignments.some(
         (assignment) =>
@@ -687,7 +806,7 @@ export function TicketDetailView({
       ));
   const canManageInstallationActivities =
     ticket.installationActivityEnabled === true &&
-    ticket.status === "PROSES" &&
+    (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     (isSuperAdmin ||
       (isSerpoTechnician &&
         activeAssignments.some(
@@ -696,7 +815,7 @@ export function TicketDetailView({
             assignment.status === "DIAMBIL"
         )));
   const canCompleteNow =
-    ticket.status === "PROSES" &&
+    (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     isAssignedToMe &&
     canComplete &&
     missingEvidenceCategories.length === 0 &&
@@ -705,8 +824,29 @@ export function TicketDetailView({
   const canEditNotes =
     ticket.status === "DONE"
       ? canCorrectClosed && canUpdate
-      : canUpdate && (!isTechnician || isAssignedToMe);
+      : ticket.status === "MENUNGGU_VERIFIKASI"
+        ? false
+        : canUpdate && (!isTechnician || isAssignedToMe);
   const canEditThisTicket = Boolean(canEditTicket);
+  const awaitingVerification = ticket.status === "MENUNGGU_VERIFIKASI";
+  const locationEditable =
+    ticket.status !== "DONE" && ticket.status !== "MENUNGGU_VERIFIKASI";
+  const canVerifyNow = awaitingVerification && canVerify;
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const isCancelled = ticket.status === "DIBATALKAN";
+  const canCancelThisTicket =
+    (currentUserRoleName === "SUPER ADMIN" ||
+      (currentUserRoleName === "HELPDESK" &&
+        (canVerify || canEditTicket || canUpdate))) &&
+    !isCancelled &&
+    ticket.status !== "DONE";
+  const lastVerificationRejection = useMemo(
+    () =>
+      (ticket.activities || []).find(
+        (activity) => activity.action === "VERIFIKASI_DITOLAK"
+      ) || null,
+    [ticket.activities]
+  );
   const hasWorkNote = Boolean(notes.trim() || ticket.generalNotes?.trim());
 
   const refreshMaterialOptions = useCallback(async () => {
@@ -1877,6 +2017,9 @@ export function TicketDetailView({
           ...(noMaterialConfirmed && notes.trim()
             ? { generalNotes: notes.trim() }
             : {}),
+          ...(ticket.type === "PEMELIHARAAN" && notes.trim()
+            ? { catatanHasilPekerjaan: notes.trim() }
+            : {}),
           ...(coords
             ? {
                 latitude: Number(coords.lat),
@@ -1892,7 +2035,7 @@ export function TicketDetailView({
         return;
       }
 
-      toast.success("Tiket berhasil diselesaikan.");
+      toast.success("Tiket berhasil diajukan untuk verifikasi Helpdesk.");
       setConfirmAction(null);
       setNoMaterialConfirmed(false);
       router.refresh();
@@ -1900,6 +2043,84 @@ export function TicketDetailView({
       setActionError("Terjadi kesalahan saat memproses tiket.");
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  async function handleVerify() {
+    if (confirmAction !== "verify") return;
+
+    setVerificationLoading(true);
+    setVerificationError("");
+
+    try {
+      const response = await fetch(`/api/tickets/${ticket.id}/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || !payload.success) {
+        setVerificationError(
+          payload.message || "Gagal memverifikasi tiket."
+        );
+        return;
+      }
+
+      toast.success(
+        "Tiket berhasil diverifikasi dan dinyatakan selesai (DONE)."
+      );
+      setConfirmAction(null);
+      router.refresh();
+    } catch {
+      setVerificationError("Terjadi kesalahan saat memverifikasi tiket.");
+    } finally {
+      setVerificationLoading(false);
+    }
+  }
+
+  async function handleRejectVerification() {
+    if (confirmAction !== "reject") return;
+
+    const reason = verificationRejectReason.trim();
+    if (!reason) {
+      setVerificationError("Catatan alasan penolakan wajib diisi.");
+      return;
+    }
+
+    setVerificationLoading(true);
+    setVerificationError("");
+
+    try {
+      const response = await fetch(
+        `/api/tickets/${ticket.id}/reject-verification`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason }),
+        }
+      );
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok || !payload.success) {
+        setVerificationError(
+          payload.message || "Gagal menolak verifikasi tiket."
+        );
+        return;
+      }
+
+      toast.success(
+        "Verifikasi ditolak. Tiket dikembalikan ke status Verifikasi Ditolak."
+      );
+      setConfirmAction(null);
+      setVerificationRejectReason("");
+      router.refresh();
+    } catch {
+      setVerificationError(
+        "Terjadi kesalahan saat menolak verifikasi tiket."
+      );
+    } finally {
+      setVerificationLoading(false);
     }
   }
 
@@ -1990,11 +2211,13 @@ export function TicketDetailView({
   }
 
   const hasTicketActions =
-    canHandover || canEditThisTicket || canCompleteNow;
+    canHandover || canEditThisTicket || canCompleteNow || canVerifyNow || canCancelThisTicket;
 
   function renderTicketActionButtons({ fullWidth = false } = {}) {
     const topActionCount =
-      Number(Boolean(canHandover)) + Number(Boolean(canEditThisTicket));
+      Number(Boolean(canHandover)) +
+      Number(Boolean(canEditThisTicket)) +
+      Number(Boolean(canVerifyNow));
     const topButtonClass = cn(
       "w-full min-w-0 justify-center",
       !fullWidth &&
@@ -2022,7 +2245,7 @@ export function TicketDetailView({
             Handover Ticket
           </Button>
         ) : null}
-        {canEditThisTicket ? (
+        {canEditThisTicket && !isTechnician ? (
           <Link
             href={`/dashboard/tickets/${ticket.id}/edit`}
             className={cn(
@@ -2036,6 +2259,48 @@ export function TicketDetailView({
             <Pencil className="size-4" />
             {ticket.status === "DONE" ? "Koreksi Tiket" : "Edit Tiket"}
           </Link>
+        ) : null}
+        {canVerifyNow ? (
+          <>
+            <Button
+              type="button"
+              size={buttonSize}
+              className={completeButtonClass}
+              onClick={() => {
+                setVerificationError("");
+                setConfirmAction("verify");
+              }}
+            >
+              <CheckCircle2 className="size-4" />
+              VERIFIKASI
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size={buttonSize}
+              className={topButtonClass}
+              onClick={() => {
+                setVerificationError("");
+                setVerificationRejectReason("");
+                setConfirmAction("reject");
+              }}
+            >
+              <X className="size-4" />
+              TOLAK VERIFIKASI
+            </Button>
+          </>
+        ) : null}
+        {canCancelThisTicket ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={cn(topButtonClass, "border-danger/30 text-danger hover:bg-danger-soft hover:text-danger")}
+            onClick={() => setCancelOpen(true)}
+          >
+            <Ban className="size-4" />
+            Batalkan Tiket
+          </Button>
         ) : null}
         {canCompleteNow ? (
           <Button
@@ -2054,7 +2319,7 @@ export function TicketDetailView({
             }}
           >
             <CheckCircle2 className="size-4" />
-            Selesaikan Tiket
+            Ajukan Verifikasi
           </Button>
         ) : null}
       </>
@@ -2110,7 +2375,34 @@ export function TicketDetailView({
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12">
         <div className="min-w-0 space-y-4 lg:col-span-8">
-          {ticket.type !== "TERMINASI" ? (
+          {awaitingVerification ? (
+            <div className="rounded-xl border border-purple/25 bg-purple-soft px-4 py-3 text-xs text-purple">
+              <p className="font-semibold">Menunggu Verifikasi Helpdesk</p>
+              <p className="mt-1 leading-relaxed">
+                Pekerjaan telah diajukan oleh petugas dan sedang menunggu
+                pemeriksaan Helpdesk. Tiket belum dihitung selesai (DONE)
+                sampai diverifikasi.
+              </p>
+            </div>
+          ) : null}
+          {(ticket.status === "PROSES" ||
+            ticket.status === "DITOLAK") &&
+          lastVerificationRejection ? (
+            <div className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-xs text-danger">
+              <p className="font-semibold">Verifikasi Sebelumnya Ditolak</p>
+              <p className="mt-1 whitespace-pre-line leading-relaxed">
+                {lastVerificationRejection.description ||
+                  "Helpdesk meminta perbaikan sebelum tiket diajukan kembali."}
+              </p>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                {lastVerificationRejection.actor?.name || "Helpdesk"}
+                {lastVerificationRejection.createdAt
+                  ? ` · ${formatDateTime(lastVerificationRejection.createdAt)}`
+                  : ""}
+              </p>
+            </div>
+          ) : null}
+          {ticket.type !== "TERMINASI" && ticket.type !== "PEMELIHARAAN" ? (
             <Card>
               <CardHeader>
                 <CardTitle>Informasi Pelanggan</CardTitle>
@@ -2119,7 +2411,7 @@ export function TicketDetailView({
                 {ticket.type === "INSTALASI" && !ticket.customerId ? (
                   <p className="mb-3 rounded-xl border border-primary/20 bg-brand-soft/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
                     Pelanggan baru — data master pelanggan dibuat otomatis
-                    setelah tiket selesai (DONE).
+                    setelah tiket diverifikasi Helpdesk (DONE).
                   </p>
                 ) : null}
                 <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
@@ -2244,16 +2536,16 @@ export function TicketDetailView({
                         Belum ada koordinat yang diambil.
                       </p>
                     )}
-                    {ticket.status !== "DONE" && canSaveLocation ? (
+                    {locationEditable && canSaveLocation ? (
                       <p className="mt-1 text-[11px] text-muted-foreground">
                         Lokasi tersimpan otomatis dan dapat diperbarui selama
-                        tiket belum DONE.
+                        tiket belum selesai.
                       </p>
                     ) : null}
                   </div>
 
                   <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                    {ticket.status !== "DONE" &&
+                    {locationEditable &&
                     (canSaveLocation || isAssignedToMe || canComplete) ? (
                       <Button
                         type="button"
@@ -2315,7 +2607,9 @@ export function TicketDetailView({
                 <CardTitle>
                   {ticket.type === "TERMINASI"
                     ? "Foto Bukti Terminasi"
-                    : "Foto Tiket"}
+                    : ticket.type === "PEMELIHARAAN"
+                      ? "Dokumentasi Foto Pemeliharaan"
+                      : "Foto Tiket"}
                 </CardTitle>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Maksimal {MAX_TICKET_EVIDENCE_COUNT}{" "}
@@ -2361,7 +2655,13 @@ export function TicketDetailView({
                             <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                               {isHousePhoto
                                 ? "Wajib. Foto rumah customer ikut tersimpan ke data pelanggan bersama long/lat/maps."
-                                : "Wajib. Foto pendukung kondisi pekerjaan."}
+                                : category ===
+                                    TICKET_EVIDENCE_CATEGORIES.SEBELUM
+                                  ? "Wajib. Foto kondisi objek sebelum pekerjaan pemeliharaan."
+                                  : category ===
+                                      TICKET_EVIDENCE_CATEGORIES.SESUDAH
+                                    ? "Wajib. Foto kondisi objek sesudah pekerjaan pemeliharaan."
+                                    : "Wajib. Foto pendukung kondisi pekerjaan."}
                             </p>
                           </div>
                           <Badge
@@ -2387,6 +2687,36 @@ export function TicketDetailView({
                       </div>
                     );
                   })}
+                  {optionalEvidenceCategories.map((category) => {
+                    const canAdd =
+                      canCaptureEvidence && !evidenceLimitReached;
+                    const categoryLabel =
+                      TICKET_EVIDENCE_CATEGORY_LABELS[category] || category;
+                    if (!canAdd) return null;
+                    return (
+                      <div
+                        key={category}
+                        className="rounded-xl border border-border bg-muted/20 p-3"
+                      >
+                        <p className="text-xs font-semibold text-foreground">
+                          {categoryLabel}{" "}
+                          <span className="text-[11px] font-normal text-muted-foreground">
+                            (Opsional)
+                          </span>
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-2.5 w-full justify-center"
+                          onClick={() => openEvidenceCamera(category)}
+                        >
+                          <Camera className="size-3.5" />
+                          Tambah {categoryLabel}
+                        </Button>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : canCaptureEvidence && !evidenceLimitReached ? (
                 <Button
@@ -2404,6 +2734,7 @@ export function TicketDetailView({
               ) : null}
 
               {ticket.status !== "DONE" &&
+              ticket.status !== "MENUNGGU_VERIFIKASI" &&
               missingEvidenceCategories.length > 0 ? (
                 <div className="rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-[11px] font-medium leading-relaxed text-warning">
                   Wajib dilengkapi sebelum tiket dapat diselesaikan:{" "}
@@ -2433,7 +2764,13 @@ export function TicketDetailView({
                       : "Belum ada foto tiket."}
                     {canCaptureEvidence
                       ? requiredEvidenceCategories.length > 0
-                        ? " Tambahkan Foto Rumah Customer dan Foto Pendukung dari tombol di atas."
+                        ? ` Tambahkan ${requiredEvidenceCategories
+                            .map(
+                              (category) =>
+                                TICKET_EVIDENCE_CATEGORY_LABELS[category] ||
+                                category
+                            )
+                            .join(" dan ")} dari tombol di atas.`
                         : " Tambahkan foto langsung dari kamera dengan tombol di atas."
                       : " Foto akan tampil di sini setelah teknisi pelaksana menambahkannya."}
                   </p>
@@ -2443,6 +2780,7 @@ export function TicketDetailView({
                   {evidenceList.map((evidence) => {
                     const canDeleteEvidence =
                       ticket.status !== "DONE" &&
+                      ticket.status !== "MENUNGGU_VERIFIKASI" &&
                       (isSuperAdmin ||
                         (evidence.uploadedById === currentUserId &&
                           (!isTechnician || isAssignedToMe)));
@@ -3245,6 +3583,24 @@ export function TicketDetailView({
                   label="BROADCAST"
                   value={ticket.broadcastEnabled === false ? "Nonaktif" : "Aktif"}
                 />
+                {isCancelled ? (
+                  <div className="space-y-1 rounded-lg border border-danger/25 bg-danger-soft/40 p-2.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-danger">
+                      ALASAN PEMBATALAN
+                    </p>
+                    <p className="text-xs font-medium text-foreground">
+                      {ticket.cancelledReason || "-"}
+                    </p>
+                    {ticket.cancelledByName || ticket.cancelledAt ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        {ticket.cancelledByName || "-"}
+                        {ticket.cancelledAt
+                          ? ` • ${formatDateTime(ticket.cancelledAt)}`
+                          : ""}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 <DetailRow label="TGL" value={formatDate(ticket.ticketDate)} />
                 <div className="space-y-1.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -3350,13 +3706,13 @@ export function TicketDetailView({
         onOpenChange={(open) => {
           if (!open) setConfirmAction(null);
         }}
-        title="Selesaikan Tiket Ini?"
+        title="Ajukan Verifikasi Tiket?"
         description={
           ticket.materialUsages.length === 0
-            ? "Tiket belum memiliki pemakaian material. Centang konfirmasi Tidak Menggunakan Material dan pastikan Catatan Pekerjaan sudah terisi untuk melanjutkan."
-            : "Pastikan pekerjaan dan pemakaian material sudah benar. Status tiket akan menjadi DONE dan stok material terkait akan dikurangi."
+            ? "Tiket belum memiliki pemakaian material. Centang konfirmasi Tidak Menggunakan Material dan pastikan Catatan Pekerjaan sudah terisi untuk melanjutkan pengajuan verifikasi."
+            : "Pastikan pekerjaan dan pemakaian material sudah benar. Tiket akan dikirim ke Helpdesk dengan status MENUNGGU VERIFIKASI. Stok material dan perubahan data pelanggan diproses setelah Helpdesk memverifikasi."
         }
-        confirmLabel="Selesaikan Tiket"
+        confirmLabel="Ajukan Verifikasi"
         variant="default"
         loading={actionLoading}
         errorMessage={actionError}
@@ -3477,11 +3833,61 @@ export function TicketDetailView({
               ) : null}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Stok material gudang kantor akan dikurangi saat tiket
-              diselesaikan. Material reseller tidak mengurangi stok gudang kantor.
+              Stok material gudang kantor akan dikurangi setelah Helpdesk
+              memverifikasi tiket (DONE). Material reseller tidak mengurangi
+              stok gudang kantor.
             </p>
           </div>
         )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmAction === "verify"}
+        onOpenChange={(open) => {
+          if (!open && !verificationLoading) setConfirmAction(null);
+        }}
+        title="Verifikasi Tiket Ini?"
+        description="Pastikan hasil pekerjaan, dokumentasi, foto bukti, material, dan keterangan penyelesaian sudah sesuai. Status tiket akan menjadi DONE dan data pelanggan/stok diproses."
+        confirmLabel="VERIFIKASI"
+        variant="default"
+        loading={verificationLoading}
+        errorMessage={verificationError}
+        onConfirm={handleVerify}
+      />
+
+      <ConfirmDialog
+        open={confirmAction === "reject"}
+        onOpenChange={(open) => {
+          if (!open && !verificationLoading) setConfirmAction(null);
+        }}
+        title="Tolak Verifikasi Tiket?"
+        description="Tiket akan dikembalikan ke status Verifikasi Ditolak dan petugas pelaksana menerima notifikasi beserta catatan perbaikan."
+        confirmLabel="TOLAK VERIFIKASI"
+        variant="destructive"
+        loading={verificationLoading}
+        confirmDisabled={!verificationRejectReason.trim()}
+        errorMessage={verificationError}
+        onConfirm={handleRejectVerification}
+      >
+        <div className="mt-3 space-y-1.5">
+          <label
+            htmlFor="verification-reject-reason"
+            className="block text-xs font-semibold text-foreground"
+          >
+            Catatan Alasan Perbaikan <span className="text-danger">*</span>
+          </label>
+          <textarea
+            id="verification-reject-reason"
+            value={verificationRejectReason}
+            onChange={(event) =>
+              setVerificationRejectReason(event.target.value)
+            }
+            rows={3}
+            disabled={verificationLoading}
+            placeholder="Contoh: Foto bukti belum sesuai, mohon lengkapi dokumentasi pekerjaan."
+            className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+        </div>
       </ConfirmDialog>
 
       <AddTechnicianDialog
@@ -3608,6 +4014,52 @@ export function TicketDetailView({
           }}
         />
       ) : null}
+      {isCancelled ? (
+        <Card className="border-danger/30 bg-danger-soft/30">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base text-danger">
+              <Ban className="size-4" />
+              Riwayat Pembatalan
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div>
+                <p className="text-muted-foreground">Dibatalkan oleh</p>
+                <p className="font-semibold text-foreground">{ticket.cancelledByName || "-"}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Waktu pembatalan</p>
+                <p className="font-semibold text-foreground">
+                  {ticket.cancelledAt ? formatDateTime(ticket.cancelledAt) : "-"}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Status sebelumnya</p>
+                <p className="font-semibold text-foreground">{ticket.cancelledFromStatus || "-"}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Nomor tiket</p>
+                <p className="font-stat font-semibold text-foreground">{ticket.ticketNumber}</p>
+              </div>
+            </div>
+            <div className="rounded-lg border border-danger/20 bg-background/80 p-3">
+              <p className="text-muted-foreground">Alasan pembatalan</p>
+              <p className="mt-1 font-medium text-foreground">{ticket.cancelledReason || "-"}</p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <CancelTicketDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        ticket={ticket}
+        onSuccess={(_data, msg) => {
+          if (msg) toast.success(msg);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

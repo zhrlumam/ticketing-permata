@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   SALES_FEE_SCHEDULE,
+  buildSalesFeeSchedule,
   getSalesFeeForSpeed,
   getSalesFeeForTicket,
 } from "@/lib/operational-report-service";
@@ -17,6 +18,20 @@ test("daftar fee sales sesuai ketentuan", () => {
       [60, 80000],
       [100, 120000],
       [200, 150000],
+    ]
+  );
+});
+
+test("buildSalesFeeSchedule mengikuti master paket dan mengabaikan fee nol", () => {
+  assert.deepEqual(
+    buildSalesFeeSchedule([
+      { id: "p3", name: "FREE", speedMbps: 8, salesFee: 0 },
+      { id: "p2", name: "10 MBPS", speedMbps: 10, salesFee: "25000" },
+      { id: "p1", name: "15 MBPS", speedMbps: 15, salesFee: 35000 },
+    ]).map((item) => [item.name, item.fee]),
+    [
+      ["10 MBPS", 25000],
+      ["15 MBPS", 35000],
     ]
   );
 });

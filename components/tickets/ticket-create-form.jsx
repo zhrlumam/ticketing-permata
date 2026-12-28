@@ -29,7 +29,10 @@ import {
   SERVICE_CATEGORY_BADGE_VARIANTS,
   SERVICE_CATEGORY_LABELS,
 } from "@/lib/service-item-constants";
-import { TICKET_TYPE_LABELS } from "@/lib/ticket-constants";
+import {
+  PEMELIHARAAN_OBJECT_OPTIONS,
+  TICKET_TYPE_LABELS,
+} from "@/lib/ticket-constants";
 import { TICKET_FIELD_LABELS } from "@/lib/ticket-fields";
 import { ROLES } from "@/lib/rbac-constants";
 import { getJakartaDateInputValue } from "@/lib/ticket-period";
@@ -40,6 +43,7 @@ const TYPE_DESCRIPTIONS = {
   LAPORAN_KHUSUS: "Laporan pekerjaan khusus pelanggan.",
   INSTALASI: "Pemasangan layanan baru.",
   MAINTENANCE: "Perbaikan atau pengecekan gangguan.",
+  PEMELIHARAAN: "Perawatan dan pemeriksaan infrastruktur jaringan.",
   TERMINASI: "Pembukaan jalur / pekerjaan ODP.",
 };
 
@@ -90,6 +94,18 @@ const TYPE_FIELDS = {
     "ticketDate",
     "keterangan",
   ],
+  PEMELIHARAAN: [
+    "jenisPemeliharaan",
+    "namaObjek",
+    "ticketDate",
+    "lokasi",
+    "assigneeId",
+    "alamatLengkap",
+    "objek",
+    "uraianPekerjaan",
+    "kondisiAwal",
+    "keteranganTambahan",
+  ],
 };
 
 const EXTRA_FIELDS = {};
@@ -98,13 +114,24 @@ const TEXTAREA_FIELDS = new Set([
   "customerAddress",
   "keterangan",
   "kendala",
+  "alamatLengkap",
+  "keteranganObjek",
+  "uraianPekerjaan",
+  "kondisiAwal",
+  "keteranganTambahan",
 ]);
 
 const BROADCAST_OPTION_TYPES = new Set([
   "MAINTENANCE",
+  "PEMELIHARAAN",
   "INSTALASI",
   "LAPORAN_KHUSUS",
+  "TERMINASI",
 ]);
+
+const PEMELIHARAAN_SELECT_OPTIONS = {
+  objek: PEMELIHARAAN_OBJECT_OPTIONS,
+};
 
 const EXISTING_CUSTOMER_HIDDEN_FIELDS = new Set([
   "customerPhone",
@@ -277,6 +304,16 @@ export function buildInitialValues(ticket) {
       aktivitas: "",
       lokasiOdp: "",
       namaOdp: "",
+      lokasi: "",
+      alamatLengkap: "",
+      objek: "",
+      namaObjek: "",
+      keteranganObjek: "",
+      jenisPemeliharaan: "",
+      uraianPekerjaan: "",
+      kondisiAwal: "",
+      prioritas: "NORMAL",
+      keteranganTambahan: "",
       longitude: "",
       latitude: "",
       broadcastEnabled: true,
@@ -288,6 +325,7 @@ export function buildInitialValues(ticket) {
     ticket.specialReport ||
     ticket.installation ||
     ticket.maintenance ||
+    ticket.pemeliharaan ||
     ticket.termination ||
     {};
 
@@ -330,6 +368,16 @@ export function buildInitialValues(ticket) {
     aktivitas: detail.aktivitas || "",
     lokasiOdp: detail.lokasiOdp || "",
     namaOdp: detail.namaOdp || "",
+    lokasi: detail.lokasi || "",
+    alamatLengkap: detail.alamatLengkap || "",
+    objek: detail.objek || "",
+    namaObjek: detail.namaObjek || "",
+    keteranganObjek: detail.keteranganObjek || "",
+    jenisPemeliharaan: detail.jenisPemeliharaan || "",
+    uraianPekerjaan: detail.uraianPekerjaan || "",
+    kondisiAwal: detail.kondisiAwal || "",
+    prioritas: detail.prioritas || "NORMAL",
+    keteranganTambahan: detail.keteranganTambahan || "",
     longitude: detail.longitude ?? "",
     latitude: detail.latitude ?? "",
     broadcastEnabled: ticket.broadcastEnabled !== false,
@@ -361,8 +409,31 @@ export function TicketCreateForm({
   const isEdit = mode === "edit" && Boolean(ticket);
 
   const [type, setType] = useState(isEdit ? ticket.type : allowedTypes[0]);
+  const [maintenanceObjectOptions, setMaintenanceObjectOptions] = useState(
+    PEMELIHARAAN_OBJECT_OPTIONS
+  );
   const isNewTermination = !isEdit && type === "TERMINASI";
   const [values, setValues] = useState(() => buildInitialValues(ticket));
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/maintenance-objects/options")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (
+          active &&
+          payload?.success &&
+          Array.isArray(payload.data) &&
+          payload.data.length > 0
+        ) {
+          setMaintenanceObjectOptions(payload.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [materialRows, setMaterialRows] = useState(() =>
     buildInitialMaterialRows(ticket)
   );
@@ -856,7 +927,117 @@ export function TicketCreateForm({
 
   function renderField(name) {
     const value = values[name] ?? "";
-    const label = TICKET_FIELD_LABELS[name] || name;
+    const label =
+      name === "ticketDate" && type === "PEMELIHARAAN"
+        ? "TANGGAL KEGIATAN"
+        : TICKET_FIELD_LABELS[name] || name;
+
+    if (type === "PEMELIHARAAN" && name === "lokasi") {
+      const areaOptions = areas.map((area) => ({
+        value: area.name,
+        label: area.code ? `${area.code} — ${area.name}` : area.name,
+        sublabel: area.code ? area.name : null,
+        searchText: `${area.code || ""} ${area.name || ""}`.trim(),
+      }));
+      const hasLegacyValue =
+        Boolean(value) && !areas.some((area) => area.name === value);
+      const options = hasLegacyValue
+        ? [
+            {
+              value,
+              label: value,
+              sublabel: "Data lama",
+              searchText: value,
+            },
+            ...areaOptions,
+          ]
+        : areaOptions;
+
+      return (
+        <FormField
+          key={name}
+          label={label}
+          htmlFor={name}
+          required
+          hint={
+            areas.length === 0
+              ? "Belum ada area. Tambahkan di menu Area."
+              : "Cari dan pilih lokasi/area dari data Area."
+          }
+        >
+          <SearchableCombobox
+            id={name}
+            value={value}
+            onChange={(nextValue) => setValue(name, nextValue || "")}
+            options={options}
+            disabled={submitting || areas.length === 0}
+            placeholder={
+              areas.length === 0
+                ? "Belum ada area"
+                : "Cari atau pilih lokasi / area..."
+            }
+            searchPlaceholder="Ketik kode atau nama area..."
+            emptyText="Area tidak ditemukan."
+            ariaLabel={label}
+          />
+        </FormField>
+      );
+    }
+
+    if (type === "PEMELIHARAAN" && name === "jenisPemeliharaan") {
+      const jenisOptions = serviceOptionsByType.PEMELIHARAAN || [];
+      const selectedJenis = jenisOptions.find((item) => item.name === value);
+      const category = selectedJenis?.category;
+
+      return renderServiceSelect({
+        fieldName: "jenisPemeliharaan",
+        label,
+        typeKey: "PEMELIHARAAN",
+        hint: "Cari dan pilih jenis pemeliharaan dari master Layanan.",
+        required: true,
+        fullWidth: true,
+        searchable: true,
+        placeholder: "Cari atau pilih jenis pemeliharaan...",
+        searchPlaceholder: "Ketik jenis pemeliharaan...",
+        emptyText: "Jenis pemeliharaan tidak ditemukan.",
+        footer: category ? (
+          <div className="flex items-center gap-2 pt-0.5">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Kategori Pemeliharaan:
+            </span>
+            <Badge
+              variant={
+                SERVICE_CATEGORY_BADGE_VARIANTS[category] || "outline"
+              }
+            >
+              {SERVICE_CATEGORY_LABELS[category] || category}
+            </Badge>
+          </div>
+        ) : null,
+      });
+    }
+
+    if (PEMELIHARAAN_SELECT_OPTIONS[name]) {
+      const options =
+        name === "objek"
+          ? maintenanceObjectOptions
+          : PEMELIHARAAN_SELECT_OPTIONS[name];
+      return (
+        <FormField key={name} label={label} htmlFor={name} required>
+          <SearchableCombobox
+            id={name}
+            value={value}
+            onChange={(nextValue) => setValue(name, nextValue || "")}
+            options={options}
+            disabled={submitting}
+            placeholder={"Cari atau pilih " + label.toLowerCase() + "..."}
+            searchPlaceholder={"Ketik " + label.toLowerCase() + "..."}
+            emptyText={label + " tidak ditemukan."}
+            ariaLabel={label}
+          />
+        </FormField>
+      );
+    }
 
     // Lokasi GPS tidak diminta saat membuat tiket Terminasi; dapat diisi
     // setelah tiket dibuat melalui Edit Tiket / halaman detail selama belum DONE.
@@ -1195,7 +1376,8 @@ export function TicketCreateForm({
 
     if (name === "realtimeLocation") {
       const hasLocation = Boolean(values.latitude && values.longitude);
-      const locationLocked = ticket?.status === "DONE";
+      const locationLocked =
+        ticket?.status === "DONE" || ticket?.status === "MENUNGGU_VERIFIKASI";
 
       return (
         <FormField
@@ -1203,8 +1385,10 @@ export function TicketCreateForm({
           label={label}
           hint={
             locationLocked
-              ? "Tiket sudah selesai (DONE). Lokasi GPS tidak dapat diubah lagi."
-              : "Opsional. Ambil koordinat lokasi dari perangkat. Dapat diisi setelah tiket dibuat selama tiket belum selesai (DONE)."
+              ? ticket?.status === "DONE"
+                ? "Tiket sudah selesai (DONE). Lokasi GPS tidak dapat diubah lagi."
+                : "Tiket sedang menunggu verifikasi Helpdesk. Lokasi tidak dapat diubah sampai verifikasi selesai."
+              : "Opsional. Ambil koordinat lokasi dari perangkat. Dapat diisi setelah tiket dibuat selama tiket belum selesai."
           }
         >
           <div className="space-y-1.5">
@@ -1675,11 +1859,15 @@ export function TicketCreateForm({
     if (TEXTAREA_FIELDS.has(name)) {
       const isOptionalTerminationNotes =
         type === "TERMINASI" && name === "keterangan";
+      const isRequiredPemeliharaan =
+        type === "PEMELIHARAAN" &&
+        (name === "alamatLengkap" || name === "uraianPekerjaan");
       return (
         <FormField
           key={name}
           label={label}
           htmlFor={name}
+          required={isRequiredPemeliharaan}
           hint={isOptionalTerminationNotes ? "Opsional." : undefined}
           className="sm:col-span-2"
         >
@@ -1688,7 +1876,9 @@ export function TicketCreateForm({
             name={name}
             value={value}
             onChange={(event) => setValue(name, event.target.value)}
+            required={isRequiredPemeliharaan}
             rows={3}
+            placeholder="Dokumentasikan seluruh pekerjaan, material, dan hasil akhir."
             className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15"
           />
         </FormField>
@@ -1701,8 +1891,12 @@ export function TicketCreateForm({
     if (name === "longitude" || name === "latitude") inputType = "number";
 
     const isRequiredField =
-      type === "TERMINASI" &&
-      (name === "aktivitas" || name === "ticketDate");
+      (type === "TERMINASI" &&
+        (name === "aktivitas" || name === "ticketDate")) ||
+      (type === "PEMELIHARAAN" &&
+        (name === "lokasi" ||
+          name === "namaObjek" ||
+          name === "ticketDate"));
     const fieldHint =
       type === "TERMINASI" && name === "lokasiOdp"
         ? "Opsional. Isi lokasi/alamat ODP bila diperlukan."
@@ -1770,9 +1964,28 @@ export function TicketCreateForm({
       }
     }
 
+    if (type === "PEMELIHARAAN") {
+      const requiredPemeliharaan = [
+        ["ticketDate", "Tanggal kegiatan wajib diisi."],
+        ["lokasi", "Lokasi/area wajib diisi."],
+        ["alamatLengkap", "Alamat lengkap wajib diisi."],
+        ["objek", "Objek pemeliharaan wajib dipilih."],
+        ["namaObjek", "Nama/ID objek wajib diisi."],
+        ["jenisPemeliharaan", "Jenis pemeliharaan wajib dipilih."],
+        ["uraianPekerjaan", "Uraian pekerjaan wajib diisi."],
+      ];
+      for (const [field, message] of requiredPemeliharaan) {
+        if (!String(values[field] || "").trim()) {
+          setErrorMessage(message);
+          return;
+        }
+      }
+    }
+
     if (
       type !== "INSTALASI" &&
       type !== "TERMINASI" &&
+      type !== "PEMELIHARAAN" &&
       !values.customerId
     ) {
       setErrorMessage(

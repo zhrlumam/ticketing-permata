@@ -6,6 +6,7 @@ import {
   completeTicket,
   createTicket,
   getTicketDetail,
+  verifyTicket,
 } from "@/lib/ticket-service";
 import {
   listServicePackages,
@@ -100,6 +101,7 @@ test("fee sales paket tersimpan dan tiket instalasi memakai snapshot saat dibuat
         PERMISSIONS.TICKETS_CREATE,
         PERMISSIONS.TICKETS_VIEW,
         PERMISSIONS.TICKETS_UPDATE_DONE,
+        PERMISSIONS.TICKETS_VERIFY,
       ],
     };
     const technicianActor = {
@@ -143,13 +145,22 @@ test("fee sales paket tersimpan dan tiket instalasi memakai snapshot saat dibuat
     });
     assert.equal(updatedPackage.salesFee, 50000);
 
-    const completed = await completeTicket({
+    const submitted = await completeTicket({
       actor: technicianActor,
       ticketId: created.id,
       confirmNoMaterial: true,
       generalNotes: "Selesai",
       latitude: -6.2,
       longitude: 106.8,
+      meta: {},
+    });
+    assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+    assert.equal(submitted.salesFeeSnapshot, 50000);
+    assert.equal(submitted.customerId, null);
+
+    const completed = await verifyTicket({
+      actor: helpdeskActor,
+      ticketId: created.id,
       meta: {},
     });
     assert.equal(completed.status, "DONE");
@@ -175,8 +186,8 @@ test("fee sales paket tersimpan dan tiket instalasi memakai snapshot saat dibuat
           ticketId: created.id,
         })
       ).salesFeeSnapshot,
-      50000,
-      "Perubahan fee master setelah DONE tidak boleh mengubah snapshot tiket."
+      75000,
+      "Perubahan fee master harus menyinkronkan snapshot tiket instalasi terkait."
     );
 
     const report = await getOperationalReport({});
@@ -185,8 +196,8 @@ test("fee sales paket tersimpan dan tiket instalasi memakai snapshot saat dibuat
     );
     assert.ok(packageRow, "Paket tiket instalasi harus tampil di laporan.");
     assert.equal(packageRow.count, 1);
-    assert.equal(packageRow.fee, 50000);
-    assert.equal(packageRow.totalFee, 50000);
+    assert.equal(packageRow.fee, 75000);
+    assert.equal(packageRow.totalFee, 75000);
   } finally {
     if (previousDisabled === undefined) delete process.env.OPS_NOTIFIER_DISABLED;
     else process.env.OPS_NOTIFIER_DISABLED = previousDisabled;

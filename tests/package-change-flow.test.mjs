@@ -7,6 +7,7 @@ import {
   createTicket,
   getTicketDetail,
   updateTicket,
+  verifyTicket,
 } from "@/lib/ticket-service";
 import { createTicketSchema } from "@/lib/validations/ticket";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
@@ -80,6 +81,7 @@ test("perubahan paket otomatis untuk Upgrade/Downgrade saat tiket DONE", async (
       PERMISSIONS.TICKETS_VIEW,
       PERMISSIONS.TICKETS_UPDATE,
       PERMISSIONS.TICKETS_UPDATE_DONE,
+      PERMISSIONS.TICKETS_VERIFY,
     ],
   };
   const technicianActor = {
@@ -130,6 +132,14 @@ test("perubahan paket otomatis untuk Upgrade/Downgrade saat tiket DONE", async (
     });
   }
 
+  async function verifyAsHelpdesk(ticketId) {
+    return verifyTicket({
+      actor: helpdeskActor,
+      ticketId,
+      meta: {},
+    });
+  }
+
   await t.test("schema menolak Upgrade tanpa paket tujuan", () => {
     const customerId = cleanup.customerIds[0] || creator.id;
     const parsed = createTicketSchema.safeParse({
@@ -169,7 +179,11 @@ test("perubahan paket otomatis untuk Upgrade/Downgrade saat tiket DONE", async (
     });
     assert.equal(beforeDone.packageId, packageLow.id);
 
-    const completed = await completeAsTechnician(ticket.id);
+    const submitted = await completeAsTechnician(ticket.id);
+    assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+    assert.equal(submitted.specialReport?.packageChangedAt || null, null);
+
+    const completed = await verifyAsHelpdesk(ticket.id);
     assert.equal(completed.status, "DONE");
     assert.equal(
       completed.specialReport?.toPackageName,
@@ -204,6 +218,7 @@ test("perubahan paket otomatis untuk Upgrade/Downgrade saat tiket DONE", async (
     });
 
     await completeAsTechnician(ticket.id);
+    await verifyAsHelpdesk(ticket.id);
 
     const afterDone = await prisma.customer.findUnique({
       where: { id: customer.id },
@@ -220,7 +235,13 @@ test("perubahan paket otomatis untuk Upgrade/Downgrade saat tiket DONE", async (
       layanan: "Update Data",
     });
 
-    const completed = await completeAsTechnician(ticket.id);
+    const submitted = await completeAsTechnician(ticket.id);
+    assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
+    assert.equal(submitted.specialReport?.toPackageId || null, null);
+    assert.equal(submitted.specialReport?.packageChangedAt || null, null);
+
+    const completed = await verifyAsHelpdesk(ticket.id);
+    assert.equal(completed.status, "DONE");
     assert.equal(completed.specialReport?.toPackageId || null, null);
     assert.equal(completed.specialReport?.packageChangedAt || null, null);
 

@@ -39,6 +39,11 @@ export const SERVICE_ITEM_SEED = [
   { type: "INSTALASI", name: "Instalasi Baru" },
   { type: "INSTALASI", name: "Migrasi" },
   { type: "INSTALASI", name: "Free" },
+  { type: "PEMELIHARAAN", name: "Preventive Maintenance", category: "SEDANG" },
+  { type: "PEMELIHARAAN", name: "Corrective Maintenance", category: "TINGGI" },
+  { type: "PEMELIHARAAN", name: "Inspeksi Infrastruktur", category: "SEDANG" },
+  { type: "PEMELIHARAAN", name: "Perapian Jaringan", category: "SEDANG" },
+  { type: "PEMELIHARAAN", name: "Pengecekan Perangkat", category: "RENDAH" },
 ];
 
 export async function seedServiceItems(prisma) {

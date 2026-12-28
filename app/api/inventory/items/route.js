@@ -34,6 +34,7 @@ export async function GET(request) {
     categoryId: sp.get("categoryId") ?? undefined,
     locationId: sp.get("locationId") ?? undefined,
     status: sp.get("status") ?? undefined,
+    lowStock: sp.get("lowStock") ?? undefined,
     page: sp.get("page") ?? undefined,
     limit: sp.get("limit") ?? undefined,
   });

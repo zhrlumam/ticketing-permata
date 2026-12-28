@@ -152,7 +152,7 @@ export function HandoverTicketDialog({
             <DialogDescription>
               Serahkan tiket ini kepada petugas tujuan yang berwenang, misalnya
               saat pergantian shift. Penugasan Anda akan dipindahkan dan tiket
-              tetap berstatus PROSES.
+              tetap berstatus PROSES atau DITOLAK.
             </DialogDescription>
           </DialogHeader>
 

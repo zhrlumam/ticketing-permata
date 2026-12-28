@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Inbox,
+  ListChecks,
   Ticket,
   UserCheck,
 } from "lucide-react";
@@ -250,6 +251,9 @@ function MonitoringPanel({ tickets, filters, technicianOptions, areaOptions }) {
                 <option value="all">Semua status</option>
                 <option value="BARU">Belum dikerjakan (BARU)</option>
                 <option value="PROSES">Sedang dikerjakan (PROSES)</option>
+                <option value="MENUNGGU_VERIFIKASI">
+                  Menunggu verifikasi (MENUNGGU_VERIFIKASI)
+                </option>
                 <option value="DONE">Selesai (DONE)</option>
               </select>
             </label>
@@ -397,7 +401,7 @@ export function HeadTechnicianDashboard({ user, data }) {
       {(ticketStats || monitoringSummary) ? (
         <section
           aria-label="Statistik tiket"
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7"
         >
           <StatCard
             title="Total Tiket"
@@ -419,6 +423,17 @@ export function HeadTechnicianDashboard({ user, data }) {
             subtitle="Status PROSES"
             icon={Clock}
             tone="purple"
+          />
+          <StatCard
+            title="Menunggu Verifikasi"
+            value={
+              monitoringSummary?.menungguVerifikasi ??
+              ticketStats?.menungguVerifikasi ??
+              0
+            }
+            subtitle="Diajukan ke Helpdesk"
+            icon={ListChecks}
+            tone="sky"
           />
           <StatCard
             title="Selesai"

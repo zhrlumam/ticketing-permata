@@ -64,7 +64,9 @@ async function EditTicketContent({ params }) {
     PERMISSIONS.INVENTORY_USE_TICKET
   );
   const materialOptions =
-    canUseMaterial && ticket.status !== "DONE"
+    canUseMaterial &&
+    ticket.status !== "DONE" &&
+    ticket.status !== "MENUNGGU_VERIFIKASI"
       ? await getTicketMaterialOptions()
       : null;
 

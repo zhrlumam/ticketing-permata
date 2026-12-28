@@ -98,6 +98,7 @@ describe("ringkasan monitoring Kepala Teknisi", () => {
       total: 10,
       belumDikerjakan: 3,
       proses: 4,
+      menungguVerifikasi: 0,
       done: 3,
       handover: 2,
       // overload teknisi tidak termasuk tiket terlambat/belum ditangani
@@ -110,6 +111,7 @@ describe("ringkasan monitoring Kepala Teknisi", () => {
       total: 0,
       belumDikerjakan: 0,
       proses: 0,
+      menungguVerifikasi: 0,
       done: 0,
       handover: 0,
       lateOrUnhandled: 0,

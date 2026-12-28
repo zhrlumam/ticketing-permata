@@ -91,3 +91,77 @@ self.addEventListener("fetch", (event) => {
       })
   );
 });
+
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "PermataOps",
+    body: "Ada pembaruan baru di PermataOps.",
+    url: "/dashboard",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === "object") {
+        payload = {
+          title: parsed.title || payload.title,
+          body: parsed.body || payload.body,
+          url:
+            typeof parsed.url === "string" &&
+            parsed.url.startsWith("/") &&
+            !parsed.url.startsWith("//")
+              ? parsed.url
+              : "/dashboard",
+          tag: parsed.tag || undefined,
+          icon: parsed.icon || payload.icon,
+          badge: parsed.badge || payload.badge,
+        };
+      }
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon,
+      badge: payload.badge,
+      tag: payload.tag,
+      renotify: Boolean(payload.tag),
+      data: { url: payload.url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+
+  const rawUrl = event.notification?.data?.url;
+  const targetPath =
+    typeof rawUrl === "string" &&
+    rawUrl.startsWith("/") &&
+    !rawUrl.startsWith("//")
+      ? rawUrl
+      : "/dashboard";
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if (client.url.startsWith(self.location.origin) && "focus" in client) {
+            return client.navigate(targetUrl).then(() => client.focus());
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+        return undefined;
+      })
+  );
+});

@@ -28,6 +28,7 @@ export async function POST(request, context) {
   let confirmNoMaterial = false;
   let noMaterialNote;
   let generalNotes;
+  let catatanHasilPekerjaan;
   let latitude;
   let longitude;
 
@@ -40,6 +41,7 @@ export async function POST(request, context) {
     confirmNoMaterial = parsedBody.data.confirmNoMaterial;
     noMaterialNote = parsedBody.data.noMaterialNote;
     generalNotes = parsedBody.data.generalNotes;
+    catatanHasilPekerjaan = parsedBody.data.catatanHasilPekerjaan;
     latitude = parsedBody.data.latitude;
     longitude = parsedBody.data.longitude;
   } catch {
@@ -53,6 +55,7 @@ export async function POST(request, context) {
       confirmNoMaterial,
       noMaterialNote,
       generalNotes,
+      catatanHasilPekerjaan,
       latitude,
       longitude,
       meta: getRequestMeta(request),
@@ -61,7 +64,7 @@ export async function POST(request, context) {
 
     return NextResponse.json({
       success: true,
-      message: "Tiket berhasil diselesaikan.",
+      message: "Tiket berhasil diajukan untuk verifikasi Helpdesk.",
       data: ticket,
     });
   } catch (err) {

@@ -7,6 +7,7 @@ import {
   Clock,
   Inbox,
   Layers,
+  ListChecks,
   Package,
   Ticket,
   UserCheck,
@@ -23,6 +24,7 @@ import { NocDashboard } from "@/components/dashboard/noc/noc-dashboard";
 import { OperationalDirectorDashboard } from "@/components/dashboard/operational-director/operational-director-dashboard";
 import { TechnicianDashboard } from "@/components/dashboard/technician/technician-dashboard";
 import { HeadTechnicianDashboard } from "@/components/dashboard/head-technician/head-technician-dashboard";
+import { OnlineUsersWidget } from "@/components/dashboard/online-users-widget";
 import { PageHeader } from "@/components/shared/page-header";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { EmptyState } from "@/components/shared/states";
@@ -35,6 +37,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getDashboardSummary } from "@/lib/dashboard-data";
+import { listOnlineUsersSnapshot } from "@/lib/online-presence-service";
 import { getHeadTechnicianDashboardData } from "@/lib/head-technician-dashboard-data";
 import { getPermittedModulesOverview } from "@/lib/dashboard-navigation";
 import { getHelpdeskDashboardData } from "@/lib/helpdesk-dashboard-data";
@@ -131,9 +134,11 @@ async function DashboardContent({ searchParams }) {
     return <HeadTechnicianDashboard user={user} data={data} />;
   }
 
-  const [summary, permittedModules] = await Promise.all([
+  const isSuperAdmin = user.roleName === ROLES.SUPER_ADMIN;
+  const [summary, permittedModules, onlineUsersSnapshot] = await Promise.all([
     getDashboardSummary(user),
     Promise.resolve(getPermittedModulesOverview(user)),
+    isSuperAdmin ? listOnlineUsersSnapshot() : Promise.resolve(null),
   ]);
 
   const {
@@ -224,7 +229,7 @@ async function DashboardContent({ searchParams }) {
             ) : null}
           </div>
 
-          <div className="surface-card grid grid-cols-2 divide-x divide-y divide-border overflow-hidden lg:grid-cols-4 lg:divide-y-0">
+          <div className="surface-card grid grid-cols-2 divide-x divide-y divide-border overflow-hidden lg:grid-cols-5 lg:divide-y-0">
             <KpiCell
               title="Total Tiket"
               value={ticketStats.total}
@@ -245,6 +250,13 @@ async function DashboardContent({ searchParams }) {
               subtitle="Dikerjakan"
               icon={Clock}
               toneClass="bg-warning-soft text-warning"
+            />
+            <KpiCell
+              title="Menunggu Verifikasi"
+              value={ticketStats.menungguVerifikasi ?? 0}
+              subtitle="Diajukan ke Helpdesk"
+              icon={ListChecks}
+              toneClass="bg-purple-soft text-purple"
             />
             <KpiCell
               title="Selesai"
@@ -540,6 +552,10 @@ async function DashboardContent({ searchParams }) {
           </CardContent>
         </Card>
       </section>
+
+      {isSuperAdmin && onlineUsersSnapshot ? (
+        <OnlineUsersWidget initialData={onlineUsersSnapshot} />
+      ) : null}
     </div>
   );
 }

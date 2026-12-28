@@ -115,14 +115,16 @@ export function GlobalTicketPerformanceView({
       </section>
 
       <Card className="overflow-hidden">
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-          <div className="min-w-0">
+        <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+          <div className="min-w-0 flex-1">
             <CardTitle>Tiket Terbaru</CardTitle>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Maksimal 10 tiket terakhir yang dibuat pada periode ini.
             </p>
           </div>
-          <Badge variant="outline">{recentTickets.length} tiket</Badge>
+          <Badge variant="outline" className="shrink-0">
+            {recentTickets.length} tiket
+          </Badge>
         </CardHeader>
 
         <CardContent className="p-0 sm:p-0">
@@ -183,29 +185,39 @@ export function GlobalTicketPerformanceView({
 
               <div className="divide-y divide-border md:hidden">
                 {recentTickets.map((ticket) => (
-                  <div key={ticket.id} className="space-y-1.5 px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Link
-                        href={`/dashboard/tickets/${ticket.ticketId}`}
-                        className="font-stat text-xs font-semibold text-primary hover:underline"
-                      >
-                        {ticket.ticketNumber}
-                      </Link>
-                      <Badge variant="secondary">{ticket.typeLabel}</Badge>
-                      <StatusBadge status={ticket.status} />
+                  <Link
+                    key={ticket.id}
+                    href={`/dashboard/tickets/${ticket.ticketId}`}
+                    className="block space-y-2 px-4 py-3.5 transition-colors hover:bg-muted/30"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="font-stat shrink-0 text-xs font-semibold text-primary">
+                          {ticket.ticketNumber}
+                        </span>
+                        <Badge variant="secondary" className="shrink-0">
+                          {ticket.typeLabel}
+                        </Badge>
+                      </div>
+                      <StatusBadge
+                        status={ticket.status}
+                        className="shrink-0"
+                      />
                     </div>
                     <p className="truncate text-sm font-medium text-foreground">
                       {ticket.customerName}
                     </p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                      <span>{formatDateTime(ticket.createdAt)}</span>
-                      <span className="truncate">
+                    <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+                      <span className="shrink-0">
+                        {formatDateTime(ticket.createdAt)}
+                      </span>
+                      <span className="min-w-0 truncate text-right">
                         {ticket.technicians.length > 0
                           ? ticket.technicians.join(", ")
                           : "Belum ditugaskan"}
                       </span>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </>

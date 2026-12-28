@@ -40,6 +40,7 @@ import { useToast } from "@/components/ui/toast";
 import {
   SERVICE_CATEGORY_BADGE_VARIANTS,
   SERVICE_CATEGORY_LABELS,
+  supportsServiceCategory,
 } from "@/lib/service-item-constants";
 import {
   TICKET_TYPE_LABELS,
@@ -65,7 +66,7 @@ function TypeBadge({ type }) {
 }
 
 function CategoryBadge({ type, category }) {
-  if (type !== "MAINTENANCE") {
+  if (!supportsServiceCategory(type)) {
     return <span className="text-xs text-muted-foreground">-</span>;
   }
 

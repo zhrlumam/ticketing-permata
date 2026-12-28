@@ -10,7 +10,9 @@ import {
 const schema = z.object({
   periodKey: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
   type: z.string().optional(),
-  statuses: z.array(z.enum(["BARU", "PROSES", "DONE"])).optional(),
+  statuses: z
+    .array(z.enum(["BARU", "PROSES", "MENUNGGU_VERIFIKASI", "DITOLAK", "DONE"]))
+    .optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   search: z.string().max(100).optional(),

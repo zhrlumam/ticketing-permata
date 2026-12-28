@@ -52,28 +52,32 @@ async function TicketDetailContent({ params }) {
       assignment.status === "DIAMBIL"
   );
   const canManageMaterial =
-    ticket.status === "PROSES" &&
+    (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     isAssignedToMe &&
     hasPermission(user, PERMISSIONS.INVENTORY_USE_TICKET);
   const isSuperAdmin = user.roleName === ROLES.SUPER_ADMIN;
   const canCaptureEvidence =
     ticket.status !== "DONE" &&
-    (isSuperAdmin || (isAssignedToMe && ticket.status === "PROSES"));
+    ticket.status !== "MENUNGGU_VERIFIKASI" &&
+    (isSuperAdmin ||
+      (isAssignedToMe &&
+        (ticket.status === "PROSES" || ticket.status === "DITOLAK")));
   const canSaveLocation =
-    ticket.status === "PROSES" &&
+    (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     (isSuperAdmin ||
       (isAssignedToMe &&
         hasPermission(user, PERMISSIONS.TICKETS_UPDATE)));
   const canAssignTechnicians =
     ticket.status !== "DONE" &&
+    ticket.status !== "MENUNGGU_VERIFIKASI" &&
     (isSuperAdmin ||
       (user.roleName !== ROLES.TEKNISI &&
         hasPermission(user, PERMISSIONS.TICKETS_UPDATE)) ||
       (user.roleName === ROLES.TEKNISI &&
         isAssignedToMe &&
-        ticket.status === "PROSES"));
+        (ticket.status === "PROSES" || ticket.status === "DITOLAK")));
   const canHandover =
-    ticket.status === "PROSES" &&
+    (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     (user.roleName === ROLES.TEKNISI ||
       user.roleName === ROLES.HELPDESK ||
       user.roleName === ROLES.NOC) &&
@@ -85,6 +89,9 @@ async function TicketDetailContent({ params }) {
     : null;
   const canEdit = canEditTicket(user, ticket);
   const canCorrectClosed = canCorrectClosedTicket(user);
+  const canVerify =
+    ticket.status === "MENUNGGU_VERIFIKASI" &&
+    hasPermission(user, PERMISSIONS.TICKETS_VERIFY);
 
   return (
     <TicketDetailView
@@ -92,6 +99,7 @@ async function TicketDetailContent({ params }) {
       currentUserId={user.id}
       currentUserRoleName={user.roleName}
       canComplete={hasPermission(user, PERMISSIONS.TICKETS_COMPLETE)}
+      canVerify={canVerify}
       canUpdate={hasPermission(user, PERMISSIONS.TICKETS_UPDATE)}
       canEditTicket={canEdit}
       canCorrectClosed={canCorrectClosed}

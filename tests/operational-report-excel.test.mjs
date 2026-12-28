@@ -15,10 +15,11 @@ function buildFixtureReport() {
     periodLabel: "Desember 2026",
     status: "DONE",
     summary: {
-      totalTickets: 18,
+      totalTickets: 20,
       instalasiBaru: 8,
       laporanKhusus: 4,
       gangguan: 5,
+      pemeliharaan: 2,
       terminasi: 1,
       mitraCount: 2,
       salesFeeTotal: 425000,
@@ -39,8 +40,8 @@ function buildFixtureReport() {
       statuses: [{ name: "Instalasi Baru", count: 5 }],
       statusTotal: 5,
       feeSchedule: [
-        { speedMbps: 15, fee: 35000 },
-        { speedMbps: 100, fee: 120000 },
+        { name: "Paket 15 Mbps", speedMbps: 15, fee: 35000 },
+        { name: "Paket 100 Mbps", speedMbps: 100, fee: 120000 },
       ],
       mitra: [
         {
@@ -91,6 +92,48 @@ function buildFixtureReport() {
       categoryTotal: 5,
       totalTickets: 5,
     },
+    pemeliharaan: {
+      byJobType: [
+        { name: "Preventive Maintenance", count: 1 },
+        { name: "Inspeksi Infrastruktur", count: 1 },
+      ],
+      byObject: [
+        { name: "ODP", count: 1 },
+        { name: "ODC", count: 1 },
+      ],
+      byLocation: [{ name: "Area Barat", count: 2 }],
+      byPriority: [{ name: "Normal", count: 2 }],
+      rows: [
+        {
+          id: "p1",
+          ticketNumber: "P1",
+          ticketDate: new Date("2026-12-05T02:00:00Z"),
+          lokasi: "Area Barat",
+          alamatLengkap: "Jl. Barat",
+          objek: "ODP",
+          namaObjek: "ODP-BRT-01",
+          jenisPemeliharaan: "Preventive Maintenance",
+          prioritas: "Normal",
+          teknisi: "Teknisi A",
+          status: "DONE",
+        },
+        {
+          id: "p2",
+          ticketNumber: "P2",
+          ticketDate: new Date("2026-12-08T02:00:00Z"),
+          lokasi: "Area Barat",
+          alamatLengkap: "Jl. Barat",
+          objek: "ODC",
+          namaObjek: "ODC-BRT-01",
+          jenisPemeliharaan: "Inspeksi Infrastruktur",
+          prioritas: "Normal",
+          teknisi: "Teknisi B",
+          status: "DONE",
+        },
+      ],
+      total: 2,
+      totalTickets: 2,
+    },
     terminasi: {
       odpTypes: [{ name: "ODP 1:8", count: 1 }],
       total: 1,
@@ -126,7 +169,7 @@ test("export operasional memisahkan jenis laporan ke worksheet masing-masing", a
   const workbook = buildOperationalReportWorkbook(report);
   assert.deepEqual(
     workbook.worksheets.map((sheet) => sheet.name),
-    ["Ringkasan", "Instalasi Baru", "Laporan Khusus", "Gangguan", "Terminasi"]
+    ["Ringkasan", "Instalasi Baru", "Laporan Khusus", "Gangguan", "Pemeliharaan", "Terminasi"]
   );
 
   const buffer = await workbook.xlsx.writeBuffer();
@@ -176,6 +219,13 @@ test("export operasional memisahkan jenis laporan ke worksheet masing-masing", a
   assert.ok(gangguanValues.includes("Jenis Gangguan"));
   assert.ok(gangguanValues.includes("Mitra Mitra Satu"));
   assert.ok(gangguanValues.includes("Kategori Gangguan"));
+
+  const pemeliharaan = loaded.getWorksheet("Pemeliharaan");
+  const pemeliharaanValues = sheetRows(pemeliharaan).flat().filter(Boolean).map(String);
+  assert.ok(pemeliharaanValues.includes("Jenis Pekerjaan"));
+  assert.ok(pemeliharaanValues.includes("Preventive Maintenance"));
+  assert.ok(pemeliharaanValues.includes("Nama / ID Objek"));
+  assert.ok(pemeliharaanValues.includes("ODP-BRT-01"));
 
   const terminasi = loaded.getWorksheet("Terminasi");
   const terminasiValues = sheetRows(terminasi).flat().filter(Boolean).map(String);

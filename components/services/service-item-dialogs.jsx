@@ -13,7 +13,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { SERVICE_CATEGORY_OPTIONS } from "@/lib/service-item-constants";
+import {
+  SERVICE_CATEGORY_OPTIONS,
+  supportsServiceCategory,
+} from "@/lib/service-item-constants";
 import { TICKET_TYPE_OPTIONS } from "@/lib/ticket-constants";
 
 function extractFieldErrors(payload) {
@@ -54,7 +57,7 @@ function ServiceItemFormDialogInner({
     setForm((prev) => ({
       ...prev,
       type: nextType,
-      category: nextType === "MAINTENANCE" ? prev.category : "",
+      category: supportsServiceCategory(nextType) ? prev.category : "",
     }));
   }
 
@@ -75,8 +78,9 @@ function ServiceItemFormDialogInner({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          category:
-            form.type === "MAINTENANCE" ? form.category || null : null,
+          category: supportsServiceCategory(form.type)
+            ? form.category || null
+            : null,
         }),
       });
       const payload = await response.json();
@@ -174,12 +178,12 @@ function ServiceItemFormDialogInner({
           />
         </FormField>
 
-        {form.type === "MAINTENANCE" ? (
+        {supportsServiceCategory(form.type) ? (
           <FormField
             htmlFor="service-item-category"
             label="Kategori Gangguan"
             error={fieldErrors.category}
-            hint="Khusus layanan Maintenance. Menentukan tingkat gangguan."
+            hint="Khusus layanan Maintenance dan Pemeliharaan. Menentukan tingkat gangguan."
           >
             <select
               id="service-item-category"
