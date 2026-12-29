@@ -343,8 +343,8 @@ export function buildInitialValues(ticket) {
     customerName: ticket.customerName || ticket.customer?.name || "",
     customerPhone: ticket.customerPhone || ticket.customer?.phone || "",
     customerAddress: ticket.customerAddress || ticket.customer?.address || "",
-    areaId: ticket.customer?.areaId || "",
-    resellerId: ticket.customer?.resellerId || "",
+    areaId: ticket.customer?.areaId || detail.areaId || "",
+    resellerId: ticket.customer?.resellerId || detail.resellerId || "",
     packageName:
       ticket.packageName || ticket.servicePackage?.name || "",
     generalNotes: ticket.generalNotes || "",
