@@ -43,6 +43,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import {
+  getNocDevicesQualityError,
+  getNocTextQualityError,
+} from "@/lib/noc-content-validation";
 import { cn } from "@/lib/utils";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
@@ -489,9 +493,37 @@ export function NocDetailClient({
     event.preventDefault();
 
     const workDescription = reportForm.workDescription.trim();
-    if (workDescription.length < 2) {
-      setReportError("Nama / uraian pekerjaan wajib diisi minimal 2 karakter.");
+    const workError = getNocTextQualityError(workDescription, {
+      label: "Nama / uraian pekerjaan",
+      minLength: 10,
+      guidance:
+        "Jelaskan apa yang dikerjakan, misalnya: Konfigurasi VLAN 513 atau Perbaikan koneksi jaringan.",
+    });
+    if (workError) {
+      setReportError(workError);
       return;
+    }
+
+    const devices = reportForm.devices
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const devicesError = getNocDevicesQualityError(devices);
+    if (devicesError) {
+      setReportError(devicesError);
+      return;
+    }
+
+    const revisionNote = reportForm.revisionNote.trim();
+    if (revisionNote) {
+      const revisionError = getNocTextQualityError(revisionNote, {
+        label: "Catatan",
+        minLength: 3,
+        required: false,
+      });
+      if (revisionError) {
+        setReportError(revisionError);
+        return;
+      }
     }
 
     const networkEntries = reportForm.networkEntries
@@ -524,9 +556,6 @@ export function NocDetailClient({
             .map((entry) => entry.value)
         ),
       ];
-      const devices = reportForm.devices
-        .map((value) => value.trim())
-        .filter(Boolean);
 
       const response = await fetch(
         isEditing ? `/api/noc-reports/${editingReportId}` : "/api/noc-reports",
@@ -539,7 +568,7 @@ export function NocDetailClient({
             ipAddresses,
             networkEntries,
             devices,
-            revisionNote: reportForm.revisionNote.trim(),
+            revisionNote,
           }),
         }
       );
@@ -1085,7 +1114,7 @@ export function NocDetailClient({
               htmlFor="noc-report-description"
               label="Nama / Uraian Pekerjaan"
               required
-              hint="Tulis bebas sesuai pekerjaan yang dilakukan. Contoh: Konfigurasi VLAN 513, Penambahan IP Address perangkat, Pengujian koneksi jaringan."
+              hint="Tulis jelas apa yang dikerjakan, perangkat/lokasi, dan hasilnya (minimal 10 karakter). Contoh: Konfigurasi VLAN 513 pada Switch Management, Perbaikan koneksi jaringan lab komputer."
             >
               <textarea
                 id="noc-report-description"
@@ -1093,13 +1122,16 @@ export function NocDetailClient({
                 onChange={(e) =>
                   updateReportField("workDescription", e.target.value)
                 }
-                placeholder="Tulis pekerjaan yang dikerjakan..."
+                placeholder="Contoh: Konfigurasi VLAN 513 pada Switch Management..."
                 rows={3}
                 maxLength={2000}
                 disabled={savingReport}
                 required
                 className={TEXTAREA_CLASS}
               />
+              <p className="mt-1 text-right text-[10px] text-muted-foreground">
+                {reportForm.workDescription.trim().length}/2000 karakter
+              </p>
             </FormField>
 
             <div className="rounded-xl border border-border bg-muted/20 p-3.5">
@@ -1308,8 +1340,9 @@ export function NocDetailClient({
                     </span>
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    Boleh lebih dari satu. Contoh: Mikrotik Core, Switch
-                    Management, OLT, ONU, Router.
+                    Boleh lebih dari satu. Tulis nama perangkat yang nyata
+                    (bukan kata contoh seperti &quot;test&quot;). Contoh:
+                    Mikrotik Core, Switch Management, OLT, ONU, Router.
                   </p>
                 </div>
                 <Button

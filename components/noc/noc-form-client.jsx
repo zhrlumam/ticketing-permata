@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Briefcase,
@@ -20,6 +20,7 @@ import {
   Pagination,
   SearchInput,
 } from "@/components/shared/data-controls";
+import { NocNetworkLookup } from "@/components/noc/noc-network-lookup";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/states";
 import { Badge } from "@/components/ui/badge";
@@ -48,6 +49,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
+import { getNocTextQualityError } from "@/lib/noc-content-validation";
 import { cn } from "@/lib/utils";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
@@ -101,6 +103,21 @@ function getStatusMeta(status) {
   return { label: "Berlangsung", variant: "warning" };
 }
 
+function getStatusSelectClassName(status) {
+  return status === "SELESAI" ? "text-success" : "text-warning";
+}
+
+function getActivityReportCount(activity) {
+  return activity?.reportCount ?? activity?.reports?.length ?? 0;
+}
+
+function activityHasWorks(activity) {
+  return getActivityReportCount(activity) > 0;
+}
+
+const SELESAI_REQUIRES_WORK_MESSAGE =
+  "Status Selesai belum dapat dipilih karena belum ada pekerjaan yang diisi. Tambahkan minimal 1 pekerjaan terlebih dahulu.";
+
 const TEXTAREA_CLASS =
   "w-full rounded-xl border border-input bg-card px-3.5 py-2.5 font-sans text-sm text-foreground outline-none transition placeholder:text-muted-foreground/80 hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:bg-muted/50 disabled:opacity-60";
 
@@ -133,6 +150,42 @@ export function NocFormClient({
   const [deletingActivity, setDeletingActivity] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
+
+  // Muat ulang data terbaru saat kembali dari halaman detail agar jumlah
+  // pekerjaan (dan opsi status Selesai) tidak memakai data cache lama.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadLatestActivities() {
+      try {
+        const response = await fetch("/api/noc-activities", {
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (
+          !cancelled &&
+          response.ok &&
+          payload.success &&
+          Array.isArray(payload.data)
+        ) {
+          setActivities(payload.data);
+        }
+      } catch {
+        // Abaikan; data awal dari server tetap ditampilkan.
+      }
+    }
+
+    function handleFocus() {
+      loadLatestActivities();
+    }
+
+    loadLatestActivities();
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, []);
 
   const totalWorks = useMemo(
     () =>
@@ -231,9 +284,51 @@ export function NocFormClient({
       setActivityError("Tanggal kegiatan wajib diisi dengan format yang benar.");
       return;
     }
-    if (title.length < 2) {
-      setActivityError("Nama kegiatan wajib diisi minimal 2 karakter.");
+    const titleError = getNocTextQualityError(title, {
+      label: "Nama kegiatan",
+      minLength: 5,
+      guidance:
+        "Contoh: Instalasi dan Konfigurasi Jaringan atau Maintenance ODP.",
+    });
+    if (titleError) {
+      setActivityError(titleError);
       return;
+    }
+
+    const location = activityForm.location.trim();
+    if (location) {
+      const locationError = getNocTextQualityError(location, {
+        label: "Lokasi kegiatan",
+        minLength: 2,
+        required: false,
+      });
+      if (locationError) {
+        setActivityError(locationError);
+        return;
+      }
+    }
+
+    const description = activityForm.description.trim();
+    if (description) {
+      const descriptionError = getNocTextQualityError(description, {
+        label: "Keterangan kegiatan",
+        minLength: 5,
+        required: false,
+      });
+      if (descriptionError) {
+        setActivityError(descriptionError);
+        return;
+      }
+    }
+
+    if (activityForm.status === "SELESAI") {
+      const targetActivity = editingActivityId
+        ? activities.find((item) => item.id === editingActivityId)
+        : null;
+      if (!activityHasWorks(targetActivity)) {
+        setActivityError(SELESAI_REQUIRES_WORK_MESSAGE);
+        return;
+      }
     }
 
     setSavingActivity(true);
@@ -251,8 +346,8 @@ export function NocFormClient({
           body: JSON.stringify({
             activityDate: activityForm.activityDate,
             title,
-            location: activityForm.location.trim(),
-            description: activityForm.description.trim(),
+            location,
+            description,
             status: activityForm.status,
           }),
         }
@@ -288,6 +383,11 @@ export function NocFormClient({
 
   async function handleStatusChange(activity, nextStatus) {
     if (!nextStatus || nextStatus === activity.status) return;
+
+    if (nextStatus === "SELESAI" && !activityHasWorks(activity)) {
+      toast.error(SELESAI_REQUIRES_WORK_MESSAGE);
+      return;
+    }
 
     const previousStatus = activity.status;
     setUpdatingStatusId(activity.id);
@@ -407,6 +507,8 @@ export function NocFormClient({
         </span>
       </div>
 
+      <NocNetworkLookup />
+
       <Card className="overflow-hidden">
         <CardHeader className="flex-col gap-1 space-y-0">
           <div className="min-w-0">
@@ -508,11 +610,25 @@ export function NocFormClient({
                               handleStatusChange(activity, e.target.value)
                             }
                             aria-label={`Ubah status ${activity.title}`}
-                            title="Ubah status langsung"
-                            className="h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-[11px] font-medium text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+                            title={
+                              activityHasWorks(activity)
+                                ? "Ubah status langsung"
+                                : "Tambahkan minimal 1 pekerjaan di halaman detail sebelum menandai Selesai"
+                            }
+                            className={cn(
+                              "h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-[11px] font-medium outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60",
+                              getStatusSelectClassName(activity.status || "BERLANGSUNG")
+                            )}
                           >
                             {STATUS_OPTIONS.map((option) => (
-                              <option key={option.value} value={option.value}>
+                              <option
+                                key={option.value}
+                                value={option.value}
+                                disabled={
+                                  option.value === "SELESAI" &&
+                                  !activityHasWorks(activity)
+                                }
+                              >
                                 {option.label}
                               </option>
                             ))}
@@ -656,11 +772,25 @@ export function NocFormClient({
                                 handleStatusChange(activity, e.target.value)
                               }
                               aria-label={`Ubah status ${activity.title}`}
-                              title="Ubah status langsung"
-                              className="h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-xs font-medium text-foreground outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+                              title={
+                                activityHasWorks(activity)
+                                  ? "Ubah status langsung"
+                                  : "Tambahkan minimal 1 pekerjaan di halaman detail sebelum menandai Selesai"
+                              }
+                              className={cn(
+                                "h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-xs font-medium outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60",
+                                getStatusSelectClassName(activity.status || "BERLANGSUNG")
+                              )}
                             >
                               {STATUS_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
+                                <option
+                                  key={option.value}
+                                  value={option.value}
+                                  disabled={
+                                    option.value === "SELESAI" &&
+                                    !activityHasWorks(activity)
+                                  }
+                                >
                                   {option.label}
                                 </option>
                               ))}
@@ -799,7 +929,7 @@ export function NocFormClient({
                 htmlFor="noc-activity-title"
                 label="Nama Kegiatan"
                 required
-                hint="Contoh: Instalasi dan Konfigurasi Jaringan."
+                hint="Tulis nama kegiatan yang jelas (minimal 5 karakter). Contoh: Instalasi dan Konfigurasi Jaringan atau Maintenance ODP."
               >
                 <Input
                   id="noc-activity-title"
@@ -849,20 +979,56 @@ export function NocFormClient({
               />
             </FormField>
 
-            <FormField htmlFor="noc-activity-status" label="Status Kegiatan">
-              <select
-                id="noc-activity-status"
-                value={activityForm.status}
-                onChange={(e) => updateActivityField("status", e.target.value)}
-                disabled={savingActivity}
-                className={SELECT_CLASS}
-              >
-                {STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+            <FormField
+              htmlFor="noc-activity-status"
+              label="Status Kegiatan"
+              hint={
+                activityHasWorks(
+                  editingActivityId
+                    ? activities.find((item) => item.id === editingActivityId)
+                    : null
+                )
+                  ? "Status Selesai dapat dipilih karena kegiatan sudah memiliki pekerjaan."
+                  : "Status Selesai dapat dipilih setelah minimal 1 pekerjaan ditambahkan di halaman detail kegiatan."
+              }
+            >
+              <div className="flex items-center gap-2">
+                <select
+                  id="noc-activity-status"
+                  value={activityForm.status}
+                  onChange={(e) => updateActivityField("status", e.target.value)}
+                  disabled={savingActivity}
+                  className={cn(
+                    SELECT_CLASS,
+                    getStatusSelectClassName(activityForm.status)
+                  )}
+                >
+                  {STATUS_OPTIONS.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                      disabled={
+                        option.value === "SELESAI" &&
+                        !activityHasWorks(
+                          editingActivityId
+                            ? activities.find(
+                                (item) => item.id === editingActivityId
+                              )
+                            : null
+                        )
+                      }
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <Badge
+                  variant={getStatusMeta(activityForm.status).variant}
+                  className="shrink-0"
+                >
+                  {getStatusMeta(activityForm.status).label}
+                </Badge>
+              </div>
             </FormField>
 
             {activityError ? (

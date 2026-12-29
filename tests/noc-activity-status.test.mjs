@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { ROLES } from "@/lib/rbac-constants";
 import {
   createNocActivityWithAudit,
+  createNocReportWithAudit,
   updateNocActivityStatusWithAudit,
 } from "@/lib/noc-report-service";
 
@@ -67,6 +68,29 @@ test("status kegiatan NOC dapat diubah langsung tanpa mengubah field lain", asyn
   });
   cleanup.activityIds.push(activity.id);
   assert.equal(activity.status, "BERLANGSUNG");
+
+  // Belum ada pekerjaan: status tidak boleh diubah menjadi SELESAI.
+  await assert.rejects(
+    updateNocActivityStatusWithAudit({
+      actor,
+      activityId: activity.id,
+      data: { status: "SELESAI" },
+      meta: {},
+    }),
+    (error) => error.statusCode === 400
+  );
+
+  await createNocReportWithAudit({
+    actor,
+    data: {
+      activityId: activity.id,
+      workDescription: "Konfigurasi VLAN 513",
+      ipAddresses: ["10.20.0.5"],
+      networkEntries: [],
+      devices: ["Switch Management"],
+    },
+    meta: {},
+  });
 
   const updated = await updateNocActivityStatusWithAudit({
     actor,

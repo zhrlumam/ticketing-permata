@@ -285,33 +285,6 @@ export function HelpdeskTypeDistribution({ items }) {
   );
 }
 
-export function NocTicketTrendChart({ trend }) {
-  return (
-    <PerformanceTrendChart
-      trend={trend}
-      primaryKey="ticketsTaken"
-      secondaryKey="ticketsCompleted"
-      primaryLabel="Ditangani"
-      secondaryLabel="Selesai"
-      title="Tren Tiket NOC"
-      subtitle="Tiket ditangani dan diselesaikan tim NOC per hari"
-      emptyDescription="Tren akan tampil setelah tim NOC menangani atau menyelesaikan tiket pada periode ini."
-    />
-  );
-}
-
-export function NocTicketTypeDistribution({ items }) {
-  return (
-    <PerformanceTypeDistribution
-      items={items}
-      title="Distribusi Jenis Tiket NOC"
-      subtitle="Tiket yang ditangani NOC pada periode ini"
-      emptyTitle="Belum ada tiket NOC"
-      emptyDescription="Distribusi jenis tiket akan tampil setelah NOC menangani tiket."
-    />
-  );
-}
-
 export function NocTeamTrendChart({ trend }) {
   return (
     <PerformanceTrendChart
