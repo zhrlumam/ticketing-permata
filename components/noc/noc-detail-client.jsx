@@ -6,9 +6,11 @@ import {
   ArrowLeft,
   Briefcase,
   CalendarDays,
+  Camera,
   ClipboardList,
   Clock,
   ImagePlus,
+  Images,
   ListChecks,
   Loader2,
   MapPin,
@@ -43,6 +45,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import {
+  getCurrentCoordinates,
+  watermarkPhotoFile,
+} from "@/lib/photo-watermark";
+import { NocCameraModal } from "@/components/noc/noc-camera-modal";
+import { NocPhotoDialog } from "@/components/noc/noc-photo-dialog";
 import {
   getNocDevicesQualityError,
   getNocTextQualityError,
@@ -291,6 +299,9 @@ export function NocDetailClient({
   const [deletingAttachmentId, setDeletingAttachmentId] = useState(null);
   const [previewAttachment, setPreviewAttachment] = useState(null);
   const fileInputRef = useRef(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [photoReport, setPhotoReport] = useState(null);
+  const [confirmDeleteAttachment, setConfirmDeleteAttachment] = useState(null);
 
   const reports = useMemo(
     () => sortReports(activity.reports || []),
@@ -390,7 +401,7 @@ export function NocDetailClient({
     setWorkDialogOpen(true);
   }
 
-  function handlePickImages(event) {
+  async function handlePickImages(event) {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
     if (files.length === 0) return;
@@ -401,10 +412,10 @@ export function NocDetailClient({
       return;
     }
 
-    const accepted = [];
+    const validFiles = [];
     let nextError = "";
     for (const file of files) {
-      if (accepted.length >= remaining) {
+      if (validFiles.length >= remaining) {
         nextError = `Maksimal ${MAX_ATTACHMENTS} gambar per pekerjaan.`;
         break;
       }
@@ -416,10 +427,29 @@ export function NocDetailClient({
         nextError = `Ukuran "${file.name}" melebihi 10 MB.`;
         continue;
       }
+      validFiles.push(file);
+    }
+
+    if (validFiles.length === 0) {
+      if (nextError) setReportError(nextError);
+      return;
+    }
+
+    const coords = await getCurrentCoordinates();
+    const label = activity?.title ? `NOC · ${activity.title}` : "NOC";
+    const accepted = [];
+
+    for (const file of validFiles) {
+      let stampedFile = file;
+      try {
+        stampedFile = await watermarkPhotoFile(file, { coords, label });
+      } catch {
+        stampedFile = file;
+      }
       accepted.push({
         id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        file,
-        previewUrl: URL.createObjectURL(file),
+        file: stampedFile,
+        previewUrl: URL.createObjectURL(stampedFile),
         caption: "",
       });
     }
@@ -444,12 +474,13 @@ export function NocDetailClient({
     });
   }
 
-  async function handleDeleteAttachment(attachment) {
-    if (!editingReportId) return;
+  async function handleDeleteAttachment(attachment, reportIdOverride = null) {
+    const targetReportId = reportIdOverride || editingReportId;
+    if (!targetReportId) return;
     setDeletingAttachmentId(attachment.id);
     try {
       const response = await fetch(
-        `/api/noc-reports/${editingReportId}/attachments/${attachment.id}`,
+        `/api/noc-reports/${targetReportId}/attachments/${attachment.id}`,
         { method: "DELETE" }
       );
       const payload = await response.json().catch(() => ({}));
@@ -465,7 +496,7 @@ export function NocDetailClient({
       setActivity((prev) => ({
         ...prev,
         reports: (prev.reports || []).map((report) =>
-          report.id === editingReportId
+          report.id === targetReportId
             ? {
                 ...report,
                 attachments: (report.attachments || []).filter(
@@ -859,19 +890,24 @@ export function NocDetailClient({
                 return (
                   <div
                     key={report.id}
-                    className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/25"
+                    className="rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/25 sm:p-4"
                   >
-                    <div className="flex items-start gap-3">
-                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-xs font-semibold text-primary">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:gap-3">
+                      <span className="hidden size-7 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-xs font-semibold text-primary sm:flex">
                         {index + 1}
                       </span>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                           <div className="min-w-0 flex-1">
-                            <p className="whitespace-pre-line break-words text-sm font-semibold leading-snug text-foreground">
-                              {report.workDescription}
-                            </p>
+                            <div className="flex items-start gap-2 sm:block">
+                              <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-brand-soft text-[11px] font-semibold text-primary sm:hidden">
+                                {index + 1}
+                              </span>
+                              <p className="whitespace-pre-line break-words text-sm font-semibold leading-snug text-foreground">
+                                {report.workDescription}
+                              </p>
+                            </div>
                             <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                               <Clock className="size-3.5 shrink-0" />
                               <span>
@@ -881,7 +917,20 @@ export function NocDetailClient({
                           </div>
 
                           {canEditWorks ? (
-                            <div className="grid w-full shrink-0 grid-cols-2 gap-2 self-start sm:flex sm:w-auto sm:items-center sm:gap-0.5">
+                            <div className="grid w-full shrink-0 grid-cols-3 gap-2 self-start sm:flex sm:w-auto sm:items-center sm:gap-0.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setPhotoReport(report)}
+                                disabled={savingReport || deleting}
+                                aria-label="Upload foto pekerjaan NOC"
+                                title="Upload Foto / Galeri"
+                                className="h-10 w-full justify-center gap-1.5 rounded-lg px-2 text-xs text-primary hover:bg-brand-soft sm:h-9 sm:w-auto sm:border-transparent sm:bg-transparent sm:px-2.5 sm:shadow-none"
+                              >
+                                <Camera className="size-3.5" />
+                                Foto
+                              </Button>
                               <Button
                                 type="button"
                                 size="sm"
@@ -890,7 +939,7 @@ export function NocDetailClient({
                                 disabled={savingReport || deleting}
                                 aria-label="Edit pekerjaan NOC"
                                 title="Edit pekerjaan"
-                                className="h-9 w-full justify-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground sm:w-auto sm:border-transparent sm:bg-transparent sm:shadow-none"
+                                className="h-10 w-full justify-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground sm:h-9 sm:w-auto sm:border-transparent sm:bg-transparent sm:px-2.5 sm:shadow-none"
                               >
                                 <Pencil className="size-3.5" />
                                 Edit
@@ -903,7 +952,7 @@ export function NocDetailClient({
                                 disabled={savingReport || deleting}
                                 aria-label="Hapus pekerjaan NOC"
                                 title="Hapus pekerjaan"
-                                className="h-9 w-full justify-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground hover:bg-danger-soft hover:text-danger sm:w-auto sm:border-transparent sm:bg-transparent sm:shadow-none"
+                                className="h-10 w-full justify-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-danger-soft hover:text-danger sm:h-9 sm:w-auto sm:border-transparent sm:bg-transparent sm:px-2.5 sm:shadow-none"
                               >
                                 <Trash2 className="size-3.5" />
                                 Hapus
@@ -1011,35 +1060,65 @@ export function NocDetailClient({
                                 </p>
                                 <div className="mt-2 grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
                                   {attachments.map((attachment) => (
-                                    <button
+                                    <div
                                       key={attachment.id}
-                                      type="button"
-                                      onClick={() =>
-                                        setPreviewAttachment(attachment)
-                                      }
-                                      className="group overflow-hidden rounded-xl border border-border bg-card text-left transition hover:border-primary/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/15"
-                                      title={
-                                        attachment.caption ||
-                                        attachment.fileName ||
-                                        "Lihat gambar"
-                                      }
+                                      className="group relative overflow-hidden rounded-xl border border-border bg-card text-left transition hover:border-primary/40"
                                     >
-                                      <img
-                                        src={attachment.fileUrl}
-                                        alt={
+                                      {canEditWorks ? (
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            deletingAttachmentId ===
+                                            attachment.id
+                                          }
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setConfirmDeleteAttachment({
+                                              attachment,
+                                              reportId: report.id,
+                                            });
+                                          }}
+                                          aria-label="Hapus foto"
+                                          title="Hapus foto"
+                                          className="absolute top-2 right-2 z-10 inline-flex size-7 items-center justify-center rounded-lg bg-black/55 text-white backdrop-blur-sm transition hover:bg-danger disabled:opacity-50"
+                                        >
+                                          {deletingAttachmentId ===
+                                          attachment.id ? (
+                                            <Loader2 className="size-3.5 animate-spin" />
+                                          ) : (
+                                            <Trash2 className="size-3.5" />
+                                          )}
+                                        </button>
+                                      ) : null}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setPreviewAttachment(attachment)
+                                        }
+                                        className="block w-full text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/15"
+                                        title={
                                           attachment.caption ||
                                           attachment.fileName ||
-                                          "Gambar pekerjaan NOC"
+                                          "Lihat gambar"
                                         }
-                                        className="aspect-video w-full bg-muted/40 object-contain p-1"
-                                        loading="lazy"
-                                      />
-                                      <span className="block line-clamp-2 break-words border-t border-border/60 px-2.5 py-2 text-[11px] text-muted-foreground">
-                                        {attachment.caption ||
-                                          attachment.fileName ||
-                                          "Lihat gambar"}
-                                      </span>
-                                    </button>
+                                      >
+                                        <img
+                                          src={attachment.fileUrl}
+                                          alt={
+                                            attachment.caption ||
+                                            attachment.fileName ||
+                                            "Gambar pekerjaan NOC"
+                                          }
+                                          className="aspect-video w-full bg-muted/40 object-contain p-1"
+                                          loading="lazy"
+                                        />
+                                        <span className="block line-clamp-2 break-words border-t border-border/60 px-2.5 py-2 text-[11px] text-muted-foreground">
+                                          {attachment.caption ||
+                                            attachment.fileName ||
+                                            "Lihat gambar"}
+                                        </span>
+                                      </button>
+                                    </div>
                                   ))}
                                 </div>
                               </div>
@@ -1406,21 +1485,35 @@ export function NocDetailClient({
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     Upload gambar topologi, dokumentasi, atau foto pekerjaan
-                    beserta keterangannya. Format JPG, PNG, atau WebP, maksimal
-                    10 MB per gambar.
+                    beserta keterangannya. Setiap foto otomatis diberi watermark
+                    logo Permata, waktu WIB, dan koordinat GPS. Format JPG, PNG,
+                    atau WebP, maksimal 10 MB per gambar.
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={savingReport}
-                  className="w-full sm:w-auto"
-                >
-                  <Upload className="size-3.5" />
-                  Pilih Gambar
-                </Button>
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setCameraOpen(true)}
+                    disabled={savingReport}
+                    className="flex-1 sm:flex-none"
+                  >
+                    <Camera className="size-3.5" />
+                    Foto
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={savingReport}
+                    className="flex-1 sm:flex-none"
+                  >
+                    <Images className="size-3.5" />
+                    Galeri
+                  </Button>
+                </div>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1429,12 +1522,38 @@ export function NocDetailClient({
                   className="hidden"
                   onChange={handlePickImages}
                 />
+                <NocCameraModal
+                  open={cameraOpen}
+                  onOpenChange={setCameraOpen}
+                  label={activity?.title ? `NOC · ${activity.title}` : "NOC"}
+                  onCapture={(stampedFile) => {
+                    const remaining =
+                      MAX_ATTACHMENTS -
+                      dialogAttachments.length -
+                      pendingImages.length;
+                    if (remaining <= 0) {
+                      setReportError(
+                        `Maksimal ${MAX_ATTACHMENTS} gambar per pekerjaan.`
+                      );
+                      return;
+                    }
+                    setPendingImages((prev) => [
+                      ...prev,
+                      {
+                        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                        file: stampedFile,
+                        previewUrl: URL.createObjectURL(stampedFile),
+                        caption: "",
+                      },
+                    ]);
+                  }}
+                />
               </div>
 
               {dialogAttachments.length === 0 && pendingImages.length === 0 ? (
                 <p className="mt-3 rounded-lg border border-dashed border-border bg-card px-3 py-2.5 text-[11px] text-muted-foreground">
-                  Belum ada gambar. Klik Pilih Gambar untuk menambahkan gambar
-                  pendukung dan tulis keterangannya.
+                  Belum ada gambar. Klik Foto atau Galeri untuk menambahkan
+                  gambar pendukung dan tulis keterangannya.
                 </p>
               ) : null}
 
@@ -1616,6 +1735,62 @@ export function NocDetailClient({
         confirmLabel="Ya, Hapus"
         loading={deleting}
         onConfirm={handleConfirmDeleteReport}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteAttachment)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setConfirmDeleteAttachment(null);
+        }}
+        title="Hapus Foto Bukti?"
+        description={
+          confirmDeleteAttachment
+            ? `Foto "${
+                confirmDeleteAttachment.attachment.caption ||
+                confirmDeleteAttachment.attachment.fileName ||
+                "gambar"
+              }" akan dihapus permanen dan tidak dapat dikembalikan.`
+            : ""
+        }
+        confirmLabel="Hapus"
+        cancelLabel="Batal"
+        loading={Boolean(deletingAttachmentId)}
+        onConfirm={async () => {
+          if (!confirmDeleteAttachment) return;
+          await handleDeleteAttachment(
+            confirmDeleteAttachment.attachment,
+            confirmDeleteAttachment.reportId
+          );
+          setConfirmDeleteAttachment(null);
+        }}
+      />
+
+      <NocPhotoDialog
+        open={Boolean(photoReport)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setPhotoReport(null);
+        }}
+        report={photoReport}
+        activityTitle={activity?.title || ""}
+        onUploaded={(reportId, uploadedAttachments) => {
+          setActivity((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              reports: (prev.reports || []).map((r) =>
+                r.id === reportId
+                  ? {
+                      ...r,
+                      attachments: [
+                        ...(r.attachments || []),
+                        ...uploadedAttachments,
+                      ],
+                    }
+                  : r
+              ),
+            };
+          });
+        }}
       />
     </div>
   );
