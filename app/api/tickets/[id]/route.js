@@ -143,7 +143,7 @@ export async function PUT(request, context) {
 
 export async function DELETE(request, context) {
   const { user: actor, error } = await authorizeApi(
-    PERMISSIONS.TICKETS_VIEW_ALL,
+    PERMISSIONS.TICKETS_UPDATE,
     "tickets"
   );
   if (error) {

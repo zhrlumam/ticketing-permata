@@ -92,6 +92,63 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding)
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        let subscription = event.newSubscription || null;
+        if (!subscription) {
+          const keyRes = await fetch("/api/push/public-key", {
+            cache: "no-store",
+          });
+          const keyJson = await keyRes.json().catch(() => null);
+          const publicKey = keyJson?.data?.publicKey;
+          if (!keyRes.ok || !keyJson?.success || !publicKey) return;
+          subscription = await self.registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+          });
+        }
+        const subJson = subscription.toJSON();
+        const saveRes = await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint: subJson.endpoint,
+            keys: subJson.keys,
+            deviceName: "Browser",
+          }),
+        });
+        if (!saveRes.ok) return;
+
+        const oldEndpoint = event.oldSubscription?.endpoint;
+        if (oldEndpoint && oldEndpoint !== subJson.endpoint) {
+          await fetch("/api/push/unsubscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: oldEndpoint }),
+          }).catch(() => {});
+        }
+      } catch {
+        // Gagal mendaftarkan ulang akan dicoba lagi pada perubahan berikutnya.
+      }
+    })()
+  );
+});
+
 self.addEventListener("push", (event) => {
   let payload = {
     title: "PermataOps",
@@ -111,7 +168,9 @@ self.addEventListener("push", (event) => {
           url:
             typeof parsed.url === "string" &&
             parsed.url.startsWith("/") &&
-            !parsed.url.startsWith("//")
+            !parsed.url.startsWith("//") &&
+            !parsed.url.includes("\\") &&
+            !/[\u0000-\u001f]/.test(parsed.url)
               ? parsed.url
               : "/dashboard",
           tag: parsed.tag || undefined,
@@ -144,7 +203,9 @@ self.addEventListener("notificationclick", (event) => {
   const targetPath =
     typeof rawUrl === "string" &&
     rawUrl.startsWith("/") &&
-    !rawUrl.startsWith("//")
+    !rawUrl.startsWith("//") &&
+    !rawUrl.includes("\\") &&
+    !/[\u0000-\u001f]/.test(rawUrl)
       ? rawUrl
       : "/dashboard";
   const targetUrl = new URL(targetPath, self.location.origin).href;

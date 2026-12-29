@@ -41,6 +41,7 @@ export async function GET(_request, context) {
       headers: {
         "Content-Type": mimeType,
         "Content-Disposition": `inline; filename="${safeFileName}"`,
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
       },
     });

@@ -71,7 +71,8 @@ async function EditTicketContent({ params }) {
   const materialOptions =
     canUseMaterial &&
     ticket.status !== "DONE" &&
-    ticket.status !== "MENUNGGU_VERIFIKASI"
+    ticket.status !== "MENUNGGU_VERIFIKASI" &&
+    ticket.status !== "DIBATALKAN"
       ? await getTicketMaterialOptions()
       : null;
 

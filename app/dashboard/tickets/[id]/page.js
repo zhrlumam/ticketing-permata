@@ -59,6 +59,7 @@ async function TicketDetailContent({ params }) {
   const canCaptureEvidence =
     ticket.status !== "DONE" &&
     ticket.status !== "MENUNGGU_VERIFIKASI" &&
+    ticket.status !== "DIBATALKAN" &&
     (isSuperAdmin ||
       (isAssignedToMe &&
         (ticket.status === "PROSES" || ticket.status === "DITOLAK")));
@@ -68,9 +69,11 @@ async function TicketDetailContent({ params }) {
       (isAssignedToMe &&
         hasPermission(user, PERMISSIONS.TICKETS_UPDATE)));
   const canCorrectClosed = canCorrectClosedTicket(user);
+  const canCorrectMaterial = isSuperAdmin;
   const canAssignTechnicians =
     ticket.status !== "DONE" &&
     ticket.status !== "MENUNGGU_VERIFIKASI" &&
+    ticket.status !== "DIBATALKAN" &&
     (isSuperAdmin ||
       (user.roleName !== ROLES.TEKNISI &&
         hasPermission(user, PERMISSIONS.TICKETS_UPDATE)) ||
@@ -106,6 +109,7 @@ async function TicketDetailContent({ params }) {
       isTechnician={user.roleName === ROLES.TEKNISI}
       isSerpoTechnician={isSerpoTechnician(user)}
       canManageMaterial={canManageMaterial}
+      canCorrectMaterial={canCorrectMaterial}
       canCaptureEvidence={canCaptureEvidence}
       canSaveLocation={canSaveLocation}
       canAssignTechnicians={canAssignTechnicians}

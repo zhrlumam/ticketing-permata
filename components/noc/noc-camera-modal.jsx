@@ -79,24 +79,29 @@ export function NocCameraModal({ open, onOpenChange, label = "NOC", onCapture })
     [stopStream]
   );
 
+  const locate = useCallback(async () => {
+    setLocating(true);
+    const result = await getCurrentCoordinates();
+    setCoords(result);
+    setLocating(false);
+  }, []);
+
   useEffect(() => {
     if (!open) {
       stopStream();
-      setError("");
       return;
     }
 
-    startCamera(facingMode);
-    setLocating(true);
-    getCurrentCoordinates().then((result) => {
-      setCoords(result);
-      setLocating(false);
-    });
+    const timer = setTimeout(() => {
+      startCamera(facingMode);
+      locate();
+    }, 0);
 
     return () => {
+      clearTimeout(timer);
       stopStream();
     };
-  }, [open, facingMode, startCamera, stopStream]);
+  }, [open, facingMode, startCamera, stopStream, locate]);
 
   async function handleCapture() {
     const video = videoRef.current;

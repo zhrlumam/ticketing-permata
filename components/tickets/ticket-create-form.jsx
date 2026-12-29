@@ -103,6 +103,8 @@ const TYPE_FIELDS = {
     "assigneeId",
     "alamatLengkap",
     "objek",
+    "keteranganObjek",
+    "mapUrl",
     "uraianPekerjaan",
     "kondisiAwal",
     "keteranganTambahan",

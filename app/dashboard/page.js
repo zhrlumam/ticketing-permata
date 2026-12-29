@@ -47,6 +47,7 @@ import { getOperationalDirectorDashboardData } from "@/lib/operational-director-
 import { requirePermission } from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
 import { getTechnicianDashboardData } from "@/lib/technician-dashboard-data";
+import { runOverdueNotificationCheck } from "@/lib/ticket-overdue-notifier";
 import { cn } from "@/lib/utils";
 
 export const metadata = {
@@ -100,6 +101,7 @@ function KpiCell({ title, value, subtitle, icon: Icon, toneClass, action }) {
 
 async function DashboardContent({ searchParams }) {
   const user = await requirePermission(PERMISSIONS.DASHBOARD_VIEW);
+  await runOverdueNotificationCheck();
 
   if (user.roleName === ROLES.TEKNISI) {
     const data = await getTechnicianDashboardData(user);

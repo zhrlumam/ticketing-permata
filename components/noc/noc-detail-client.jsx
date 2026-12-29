@@ -130,17 +130,75 @@ const NETWORK_ENTRY_TYPE_SUGGESTIONS = [
 ];
 
 function isIpEntryType(type) {
-  const normalized = String(type || "").trim().toLowerCase();
+  const normalized = String(type || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
   return (
     normalized === "ip" ||
-    normalized === "ip address" ||
-    normalized.startsWith("ip ") ||
+    normalized === "ipaddress" ||
     normalized.startsWith("ipv")
   );
 }
 
 function isVlanEntryType(type) {
   return String(type || "").toLowerCase().includes("vlan");
+}
+
+function normalizeNetworkEntryType(type) {
+  const raw = String(type || "").trim();
+  const normalized = raw.toLowerCase().replace(/[\s_-]+/g, "");
+  if (
+    normalized === "ip" ||
+    normalized === "ipaddress" ||
+    normalized.startsWith("ipv")
+  ) {
+    return "IP Address";
+  }
+  if (normalized === "vlan") return "VLAN";
+  if (normalized === "subnet") return "Subnet";
+  if (normalized === "gateway") return "Gateway";
+  return raw || "IP Address";
+}
+
+function isValidSubnet(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return true;
+  if (/^\/?\d{1,3}$/.test(raw)) {
+    const prefixLength = Number(raw.replace("/", ""));
+    return prefixLength >= 0 && prefixLength <= 128;
+  }
+  if (!isValidIpv4(raw)) return false;
+  const binary = raw
+    .split(".")
+    .map((part) => Number(part).toString(2).padStart(8, "0"))
+    .join("");
+  return /^1*0*$/.test(binary);
+}
+
+function getNetworkEntryValidationError(type, value) {
+  const normalizedType = normalizeNetworkEntryType(type);
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (normalizedType === "IP Address") {
+    if (!isValidIp(raw)) {
+      return `Format IP Address tidak valid: "${raw}". Gunakan IPv4 (contoh 10.20.0.5), IPv6 (contoh 2001:db8::1), atau CIDR (contoh 10.20.0.5/24). Jika ini VLAN, ubah Jenis menjadi VLAN.`;
+    }
+    return "";
+  }
+  if (normalizedType === "Subnet") {
+    if (!isValidSubnet(raw)) {
+      return `Format Subnet tidak valid: "${raw}". Gunakan prefix CIDR (contoh /24 atau 24) atau netmask IPv4 (contoh 255.255.255.0).`;
+    }
+    return "";
+  }
+  if (normalizedType === "Gateway") {
+    if (!isValidIpv4(raw) && !isValidIpv6(raw)) {
+      return `Format Gateway tidak valid: "${raw}". Gunakan IPv4 (contoh 10.20.0.1) atau IPv6 (contoh 2001:db8::1) tanpa prefix CIDR.`;
+    }
+    return "";
+  }
+  return "";
 }
 
 function formatNetworkTypeLabel(type) {
@@ -323,6 +381,10 @@ export function NocDetailClient({
   }
 
   function addListField(field) {
+    if (field === "devices" && reportForm.devices.length >= 30) {
+      setReportError("Perangkat maksimal 30 entri.");
+      return;
+    }
     setReportForm((prev) => ({
       ...prev,
       [field]: [...prev[field], ""],
@@ -346,6 +408,10 @@ export function NocDetailClient({
   }
 
   function addNetworkEntry() {
+    if (reportForm.networkEntries.length >= 50) {
+      setReportError("IP Address / VLAN maksimal 50 entri.");
+      return;
+    }
     setReportForm((prev) => ({
       ...prev,
       networkEntries: [...prev.networkEntries, createEmptyNetworkEntry()],
@@ -440,18 +506,19 @@ export function NocDetailClient({
     const accepted = [];
 
     for (const file of validFiles) {
-      let stampedFile = file;
       try {
-        stampedFile = await watermarkPhotoFile(file, { coords, label });
+        const stampedFile = await watermarkPhotoFile(file, { coords, label });
+        accepted.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          file: stampedFile,
+          previewUrl: URL.createObjectURL(stampedFile),
+          caption: "",
+        });
       } catch {
-        stampedFile = file;
+        if (!nextError) {
+          nextError = `Gagal memberi watermark pada "${file.name}". Coba foto lain atau periksa izin browser.`;
+        }
       }
-      accepted.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        file: stampedFile,
-        previewUrl: URL.createObjectURL(stampedFile),
-        caption: "",
-      });
     }
 
     if (accepted.length > 0) {
@@ -565,13 +632,11 @@ export function NocDetailClient({
       }))
       .filter((entry) => entry.value);
 
-    const invalidEntry = networkEntries.find(
-      (entry) => isIpEntryType(entry.type) && !isValidIp(entry.value)
-    );
-    if (invalidEntry) {
-      setReportError(
-        `Format IP Address tidak valid: "${invalidEntry.value}". Gunakan IPv4 (contoh 10.20.0.5), IPv6 (contoh 2001:db8::1), atau CIDR (contoh 10.20.0.5/24). Jika ini VLAN, ubah Jenis menjadi VLAN.`
-      );
+    const invalidEntryError = networkEntries
+      .map((entry) => getNetworkEntryValidationError(entry.type, entry.value))
+      .find(Boolean);
+    if (invalidEntryError) {
+      setReportError(invalidEntryError);
       return;
     }
 
@@ -1245,11 +1310,15 @@ export function NocDetailClient({
                 <div className="mt-3 space-y-2.5">
                   {reportForm.networkEntries.map((entry, index) => {
                     const type = String(entry.type || "");
-                    const isIpType = isIpEntryType(type);
+                    const normalizedType = normalizeNetworkEntryType(type);
+                    const isIpType = normalizedType === "IP Address";
                     const isVlanType = isVlanEntryType(type);
                     const trimmed = String(entry.value || "").trim();
-                    const isInvalid =
-                      isIpType && Boolean(trimmed) && !isValidIp(trimmed);
+                    const valueError = getNetworkEntryValidationError(
+                      type,
+                      trimmed
+                    );
+                    const isInvalid = Boolean(valueError);
                     const typeLabel = formatNetworkTypeLabel(type);
                     const valueLabel = isIpType
                       ? "IP Address"
@@ -1368,10 +1437,7 @@ export function NocDetailClient({
 
                         {isInvalid ? (
                           <p className="mt-1.5 text-[11px] font-medium text-danger">
-                            Format IP Address tidak valid. Gunakan IPv4
-                            (contoh 10.20.0.5), IPv6 (contoh 2001:db8::1), atau
-                            CIDR (contoh 10.20.0.5/24). Jika ini VLAN, ubah
-                            Jenis menjadi VLAN.
+                            {valueError}
                           </p>
                         ) : null}
 
@@ -1451,7 +1517,7 @@ export function NocDetailClient({
                             ? "Contoh: Switch Management"
                             : "Contoh: Mikrotik Core"
                         }
-                        maxLength={200}
+                        maxLength={100}
                         disabled={savingReport}
                         aria-label={`Perangkat ${index + 1}`}
                       />

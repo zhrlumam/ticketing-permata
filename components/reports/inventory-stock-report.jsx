@@ -248,6 +248,7 @@ export function InventoryStockReport({
   summary,
   search,
   type,
+  canExport = false,
 }) {
   const stockPagination = stock.pagination;
   const transactionPagination = transactions.pagination;
@@ -272,16 +273,18 @@ export function InventoryStockReport({
         title="Laporan Persediaan Material"
         description="Pantau persediaan material, sebaran stok per gudang, material stok menipis, dan riwayat mutasi stok."
         actions={
-          <Link
-            href={buildExportHref({ search, type })}
-            className={cn(
-              buttonVariants({ variant: "default", size: "default" }),
-              "w-full justify-center sm:w-auto"
-            )}
-          >
-            <Download className="size-4" />
-            Export Excel
-          </Link>
+          canExport ? (
+            <Link
+              href={buildExportHref({ search, type })}
+              className={cn(
+                buttonVariants({ variant: "default", size: "default" }),
+                "w-full justify-center sm:w-auto"
+              )}
+            >
+              <Download className="size-4" />
+              Export Excel
+            </Link>
+          ) : null
         }
       />
 

@@ -101,21 +101,26 @@ export function NocPhotoDialog({
 
     const coords = await getCurrentCoordinates();
     const stampedItems = [];
+    let stampError = "";
     for (const file of valid) {
-      let stamped = file;
       try {
-        stamped = await watermarkPhotoFile(file, { coords, label });
+        const stamped = await watermarkPhotoFile(file, { coords, label });
+        stampedItems.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          file: stamped,
+          previewUrl: URL.createObjectURL(stamped),
+          caption: "",
+        });
       } catch {
-        stamped = file;
+        if (!stampError) {
+          stampError = `Gagal memberi watermark pada "${file.name}". Coba foto lain atau periksa izin browser.`;
+        }
       }
-      stampedItems.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        file: stamped,
-        previewUrl: URL.createObjectURL(stamped),
-        caption: "",
-      });
     }
-    setPending((prev) => [...prev, ...stampedItems]);
+    if (stampedItems.length > 0) {
+      setPending((prev) => [...prev, ...stampedItems]);
+    }
+    if (stampError) setError(stampError);
   }
 
   async function handleUpload() {
@@ -124,6 +129,7 @@ export function NocPhotoDialog({
     setError("");
 
     const uploaded = [];
+    const succeededIds = new Set();
     try {
       for (const item of pending) {
         const formData = new FormData();
@@ -140,6 +146,7 @@ export function NocPhotoDialog({
           throw new Error(payload?.message || "Gagal mengunggah foto.");
         }
         uploaded.push(payload.data);
+        succeededIds.add(item.id);
       }
 
       toast.success(`${uploaded.length} foto berhasil diunggah.`);
@@ -147,6 +154,16 @@ export function NocPhotoDialog({
       onUploaded?.(report.id, uploaded);
       onOpenChange(false);
     } catch (err) {
+      if (uploaded.length > 0) {
+        pending
+          .filter((item) => succeededIds.has(item.id))
+          .forEach((item) => URL.revokeObjectURL(item.previewUrl));
+        setPending((prev) =>
+          prev.filter((item) => !succeededIds.has(item.id))
+        );
+        onUploaded?.(report.id, uploaded);
+        toast.success(`${uploaded.length} foto berhasil diunggah.`);
+      }
       setError(err?.message || "Gagal mengunggah foto.");
     } finally {
       setUploading(false);
@@ -250,6 +267,7 @@ export function NocPhotoDialog({
                           )
                         }
                         placeholder="Keterangan foto (opsional)"
+                        maxLength={300}
                         className="h-8 text-xs"
                         disabled={uploading}
                       />

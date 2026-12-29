@@ -395,12 +395,18 @@ function TypeDetail({ ticket }) {
         <DetailRow
           label="OBJEK"
           value={
+            detail.objekLabel ||
             PEMELIHARAAN_OBJECT_LABELS[detail.objek] ||
             detail.objek ||
             null
           }
         />
         <DetailRow label="NAMA / ID OBJEK" value={detail.namaObjek} />
+        <DetailRow
+          label="KETERANGAN OBJEK"
+          value={detail.keteranganObjek}
+          className="sm:col-span-2"
+        />
         <DetailRow
           label="JENIS PEMELIHARAAN"
           value={
@@ -429,15 +435,29 @@ function TypeDetail({ ticket }) {
           value={detail.keteranganTambahan || ticket.generalNotes}
           className="sm:col-span-2"
         />
+        <DetailRow
+          label="CATATAN HASIL PEKERJAAN"
+          value={detail.catatanHasil}
+          className="sm:col-span-2"
+        />
+        {detail.mapUrl ? (
+          <DetailRow
+            label="MAP"
+            value={<MapLink href={detail.mapUrl} />}
+            className="sm:col-span-2"
+          />
+        ) : null}
         {hasLocation ? (
           <DetailRow
             label="KOORDINAT GPS"
             value={
-              mapUrl ? (
-                <MapLink href={mapUrl} />
-              ) : (
-                `${detail.latitude ?? ticket.completionLatitude}, ${detail.longitude ?? ticket.completionLongitude}`
-              )
+              detail.latitude != null && detail.longitude != null
+                ? `${detail.latitude}, ${detail.longitude}`
+                : mapUrl ? (
+                  <MapLink href={mapUrl} />
+                ) : (
+                  `${detail.latitude ?? ticket.completionLatitude}, ${detail.longitude ?? ticket.completionLongitude}`
+                )
             }
             className="sm:col-span-2"
           />
@@ -822,15 +842,20 @@ export function TicketDetailView({
     !missingTerminationActivity &&
     !missingInstallationActivity;
   const canEditNotes =
-    ticket.status === "DONE"
-      ? canCorrectClosed && canUpdate
-      : ticket.status === "MENUNGGU_VERIFIKASI"
-        ? false
-        : canUpdate && (!isTechnician || isAssignedToMe);
+    ticket.status === "DIBATALKAN"
+      ? false
+      : ticket.status === "DONE"
+        ? canCorrectClosed && canUpdate
+        : ticket.status === "MENUNGGU_VERIFIKASI"
+          ? false
+          : canUpdate && (!isTechnician || isAssignedToMe);
   const canEditThisTicket = Boolean(canEditTicket);
   const awaitingVerification = ticket.status === "MENUNGGU_VERIFIKASI";
-  const locationEditable =
-    ticket.status !== "DONE" && ticket.status !== "MENUNGGU_VERIFIKASI";
+  const locationEditable = ![
+    "DONE",
+    "MENUNGGU_VERIFIKASI",
+    "DIBATALKAN",
+  ].includes(ticket.status);
   const canVerifyNow = awaitingVerification && canVerify;
   const [cancelOpen, setCancelOpen] = useState(false);
   const isCancelled = ticket.status === "DIBATALKAN";
@@ -2781,6 +2806,7 @@ export function TicketDetailView({
                     const canDeleteEvidence =
                       ticket.status !== "DONE" &&
                       ticket.status !== "MENUNGGU_VERIFIKASI" &&
+                      ticket.status !== "DIBATALKAN" &&
                       (isSuperAdmin ||
                         (evidence.uploadedById === currentUserId &&
                           (!isTechnician || isAssignedToMe)));

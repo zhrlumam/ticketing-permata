@@ -24,6 +24,51 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
+function toUint8Array(value) {
+  if (!value) return null;
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value)) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  }
+  return null;
+}
+
+function sameApplicationServerKey(subscription, publicKey) {
+  const current = toUint8Array(subscription?.options?.applicationServerKey);
+  if (!current) return false;
+  const expected = urlBase64ToUint8Array(publicKey);
+  if (current.length !== expected.length) return false;
+  for (let i = 0; i < current.length; i += 1) {
+    if (current[i] !== expected[i]) return false;
+  }
+  return true;
+}
+
+function waitForServiceWorkerReady(timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Service worker belum siap. Muat ulang halaman lalu coba lagi."));
+    }, timeoutMs);
+    navigator.serviceWorker.ready.then(
+      (registration) => {
+        clearTimeout(timer);
+        resolve(registration);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+async function getActiveServiceWorkerRegistration() {
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (existing?.active) return existing;
+  return waitForServiceWorkerReady();
+}
+
 function detectDeviceName() {
   if (typeof navigator === "undefined") return "Perangkat";
   const ua = navigator.userAgent || "";
@@ -67,21 +112,64 @@ export function PushNotificationCard() {
       setPermission(Notification.permission);
 
       try {
-        const [statusRes, registration] = await Promise.all([
-          fetch("/api/push/status", { cache: "no-store" }),
-          navigator.serviceWorker.ready,
-        ]);
+        let registration = null;
+        try {
+          registration = await getActiveServiceWorkerRegistration();
+        } catch {
+          registration = null;
+        }
+        let currentSub = null;
+        if (registration?.pushManager?.getSubscription) {
+          currentSub = await registration.pushManager
+            .getSubscription()
+            .catch(() => null);
+        }
+        const endpointQuery = currentSub?.endpoint
+          ? `?endpoint=${encodeURIComponent(currentSub.endpoint)}`
+          : "";
+        const statusRes = await fetch(`/api/push/status${endpointQuery}`, {
+          cache: "no-store",
+        });
         const statusJson = statusRes.ok ? await statusRes.json() : null;
-        const currentSub = await registration.pushManager.getSubscription();
 
+        let keyMatchesCurrent = true;
+        if (currentSub && statusJson?.success && statusJson.data?.configured) {
+          try {
+            const keyRes = await fetch("/api/push/public-key", {
+              cache: "no-store",
+            });
+            const keyJson = await keyRes.json().catch(() => null);
+            const publicKey = keyJson?.data?.publicKey;
+            keyMatchesCurrent = Boolean(
+              keyRes.ok &&
+                keyJson?.success &&
+                publicKey &&
+                sameApplicationServerKey(currentSub, publicKey)
+            );
+          } catch {
+            keyMatchesCurrent = false;
+          }
+        }
         if (!active) return;
+
         if (statusJson?.success) {
           setConfigured(Boolean(statusJson.data?.configured));
           setDeviceCount(Number(statusJson.data?.subscriptionCount || 0));
+          // Status aktif hanya bila server benar-benar menyimpan endpoint perangkat ini
+          // dan kunci VAPID perangkat masih sama dengan kunci server saat ini.
+          setSubscribed(
+            Boolean(
+              currentSub &&
+                statusJson.data?.configured &&
+                statusJson.data?.currentDeviceRegistered &&
+                keyMatchesCurrent
+            )
+          );
+        } else {
+          setSubscribed(false);
         }
-        setSubscribed(Boolean(currentSub));
       } catch {
-        // Biarkan UI tetap tampil dengan status default.
+        if (active) setSubscribed(false);
       } finally {
         if (active) setLoading(false);
       }
@@ -115,34 +203,54 @@ export function PushNotificationCard() {
         return;
       }
 
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await getActiveServiceWorkerRegistration();
       const existing = await registration.pushManager.getSubscription();
+      const keyMatchesExisting =
+        existing &&
+        sameApplicationServerKey(existing, keyJson.data.publicKey);
+      if (existing && !keyMatchesExisting) {
+        // Kunci VAPID berubah: subscription lama tidak akan bisa menerima push.
+        await existing.unsubscribe().catch(() => {});
+      }
+      const activeExisting = keyMatchesExisting ? existing : null;
       const subscription =
-        existing ||
+        activeExisting ||
         (await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(keyJson.data.publicKey),
         }));
 
       const subJson = subscription.toJSON();
-      const saveRes = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          endpoint: subJson.endpoint,
-          keys: subJson.keys,
-          deviceName: detectDeviceName(),
-        }),
-      });
-      const saveJson = await saveRes.json();
-      if (!saveRes.ok || !saveJson.success) {
-        throw new Error(
-          saveJson.message || "Gagal menyimpan pendaftaran notifikasi."
-        );
+      let saveRes;
+      let saveJson;
+      try {
+        saveRes = await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint: subJson.endpoint,
+            keys: subJson.keys,
+            deviceName: detectDeviceName(),
+          }),
+        });
+        saveJson = await saveRes.json().catch(() => null);
+        if (!saveRes.ok || !saveJson?.success) {
+          throw new Error(
+            saveJson?.message || "Gagal menyimpan pendaftaran notifikasi."
+          );
+        }
+      } catch (saveError) {
+        if (!activeExisting) {
+          await subscription.unsubscribe().catch(() => {});
+        }
+        setSubscribed(false);
+        throw saveError;
       }
 
       setSubscribed(true);
-      setDeviceCount((prev) => (existing ? Math.max(prev, 1) : prev + 1));
+      setDeviceCount((prev) =>
+        activeExisting ? Math.max(prev, 1) : prev + 1
+      );
       toast.success(
         saveJson.message || "Notifikasi push berhasil diaktifkan."
       );
@@ -158,20 +266,26 @@ export function PushNotificationCard() {
     setSubmitting(true);
 
     try {
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await getActiveServiceWorkerRegistration();
       const existing = await registration.pushManager.getSubscription();
 
       if (existing) {
-        await fetch("/api/push/unsubscribe", {
+        const res = await fetch("/api/push/unsubscribe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ endpoint: existing.endpoint }),
-        }).catch(() => {});
+        });
+        const payload = await res.json().catch(() => null);
+        if (!res.ok || !payload?.success) {
+          throw new Error(
+            payload?.message || "Gagal menonaktifkan notifikasi di server."
+          );
+        }
         await existing.unsubscribe();
       }
 
       setSubscribed(false);
-      setDeviceCount((prev) => Math.max(0, prev - 1));
+      setDeviceCount((prev) => Math.max(0, prev - (existing ? 1 : 0)));
       toast.success("Notifikasi push dinonaktifkan pada perangkat ini.");
     } catch (err) {
       toast.error(err.message || "Gagal menonaktifkan notifikasi push.");

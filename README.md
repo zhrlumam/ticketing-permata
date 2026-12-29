@@ -13,6 +13,7 @@ Sistem manajemen operasional untuk tiket pekerjaan, teknisi, pelanggan, mitra, i
 - Auth.js / NextAuth (Credentials)
 - Zod + bcryptjs
 - ExcelJS untuk export laporan
+- web-push (VAPID) untuk Web Push PWA
 
 ## Prasyarat
 
@@ -55,6 +56,16 @@ Isi minimal variabel berikut di `.env`:
 DATABASE_URL="postgresql://postgres:PASSWORD@localhost:5432/ticketing_permata?schema=public"
 AUTH_SECRET="secret-acak-minimal-32-karakter"
 ```
+
+Opsional untuk **Web Push** (notifikasi push browser/PWA):
+
+```env
+VAPID_PUBLIC_KEY=""
+VAPID_PRIVATE_KEY=""
+VAPID_SUBJECT="mailto:admin@permataops.local"
+```
+
+Generate key VAPID baru dengan `npx web-push generate-vapid-keys`. Jangan commit key asli ke repository; jika key pernah terekspos, rotate/generate ulang.
 
 Generate `AUTH_SECRET`:
 
@@ -129,12 +140,12 @@ yarn prisma db seed
 Perintah ini mengisi:
 
 - 8 role (termasuk role tambahan SERPO)
-- 49 permission fitur
+- 52 permission fitur
 - 27 permission menu (26 menu sidebar + penanda konfigurasi menu)
 - Mapping role-permission dan menu sidebar default per role
 - 16 akun pengguna awal (1 Super Admin + 15 akun sesuai role)
 - 15 paket internet
-- 32 master layanan tiket
+- 37 master layanan tiket (termasuk layanan PEMELIHARAAN)
 - 6 tipe ODP
 - 8 satuan material
 - 12 kategori material
@@ -234,10 +245,10 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
 - **SUPER ADMIN** — akses penuh ke semua fitur dan menu, pengelolaan sistem, pengguna, audit, serta permission role lain; permission role SUPER ADMIN sendiri tidak dapat diubah.
 - **DIREKTUR KEUANGAN** — laporan material, laporan persediaan material dengan export Excel, pengelolaan master material (tambah/edit/kategori/satuan/gudang/safety stock/Serial Number), mutasi stok (masuk, keluar, transfer, penyesuaian), riwayat mutasi dengan audit trail, dan tiket read-only.
 - **DIREKTUR OPERASIONAL** — monitoring tiket, teknisi, stok, pelanggan, layanan.
-- **HELPDESK** — pembuatan tiket dengan satu field **Ditugaskan ke** (Teknisi/NOC/Helpdesk), pelanggan, layanan, performa tiket, performa teknisi, filter **Tiket Saya**, koreksi data utama/Catatan Pekerjaan tiket `DONE` dengan alasan wajib melalui izin `tickets.update_done`, serta handover tiket ke Helpdesk lain atau Teknisi. Tiket tidak lagi bebas diambil; pengambilan mandiri dinonaktifkan.
-- **NOC** — menerima penugasan tiket dari Helpdesk, menyelesaikan tiket, handover hanya kepada Teknisi, Aktivitas/laporan harian NOC.
-- **TEKNISI** — menerima tiket yang ditugaskan Helpdesk/handover (tanpa Ambil Tiket mandiri), material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket, handover hanya antar Teknisi. Dapat membuat tiket **TERMINASI** dan **INSTALASI** secara mandiri **hanya jika** dipasangi role tambahan **SERPO** melalui menu Pengguna; tiket yang dibuat langsung berstatus `PROSES` dan melekat ke teknisi pembuatnya tanpa langkah Ambil Tiket. Tiket Instalasi yang ditangani Teknisi ber-SERPO memiliki card **Aktivitas Instalasi** (foto opsional, minimal 1 aktivitas sebelum `DONE`); tiket Instalasi yang ditangani Teknisi non-SERPO tidak menampilkan card tersebut. Teknisi tanpa role SERPO tidak melihat card pembuatan tiket TERMINASI/INSTALASI di halaman Manajemen Tiket.
-- **SERPO (role tambahan, bukan role utama)** — hanya dapat dipasang pada pengguna dengan role utama TEKNISI; memberi izin `tickets.create_termination` dan `tickets.create_installation` untuk membuat tiket TERMINASI dan INSTALASI mandiri. Role tambahan otomatis dilepas bila pengguna dipindah dari role TEKNISI.
+- **HELPDESK** — pembuatan tiket dengan satu field **Ditugaskan ke** (Teknisi/NOC/Helpdesk), pelanggan, layanan, performa tiket, performa teknisi, filter **Tiket Saya**, memverifikasi/menolak pengajuan penyelesaian tiket (`tickets.verify`), membatalkan tiket belum `DONE` dengan alasan wajib, koreksi data utama/Catatan Pekerjaan tiket `DONE` dengan alasan wajib melalui izin `tickets.update_done`, serta handover tiket ke Helpdesk lain atau Teknisi. Tiket tidak lagi bebas diambil; pengambilan mandiri dinonaktifkan.
+- **NOC** — menerima penugasan tiket dari Helpdesk, mengajukan penyelesaian tiket untuk diverifikasi, handover hanya kepada Teknisi, Aktivitas/laporan harian NOC (dengan validasi konten, pencarian IP/VLAN, foto/galeri + watermark GPS/logo), melihat peta jaringan, dan Performa NOC berbasis Aktivitas.
+- **TEKNISI** — menerima tiket yang ditugaskan Helpdesk/handover (tanpa Ambil Tiket mandiri), material (Data Material & Stok, Gudang Stock, dan Mutasi & Riwayat, read-only), performa tiket, handover hanya antar Teknisi. Dapat membuat tiket **TERMINASI**, **INSTALASI**, dan **PEMELIHARAAN** secara mandiri tanpa role tambahan; tiket yang dibuat langsung berstatus `PROSES` dan melekat ke teknisi pembuatnya tanpa langkah Ambil Tiket. Mengajukan pekerjaan selesai untuk diverifikasi Helpdesk. Tiket Instalasi yang ditangani Teknisi ber-SERPO memiliki card **Aktivitas Instalasi** (foto opsional, minimal 1 aktivitas sebelum pengajuan verifikasi); tiket Instalasi yang ditangani Teknisi non-SERPO tidak menampilkan card tersebut.
+- **SERPO (role tambahan, bukan role utama)** — hanya dapat dipasang pada pengguna dengan role utama TEKNISI; mengaktifkan card/kewajiban Aktivitas Instalasi pada tiket Instalasi yang ditanganinya. Tidak lagi menjadi syarat membuat tiket TERMINASI/INSTALASI. Role tambahan otomatis dilepas bila pengguna dipindah dari role TEKNISI.
 - **KEPALA TEKNISI** — pengawasan read-only: dashboard monitoring tiket dan beban teknisi, performa teknisi, peta jaringan.
 
 ## Modul yang Sudah Tersedia
@@ -252,24 +263,27 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
   - NOC
   - TEKNISI
   - KEPALA TEKNISI
-- Manajemen pengguna, role, permission, dan pengaturan menu sidebar per role.
-- Profil, foto profil, dan perubahan password.
+- Manajemen pengguna, role, permission, dan pengaturan menu sidebar per role, termasuk hapus pengguna dengan proteksi relasi dan audit.
+- Profil, foto profil, perubahan password, dan pengaturan notifikasi push.
 - Tema Terang/Gelap/Sistem.
-- Notifikasi in-app.
+- Notifikasi in-app, Web Push PWA (VAPID + service worker `/sw.js`, retry sementara dan `pushsubscriptionchange`), notifikasi tiket/verifikasi/pembatalan/tiket terlambat, dan presence online multi-perangkat (heartbeat 30 detik, timeout 90 detik).
 - Broadcast notifikasi melalui service lokal `ops-notifier` (`OPS_NOTIFIER_URL`, `OPS_NOTIFIER_API_TOKEN`, `OPS_NOTIFIER_SEND_TIMEOUT_MS`; fallback nama lama `WA_NOTIFIER_*`) dengan mode yang dideteksi dari `GET /status` dan routing `channel` eksplisit:
   - **Mode Telegram** (`status: telegram_only`): broadcast 5 event inti — tiket baru (dengan tombol inline **Lihat Tiket** ke `${APP_BASE_URL}/dashboard/tickets/{id}`), tiket diambil, serah terima, tiket selesai, dan tiket dihapus — memakai template pesan Telegram dengan `channel:"telegram"`. Routing topic opsional via `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI`, `TELEGRAM_TOPIC_AUDIT_HAPUS`; jika kosong dikirim ke chat utama.
   - **Mode WhatsApp** (`status: connected`/`connecting`/`needs_qr`/`logged_out`): event **Tiket Baru** mengirim **dua request terpisah** — `channel:"telegram"` (template Telegram + `threadId`/`button`) dan `channel:"whatsapp"` (template WhatsApp per jenis tiket dengan formatting WA `*tebal*`/`_miring_`, informasi pendukung seperti kategori layanan/gangguan, paket/paket tujuan, sales khusus Instalasi, ODP/keterangan, status, serta link tiket di dalam pesan, tanpa `threadId`/`button`). Event **Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus** dikirim **hanya** lewat `channel:"telegram"`; tidak ada request WhatsApp untuk event tersebut. Kegagalan salah satu channel dicatat ke console dan tidak menggagalkan aksi tiket utama.
   - Klien `lib/wa-notifier.js` mendukung kontrak `docs/API.md` v1.4: field opsional `channel` (`whatsapp`/`telegram`/`both`), single-target, multi-target WhatsApp (`results[]`), `207 partial`, error `whatsapp_disconnected`, `telegram_disabled` (HTTP 503 fallback `disabled`), `invalid_request`, serta field `telegram` mirror untuk kompatibilitas mode `both`.
 - Master area dan reseller multi-area.
 - Master pelanggan dan import pelanggan dari Excel.
-- Master paket internet (termasuk **Fee Sales (Rp)** per paket), layanan, dan tipe ODP.
+- Master paket internet (termasuk **Fee Sales (Rp)** per paket), layanan, tipe ODP, dan **Objek Pemeliharaan** (khusus SUPER ADMIN).
 - Manajemen tiket:
   - Laporan Khusus
   - Instalasi
   - Maintenance
-  - Terminasi / Pembukaan Jalur (Terminasi/Instalasi dapat dibuat mandiri oleh Teknisi hanya jika memiliki role tambahan SERPO; tiket langsung melekat ke pembuat)
+  - Pemeliharaan (perawatan/pemeriksaan infrastruktur, terpisah dari Maintenance; prefix `P`, foto wajib Sebelum & Sesudah)
+  - Terminasi / Pembukaan Jalur (Terminasi/Instalasi/Pemeliharaan dapat dibuat mandiri oleh semua Teknisi; tiket langsung melekat ke pembuat)
+- Alur penyelesaian dengan verifikasi: petugas mengajukan `MENUNGGU_VERIFIKASI`, Helpdesk/Super Admin memverifikasi (`DONE`) atau menolak (`DITOLAK` dengan alasan wajib); tiket `DITOLAK` dapat diperbaiki dan diajukan ulang.
+- Pembatalan tiket belum `DONE` oleh Helpdesk/Super Admin dengan alasan wajib menjadi `DIBATALKAN`, membatalkan assignment aktif, dan retur otomatis stok yang sudah terlanjur dikurangi.
 - Penugasan tiket langsung saat pembuatan oleh Helpdesk (satu field searchable **Ditugaskan ke** untuk Teknisi/NOC/Helpdesk; tiket langsung `PROSES`), progres, penyelesaian, aktivitas tiket, bukti foto, serta handover/serah terima (NOC→Teknisi, Teknisi↔Teknisi, Helpdesk→Helpdesk/Teknisi).
-- Foto tiket maksimal 3 per tiket; Maintenance dan Instalasi Baru wajib **Foto Rumah Customer** dan **Foto Pendukung** sebelum tiket dapat diselesaikan. Foto Rumah Customer ikut tersimpan ke data pelanggan bersama long/lat/maps dan tampil di detail pelanggan.
+- Foto tiket maksimal 3 per tiket; Maintenance dan Instalasi Baru wajib **Foto Rumah Customer** dan **Foto Pendukung**; Pemeliharaan wajib **Foto Sebelum** dan **Foto Sesudah** sebelum diajukan selesai. Foto Rumah Customer ikut tersimpan ke data pelanggan bersama long/lat/maps dan tampil di detail pelanggan.
 - Saat pelanggan baru dibuat dari tiket Instalasi (`DONE`), nama pelanggan di master diberi prefix kode area `{KODE AREA} - {NAMA}` (contoh: Area `STM` + `ANIK` → `STM - ANIK`).
 - Opsi **Gunakan Broadcast** pada form pembuatan tiket Maintenance, Instalasi, dan Laporan Khusus (default aktif). Jika dimatikan, broadcast keluar Telegram/WhatsApp event Tiket Baru tidak dikirim, tetapi notifikasi in-app tetap dibuat. Tiket Terminasi tidak memiliki opsi ini dan selalu broadcast.
 - Aktivitas Terminasi: timeline catatan berkala + foto opsional (1 foto/aktivitas, terpisah dari kuota Foto Tiket) dengan jam otomatis server (WIB), dapat ditambah/dihapus selama `PROSES`, dan minimal 1 aktivitas wajib sebelum Tiket Terminasi dapat `DONE`.
@@ -285,9 +299,9 @@ git pull && yarn install --immutable && yarn prisma generate && yarn prisma migr
   - Download Material (Excel data master material & stok sesuai filter aktif)
 - Performa Tiket: per akun untuk TEKNISI dan NOC; ringkasan seluruh tiket untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, dan KEPALA TEKNISI.
 - Performa Teknisi untuk SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, dan KEPALA TEKNISI.
-- Modul NOC: Aktivitas/laporan harian NOC dan Performa NOC.
-- Peta Jaringan: upload file, jalur kustom, titik jaringan.
-- Laporan Operasional dengan export Excel; nilai Fee Sales tiket instalasi dihitung dari snapshot fee tiket yang diatur melalui **Fee Sales (Rp)** pada menu **Paket Internet**.
+- Modul NOC: Aktivitas/laporan harian NOC (validasi konten, pencarian IP/VLAN, foto/galeri dengan kamera live + watermark GPS/logo, konfirmasi hapus) dan Performa NOC berbasis Aktivitas (tanpa metrik tiket).
+- Peta Jaringan: upload file, jalur kustom, titik jaringan; dapat diakses NOC untuk melihat peta.
+- Laporan Operasional dengan grafik dan export Excel; nilai Fee Sales tiket instalasi dihitung dari snapshot fee tiket yang diatur melalui **Fee Sales (Rp)** pada menu **Paket Internet**; perubahan fee master ikut menyinkronkan snapshot tiket instalasi terkait.
 - Laporan Penggunaan Material dengan export Excel (ringkasan **Jenis Material** dihitung unik per sumber Gudang Kantor/Reseller).
 - Laporan Persediaan Material (laporan persediaan material + riwayat transaksi stok) untuk SUPER ADMIN dan DIREKTUR KEUANGAN, dengan export Excel.
 - Omset per periode dengan import/export Excel, perbandingan periode, dan tagih via WhatsApp.

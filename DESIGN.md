@@ -164,6 +164,7 @@ Aplikasi memiliki tujuh role utama:
 - Melihat dan memfilter tiket yang sedang atau pernah ditangani melalui filter **Tiket Saya** di halaman Manajemen Tiket (selain filter **Semua Tiket**).
 - Melakukan handover/serah terima tiket yang sedang ditanganinya kepada Helpdesk lain atau Teknisi.
 - Melihat nama petugas yang ditugaskan, progres pekerjaan, dan penyelesaian tiket.
+- Memverifikasi atau menolak pengajuan penyelesaian tiket dari petugas (`tickets.verify`), serta membatalkan tiket yang belum `DONE` dengan alasan wajib.
 - Mengelola informasi pelanggan dan layanan sesuai hak aksesnya.
 - Berkoordinasi dengan Teknisi terkait pelaksanaan pekerjaan.
 
@@ -175,19 +176,20 @@ Aplikasi memiliki tujuh role utama:
 - Memantau seluruh tiket operasional dan menerima tiket yang ditugaskan Helpdesk.
 - Tidak dapat mengambil tiket `BARU` secara mandiri.
 - Mengubah progres pekerjaan dan mengisi keterangan pekerjaan pada tiket yang ditugaskan kepadanya.
-- Menyelesaikan pekerjaan (`PROSES` → `DONE`).
+- Mengajukan pekerjaan selesai untuk diverifikasi (`PROSES`/`DITOLAK` → `MENUNGGU_VERIFIKASI`); status menjadi `DONE` setelah diverifikasi Helpdesk.
 - Dapat melakukan handover tiket `PROSES` yang sedang ditanganinya **hanya kepada Teknisi** aktif yang berwenang.
 - Field `NOC` pada detail Maintenance terisi otomatis dari petugas NOC yang ditugaskan.
+- Mengelola Aktivitas/laporan harian NOC (validasi konten, pencarian IP/VLAN, foto/galeri dengan kamera live + watermark GPS/logo) dan melihat peta jaringan.
 
 ### TEKNISI
 - Tidak dapat mengambil tiket `BARU` secara mandiri; tiket diterima melalui penugasan Helpdesk atau handover dari Teknisi/NOC lain.
 - Melihat daftar tiket yang ditugaskan, detail pekerjaan, status tiket, dan riwayat pekerjaan melalui **Tiket Saya**.
-- Membuat dan menerbitkan tiket jenis `TERMINASI` dan/atau `INSTALASI` secara mandiri **setelah** dipasangi role tambahan `SERPO` oleh Super Admin melalui menu Pengguna (sesuai permission yang dimiliki; tanpa `SERPO` tidak dapat membuat tiket).
-- Tiket `TERMINASI`/`INSTALASI` yang dibuatnya langsung berstatus `PROSES` dan terpasang pada dirinya (`TicketAssignment` status `DIAMBIL`) tanpa langkah Ambil Tiket, lalu tetap dapat diedit, ditambah material, di-handover, dan diselesaikan seperti tiket `PROSES` lain.
-- Mengikuti alur Aktivitas Instalasi pada tiket `INSTALASI` yang ditanganinya: mencatat aktivitas berkala (opsional dengan foto) selama `PROSES`; aktivitas wajib ada sebelum tiket dapat diselesaikan. Tiket Instalasi yang ditangani Teknisi non-SERPO tidak menampilkan card Aktivitas Instalasi dan tidak diwajibkan aktivitas.
+- Dapat membuat dan menerbitkan tiket jenis `TERMINASI`, `INSTALASI`, dan `PEMELIHARAAN` secara mandiri tanpa memerlukan role tambahan `SERPO`.
+- Tiket `TERMINASI`/`INSTALASI`/`PEMELIHARAAN` yang dibuatnya langsung berstatus `PROSES` dan terpasang pada dirinya (`TicketAssignment` status `DIAMBIL`) tanpa langkah Ambil Tiket, lalu tetap dapat diedit, ditambah material, di-handover, dan diselesaikan seperti tiket `PROSES` lain.
+- Mengikuti alur Aktivitas Instalasi pada tiket `INSTALASI` yang ditangani Teknisi ber-role tambahan `SERPO`: mencatat aktivitas berkala (opsional dengan foto) selama `PROSES`; aktivitas wajib ada sebelum tiket dapat diajukan selesai. Tiket Instalasi yang ditangani Teknisi non-SERPO tidak menampilkan card Aktivitas Instalasi dan tidak diwajibkan aktivitas.
 - Mengubah progres pekerjaan dan mengisi keterangan pekerjaan pada tiket yang ditugaskan kepadanya.
 - Mencatat pemakaian material melalui tiket sesuai mekanisme yang berlaku.
-- Menyelesaikan pekerjaan (`PROSES` → `DONE`).
+- Mengajukan pekerjaan selesai untuk diverifikasi (`PROSES`/`DITOLAK` → `MENUNGGU_VERIFIKASI`); status menjadi `DONE` setelah diverifikasi Helpdesk.
 - Melihat menu **Material** pada sidebar dengan akses hanya ke **Data Material & Stok**, **Gudang Stock**, dan **Mutasi & Riwayat** (read-only).
 - Bersifat read-only pada modul material: tidak dapat menambah, mengubah, atau menghapus material/kategori/satuan/gudang, serta tidak dapat melakukan mutasi stok manual. Pembatasan ini divalidasi di halaman dan API, bukan hanya disembunyikan di UI.
 - Penggunaan material melalui tiket tetap berjalan sesuai mekanisme tiket yang ada.
@@ -195,8 +197,8 @@ Aplikasi memiliki tujuh role utama:
 
 ### SERPO (role tambahan)
 - Role khusus yang **hanya dapat dipasang sebagai role tambahan** pada pengguna dengan role utama `TEKNISI`; tidak dapat menjadi role utama.
-- Memberi permission `tickets.create_termination` dan `tickets.create_installation` sehingga Teknisi tersebut dapat membuat tiket `TERMINASI` dan `INSTALASI` secara mandiri.
-- Tiket `TERMINASI`/`INSTALASI` yang dibuat langsung tercatat dengan status `PROSES` dan assignment `DIAMBIL` kepada teknisi pembuat; tidak ada langkah Ambil Tiket.
+- Bukan lagi syarat untuk membuat tiket `TERMINASI`/`INSTALASI` (semua Teknisi dapat membuat tiket operasional tersebut); permission `tickets.create_termination` dan `tickets.create_installation` tetap tersedia untuk kompatibilitas.
+- Mengaktifkan card dan kewajiban **Aktivitas Instalasi** pada tiket `INSTALASI` yang ditangani Teknisi pemilik role tambahan ini.
 - Dapat dilepas/dipasang kembali dari form Tambah/Edit Pengguna; berpindah role utama dari `TEKNISI` otomatis melepas `SERPO`.
 - Tidak membuka hak membuat tiket jenis `LAPORAN KHUSUS` atau `MAINTENANCE`.
 
@@ -216,10 +218,11 @@ Aplikasi memiliki tujuh role utama:
 - Terapkan prinsip least privilege:
   - Helpdesk **dapat** menugaskan satu Teknisi, NOC, atau Helpdesk secara langsung saat membuat tiket melalui field searchable `Ditugaskan ke`; backend memvalidasi bahwa penerima aktif dan berrole TEKNISI, NOC, atau HELPDESK.
   - Tiket tidak lagi bebas diambil mandiri oleh Teknisi, NOC, maupun Helpdesk. `takeTicket`/endpoint `/take` ditolak HTTP 403; tiket diterima melalui penugasan Helpdesk atau handover yang sah.
-  - Helpdesk, NOC, dan Teknisi memiliki izin `tickets.complete` untuk menyelesaikan tiket yang ditugaskan kepada mereka.
-  - Teknisi hanya memiliki izin yang diperlukan untuk mengerjakan tiket yang ditugaskan kepadanya, mencatat pemakaian material, menyelesaikan pekerjaan; bila memiliki role tambahan `SERPO` (`tickets.create_termination` dan/atau `tickets.create_installation`) juga dapat membuat tiket khusus jenis `TERMINASI` dan/atau `INSTALASI` sesuai izinnya.
-  - Hak membuat tiket `TERMINASI`/`INSTALASI` bagi teknisi ber-`SERPO` **tidak boleh** membuka akses untuk membuat tiket `LAPORAN KHUSUS` atau `MAINTENANCE`, dan **tidak boleh** membuka akses ke fitur Helpdesk lainnya (seperti manajemen data pelanggan, manajemen paket internet, atau kendali penuh tiket operasional).
-  - Teknisi tanpa role tambahan `SERPO` ditolak (HTTP 403) saat membuat tiket; Backend/API wajib memvalidasi role tambahan, permission, dan jenis tiket saat teknisi membuat tiket sehingga permintaan selain `TERMINASI`/`INSTALASI` atau tanpa `SERPO` ditolak dengan status otorisasi gagal (HTTP 403).
+  - Helpdesk, NOC, dan Teknisi memiliki izin `tickets.complete` untuk mengajukan tiket yang ditugaskan kepada mereka sebagai selesai (masuk `MENUNGGU_VERIFIKASI`).
+  - Helpdesk dan SUPER ADMIN memiliki izin `tickets.verify` untuk memverifikasi (`DONE`) atau menolak (`DITOLAK`) pengajuan verifikasi tiket.
+  - Semua pengguna ber-role `TEKNISI` dapat membuat tiket jenis `TERMINASI`, `INSTALASI`, dan `PEMELIHARAAN`; permintaan membuat tiket `LAPORAN KHUSUS` atau `MAINTENANCE` oleh Teknisi tetap ditolak HTTP 403.
+  - Role tambahan `SERPO` tetap tersedia untuk mengaktifkan card/kewajiban Aktivitas Instalasi pada tiket `INSTALASI` yang ditangani Teknisi terkait.
+  - Pembatalan tiket (menjadi `DIBATALKAN`) hanya untuk Helpdesk berizin dan SUPER ADMIN, dengan alasan wajib; tiket `DONE` tidak dapat dibatalkan.
   - Permission `tickets.assign` tetap didefinisikan sebagai fitur mekanisme teknisi tambahan, tetapi **tidak diberikan kepada role mana pun** sampai mekanisme tersebut dibangun.
 - Menu **Omset** (`reports.revenue.*`): DIREKTUR KEUANGAN dan SUPER ADMIN dapat upload dan export; DIREKTUR OPERASIONAL hanya melihat (`reports.revenue.view`).
   - SUPER ADMIN selalu memiliki akses penuh ke semua permission fitur dan menu, termasuk manajemen pengguna, role, laporan, dan seluruh modul operasional.
@@ -232,27 +235,33 @@ Aplikasi memiliki tujuh role utama:
 
 # 5. STATUS TIKET
 
-Status utama tiket hanya memiliki tiga nilai:
+Status utama tiket memiliki enam nilai:
 
 | Status | Keterangan |
 |---|---|
 | BARU | Tiket diterbitkan dan belum ditugaskan ke petugas (kondisi lama/API tanpa assignee; tidak dapat diambil mandiri) |
 | PROSES | Tiket sudah ditugaskan kepada Teknisi/NOC/Helpdesk atau sedang dikerjakan |
-| DONE | Pekerjaan telah selesai |
+| MENUNGGU_VERIFIKASI | Pekerjaan telah diajukan selesai oleh petugas dan menunggu verifikasi Helpdesk/Super Admin |
+| DITOLAK | Pengajuan verifikasi ditolak Helpdesk dengan alasan; tiket dapat diperbaiki dan diajukan ulang |
+| DONE | Pekerjaan telah diverifikasi dan ditutup buku |
+| DIBATALKAN | Tiket dibatalkan Helpdesk/Super Admin dengan alasan; tidak dapat diproses kembali |
 
 ## Alur tiket
 
-BARU → PROSES → DONE
+- Normal: `BARU` → `PROSES` → `MENUNGGU_VERIFIKASI` → `DONE`
+- Ditolak: `MENUNGGU_VERIFIKASI` → `DITOLAK` → `PROSES`/`MENUNGGU_VERIFIKASI`
+- Pembatalan: status apa pun selain `DONE`/`DIBATALKAN` → `DIBATALKAN`
 
 ### Ketentuan
 
 1. Tiket baru yang diterbitkan oleh Helpdesk dengan petugas yang dipilih pada field **Ditugaskan ke** langsung berstatus `PROSES` dan memiliki `TicketAssignment` `DIAMBIL` untuk petugas tersebut. Bila dibuat tanpa petugas (mis. kompatibilitas API lama), tiket tetap `BARU` tanpa assignment, tetapi tidak dapat diambil mandiri.
 2. Tiket tidak lagi bebas diambil oleh Teknisi, NOC, maupun Helpdesk. Penugasan hanya berasal dari Helpdesk saat membuat tiket, fitur Tambah Teknisi pada tiket yang belum selesai, atau handover yang sah.
-3. Tiket `TERMINASI`/`INSTALASI` yang dibuat mandiri oleh teknisi ber-role tambahan `SERPO` langsung tercatat dengan status `PROSES`, memiliki assignment `DIAMBIL` atas nama pembuatnya (tanpa langkah Ambil Tiket), dan tetap terlihat oleh Helpdesk. Tiket `TERMINASI` yang dibuat Helpdesk tanpa assignee tetap berstatus `BARU` tanpa teknisi; bila Helpdesk memilih assignee maka langsung `PROSES` dan ditugaskan.
-4. Setelah pekerjaan selesai, status berubah menjadi `DONE`.
-5. Setiap perubahan status dan aktivitas tiket wajib tercatat di `TicketActivity` dan `AuditLog`.
-6. Perubahan status harus divalidasi melalui backend.
-7. Jangan mengubah enum `TicketStatus` atau menambahkan status lain tanpa persetujuan.
+3. Tiket `TERMINASI`/`INSTALASI`/`PEMELIHARAAN` yang dibuat mandiri oleh Teknisi langsung tercatat dengan status `PROSES`, memiliki assignment `DIAMBIL` atas nama pembuatnya (tanpa langkah Ambil Tiket), dan tetap terlihat oleh Helpdesk. Tiket `TERMINASI` yang dibuat Helpdesk tanpa assignee tetap berstatus `BARU` tanpa teknisi; bila Helpdesk memilih assignee maka langsung `PROSES` dan ditugaskan.
+4. Petugas mengajukan pekerjaan selesai (`completeTicket`): status berubah dari `PROSES`/`DITOLAK` menjadi `MENUNGGU_VERIFIKASI`. Helpdesk/Super Admin dengan izin `tickets.verify` dapat memverifikasi menjadi `DONE` atau menolak menjadi `DITOLAK` dengan alasan wajib. Tiket `DITOLAK` dapat diedit/dikerjakan ulang lalu diajukan verifikasi kembali.
+5. Pembatalan tiket oleh Helpdesk/Super Admin mengubah status menjadi `DIBATALKAN`, menyimpan arsip `cancelledAt`/`cancelledById`/`cancelledByName`/`cancelledReason`/`cancelledFromStatus`, membatalkan assignment aktif, dan melakukan retur otomatis stok yang sudah terlanjur dikurangi. Tiket `DONE` tidak dapat dibatalkan.
+6. Setiap perubahan status dan aktivitas tiket wajib tercatat di `TicketActivity` dan `AuditLog`.
+7. Perubahan status harus divalidasi melalui backend.
+8. Jangan mengubah enum `TicketStatus` atau menambahkan status lain tanpa persetujuan.
 
 `AssignmentStatus` berbeda dari `TicketStatus`. Jangan mencampurkan keduanya.
 
@@ -277,7 +286,7 @@ Urutan form:
 5. MAP
 6. PAKET
 7. STATUS
-8. DITUGASKAN KE (satu input searchable Teknisi/NOC/Helpdesk untuk Helpdesk/Super Admin; otomatis pembuat untuk Teknisi SERPO)
+8. DITUGASKAN KE (satu input searchable Teknisi/NOC/Helpdesk untuk Helpdesk/Super Admin; otomatis pembuat untuk Teknisi)
 9. TGL
 10. KETERANGAN
 
@@ -311,7 +320,7 @@ Catatan:
 - Khusus layanan `Migrasi`, Helpdesk dapat memilih pelanggan existing. Tiket langsung di-link ke pelanggan tersebut dan data master pelanggan tidak diubah.
 - Jika pelanggan existing dipilih pada Migrasi, field data pelanggan baru (Paket, TLP, NIK, Alamat, Sales, Reseller, Area) disembunyikan karena mengikuti data pelanggan existing. Yang tersisa hanya pemilih pelanggan existing, TGL, PASANG, dan KETERANGAN.
 - Jika pelanggan existing tidak dipilih, data pelanggan baru tetap dapat diisi manual.
-- Saat tiket `INSTALASI` selesai (`DONE`) dan pelanggan baru dibuat dari data tiket, nama pelanggan pada data pelanggan (`Customer.name`) diberi prefix **kode area**: `{KODE AREA} - {NAMA PELANGGAN}`. Contoh Area `STM` dan nama tiket `ANIK` → tersimpan sebagai `STM - ANIK`. Bila area tidak tersedia, nama disimpan apa adanya; bila nama sudah berawalan kode area yang sama, prefix tidak digandakan.
+- Saat tiket `INSTALASI` dibuat untuk pelanggan baru dan area sudah dipilih, nama pelanggan langsung diberi prefix kode area `{KODE AREA} - {NAMA}`. Saat tiket `INSTALASI` `DONE` dan pelanggan baru dibuat dari data tiket, nama pelanggan pada data pelanggan (`Customer.name`) tetap memakai prefix yang sama (`{KODE AREA} - {NAMA PELANGGAN}`). Contoh Area `STM` dan nama tiket `ANIK` → tersimpan sebagai `STM - ANIK`. Bila area tidak tersedia, nama disimpan apa adanya; bila nama sudah berawalan kode area yang sama, prefix tidak digandakan.
 - Field MAP, STATUS, TEKNISI, MITRA PELAKSANA, dan SN MODEM tidak ditampilkan pada form pembuatan tiket Instalasi; penugasan memakai satu field **Ditugaskan Ke**. SN modem ditangani pada form penyelesaian teknisi. Card **Detail Instalasi** menampilkan LAYANAN, NIK, PAKET, PASANG, SN MODEM, SALES, RESELLER, AREA, TEKNISI, NOC, HELPDESK, KETERANGAN, dan MAP; card pelanggan menampilkan penanda untuk pelanggan baru yang datanya belum tersimpan sebagai master.
 
 ## C. MAINTENANCE
@@ -342,7 +351,7 @@ Urutan form:
 2. TIPE ODP (dropdown dari master Tipe ODP)
 3. LOKASI ODP (input teks)
 4. AMBIL LOKASI REALTIME (opsional; mengambil koordinat perangkat)
-5. DITUGASKAN KE (satu input searchable Teknisi/NOC/Helpdesk untuk Helpdesk/Super Admin; untuk Teknisi SERPO otomatis diri sendiri)
+5. DITUGASKAN KE (satu input searchable Teknisi/NOC/Helpdesk untuk Helpdesk/Super Admin; untuk Teknisi otomatis diri sendiri)
 6. TGL
 7. KETERANGAN
 8. TRANSAKSI PENGGUNAAN MATERIAL (bukan input teks; pilih material, gudang stock, jumlah, dan catatan)
@@ -360,11 +369,11 @@ Catatan:
 - Pengguna yang mencatat material wajib memiliki permission `inventory.use_ticket`.
 
 Catatan kewenangan pembuatan tiket `TERMINASI`:
-- Tiket `TERMINASI` dapat dibuat oleh Helpdesk maupun secara mandiri oleh Teknisi yang memiliki role tambahan `SERPO` tanpa melalui Helpdesk.
-- Teknisi tanpa role tambahan `SERPO` tidak dapat membuat tiket apa pun (HTTP 403). Teknisi ber-`SERPO` hanya boleh membuat tiket jenis `TERMINASI` dan `INSTALASI` sesuai permission yang dimiliki; tidak otomatis mendapatkan hak membuat `MAINTENANCE`/`LAPORAN KHUSUS`.
+- Tiket `TERMINASI` dapat dibuat oleh Helpdesk maupun secara mandiri oleh semua Teknisi tanpa melalui Helpdesk (tidak memerlukan role tambahan `SERPO`).
+- Teknisi hanya boleh membuat tiket jenis `TERMINASI`, `INSTALASI`, dan `PEMELIHARAAN`; membuat `MAINTENANCE`/`LAPORAN KHUSUS` tetap ditolak HTTP 403.
 - Pembuatan oleh Teknisi wajib menggunakan form, label, dan urutan field yang sama persis seperti di atas.
 - Sistem otomatis mencatat akun teknisi pembuat pada data pembuat/pelapor (`Ticket.createdById`).
-- Khusus pembuatan mandiri oleh Teknisi ber-`SERPO`, sistem langsung membuat `TicketAssignment` untuk pembuat dengan status `DIAMBIL` dan `acceptedAt` terisi, serta mengubah status tiket menjadi `PROSES` (bukan `BARU`), sehingga tiket langsung melekat ke teknisi pembuat tanpa langkah Ambil Tiket. Helpdesk tetap mendapat notifikasi in-app untuk pemantauan.
+- Pembuatan mandiri oleh Teknisi langsung membuat `TicketAssignment` untuk pembuat dengan status `DIAMBIL` dan `acceptedAt` terisi, serta mengubah status tiket menjadi `PROSES` (bukan `BARU`), sehingga tiket langsung melekat ke teknisi pembuat tanpa langkah Ambil Tiket. Helpdesk tetap mendapat notifikasi in-app untuk pemantauan.
 - Halaman detail Tiket `TERMINASI` tidak menampilkan card **Informasi Pelanggan** (tidak ada relasi pelanggan). Header hanya menampilkan jenis tiket dan aktivitas/jalur, card utama berjudul **Informasi Terminasi** (aktivitas/jalur, tipe ODP, lokasi ODP, teknisi, tanggal, keterangan, GPS), dan card foto berjudul **Foto Bukti Terminasi**.
 - Pembuatan `TERMINASI` oleh Helpdesk yang memilih petugas pada field **Ditugaskan Ke** langsung berstatus `PROSES` dengan assignment `DIAMBIL` ke petugas tersebut. Bila Helpdesk tidak memilih petugas (API lama), tiket berstatus `BARU` tanpa assignment dan tidak dapat diambil mandiri.
 
@@ -373,7 +382,7 @@ Catatan kewenangan pembuatan tiket `TERMINASI`:
 - Setiap aktivitas menyimpan: keterangan (wajib, maks. 2.000 karakter), foto opsional (maks. 1 foto per aktivitas; JPG/PNG/WebP maks. 10 MB), pembuat, dan waktu aktivitas yang **direkam otomatis oleh server** (`createdAt`, ditampilkan dalam WIB).
 - Foto aktivitas disimpan terpisah (`storage/termination-activity/...`) dan **tidak mengurangi kuota maksimal 3 Foto Tiket** (`TicketEvidence`).
 - Aktivitas dapat ditambah dan dihapus oleh petugas aktif yang sedang menangani tiket (`TicketAssignment.status = DIAMBIL`) atau SUPER ADMIN **selama tiket berstatus PROSES**. Setelah `DONE`, timeline bersifat read-only.
-- **Minimal 1 Aktivitas Terminasi wajib ada sebelum Tiket Terminasi dapat diselesaikan**; backend menolak `PROSES → DONE` dengan HTTP 409 bila belum ada aktivitas.
+- **Minimal 1 Aktivitas Terminasi wajib ada sebelum Tiket Terminasi dapat diajukan selesai**; backend menolak pengajuan (`PROSES`/`DITOLAK` → `MENUNGGU_VERIFIKASI`) dengan HTTP 409 bila belum ada aktivitas.
 - Penambahan/penghapusan aktivitas tercatat di `TicketActivity` dan `AuditLog` (`TICKET_TERMINATION_ACTIVITY_ADDED` / `TICKET_TERMINATION_ACTIVITY_DELETED`).
 
 ### Aktivitas Instalasi (timeline pekerjaan)
@@ -381,8 +390,23 @@ Catatan kewenangan pembuatan tiket `TERMINASI`:
 - Setiap aktivitas menyimpan: keterangan (wajib, maks. 2.000 karakter), foto opsional (maks. 1 foto per aktivitas; JPG/PNG/WebP maks. 10 MB), pembuat, dan waktu aktivitas yang direkam otomatis oleh server (WIB).
 - Foto aktivitas disimpan terpisah (`storage/installation-activity/...`) dan tidak mengurangi kuota maksimal 3 Foto Tiket (`TicketEvidence`).
 - Aktivitas dapat ditambah dan dihapus oleh Teknisi dengan role tambahan `SERPO` yang sedang menangani tiket (`TicketAssignment.status = DIAMBIL`) atau SUPER ADMIN selama tiket berstatus `PROSES`. Teknisi non-SERPO ditolak server. Setelah `DONE`, timeline bersifat read-only.
-- Minimal 1 Aktivitas Instalasi wajib ada sebelum tiket `INSTALASI` milik Teknisi SERPO dapat diselesaikan; backend menolak `PROSES → DONE` dengan HTTP 409 bila belum ada aktivitas. Tiket Instalasi non-SERPO tidak diwajibkan Aktivitas Instalasi.
+- Minimal 1 Aktivitas Instalasi wajib ada sebelum tiket `INSTALASI` milik Teknisi SERPO dapat diajukan selesai; backend menolak pengajuan (`PROSES`/`DITOLAK` → `MENUNGGU_VERIFIKASI`) dengan HTTP 409 bila belum ada aktivitas. Tiket Instalasi non-SERPO tidak diwajibkan Aktivitas Instalasi.
 - Penambahan/penghapusan aktivitas tercatat di `TicketActivity` dan `AuditLog` (`TICKET_INSTALLATION_ACTIVITY_ADDED` / `TICKET_INSTALLATION_ACTIVITY_DELETED`).
+
+## E. PEMELIHARAAN
+
+Tiket `PEMELIHARAAN` digunakan untuk perawatan/pemeriksaan infrastruktur jaringan dan terpisah dari `MAINTENANCE` (gangguan pelanggan).
+
+- Prefix nomor tiket: `P` (contoh `P1`).
+- Field wajib divalidasi server: `lokasi`, `alamatLengkap`, `objek`, `namaObjek`, `jenisPemeliharaan`, dan `uraianPekerjaan`.
+- Field opsional: `keteranganObjek`, `kondisiAwal`, `prioritas` (default `NORMAL`; pilihan `NORMAL`, `TINGGI`, `MENDESAK`), `keteranganTambahan`, koordinat GPS/`mapUrl`, material, dan `broadcastEnabled`.
+- Pilihan `objek`: `ODP`, `ODC`, `POP`, `JALUR_FIBER_OPTIC`, `TIANG_DAN_AKSESORIS_JARINGAN`, `PERANGKAT_JARINGAN`, `INFRASTRUKTUR_LAINNYA`.
+- Jenis pemeliharaan mengikuti master Layanan bertipe `PEMELIHARAAN` (seed: Preventive Maintenance, Corrective Maintenance, Inspeksi Infrastruktur, Perapian Jaringan, Pengecekan Perangkat).
+- Master **Objek Pemeliharaan** (`MaintenanceObject`: `code`, `name`, `isActive`) dikelola melalui menu `/dashboard/maintenance-objects` dan API `/api/maintenance-objects`; hanya SUPER ADMIN yang dapat mengelola. `code` yang sudah dipakai tiket tidak dapat diubah/dihapus (nonaktifkan objek) agar riwayat tetap konsisten.
+- `keteranganObjek`, `catatanHasil` (hasil pekerjaan), dan `mapUrl` tersimpan serta tampil di detail tiket; label objek custom diambil dari master `MaintenanceObject` pada detail, rekap periode, dan laporan operasional.
+- Dokumentasi foto wajib **Foto Sebelum** (`SEBELUM`) dan **Foto Sesudah** (`SESUDAH`) sebelum tiket dapat diajukan selesai; **Foto Pendukung** (`PENDUKUNG`) opsional; total tetap maksimal 3 foto per tiket.
+- Semua Teknisi dapat membuat tiket `PEMELIHARAAN`; tiket langsung `PROSES` dengan assignment `DIAMBIL` ke pembuat. Helpdesk juga dapat membuat dan menugaskan tiket ini.
+- Data `PEMELIHARAAN` tampil pada dashboard, filter/daftar tiket, rekap periode, laporan operasional, export, serta notifikasi Telegram/WhatsApp.
 
 ## Format Nomor Tiket dan Periode
 
@@ -394,6 +418,7 @@ KEPUTUSAN FINAL: format nomor tiket berikut wajib dipakai dan tidak boleh diubah
 | Laporan Khusus | `L` | `L1`, `L3` |
 | Instalasi | `N` | `N1`, `N7` |
 | Terminasi | `T` | `T1` |
+| Pemeliharaan | `P` | `P1`, `P2` |
 
 Ketentuan:
 - Nomor urut dihitung per jenis tiket, bukan gabungan semua jenis.
@@ -426,7 +451,7 @@ Catatan schema:
 ## Aturan form
 
 - Form harus berubah sesuai jenis tiket.
-- Jangan mencampurkan seluruh field dari empat jenis tiket.
+- Jangan mencampurkan seluruh field dari lima jenis tiket (`LAPORAN_KHUSUS`, `INSTALASI`, `MAINTENANCE`, `TERMINASI`, `PEMELIHARAAN`).
 - Pertahankan label asli.
 - Pertahankan urutan asli.
 - Status dan tanggal harus muncul di posisi yang sesuai.
@@ -555,9 +580,9 @@ Halaman manajemen paket berada di `/dashboard/packages` (menu **Paket Internet**
 - Setiap `ServicePackage` memiliki `salesFee` (Rupiah per tiket instalasi `DONE`, default `0`).
 - Form tambah/edit paket memiliki input **Fee Sales (Rp)**; tabel dan card mobile menampilkan nilai fee per paket.
 - Migration awal mengisi `salesFee` paket lama mengikuti jadwal lama berdasarkan kecepatan: 15 Mbps = Rp35.000, 25 Mbps = Rp50.000, 40 Mbps = Rp70.000, 50 Mbps = Rp75.000, 60 Mbps = Rp80.000, 100 Mbps = Rp120.000, 200 Mbps = Rp150.000; kecepatan lain = Rp0.
-- Tiket `INSTALASI` menyimpan snapshot fee pada `Ticket.salesFeeSnapshot`: diisi dari `ServicePackage.salesFee` saat tiket dibuat dan diperbarui saat tiket `DONE`. Perubahan fee master setelah tiket `DONE` tidak mengubah snapshot historis; koreksi tiket `DONE` mempertahankan snapshot.
+- Tiket `INSTALASI` menyimpan snapshot fee pada `Ticket.salesFeeSnapshot`: diisi dari `ServicePackage.salesFee` saat tiket dibuat, diperbarui saat pengajuan/verifikasi selesai, dan **disinkronkan ulang ke seluruh tiket `INSTALASI` terkait** (berdasarkan `packageId` atau `packageName` legacy, termasuk yang sudah `DONE`) ketika `ServicePackage.salesFee` diubah. Migration sync/resync mengisi snapshot tiket lama. Karena itu perubahan fee master memengaruhi nilai laporan tiket terkait.
 - Laporan operasional menghitung fee sales per tiket dari snapshot tiket (`getSalesFeeForTicket`), lalu fallback ke `servicePackage.salesFee`, lalu jadwal lama hanya untuk tiket lama tanpa snapshot. Card **Nilai Fee Sales** di laporan tetap tampilan read-only.
-- Rekap per paket di laporan menampilkan **Beragam** pada kolom Fee per Tiket bila tiket dalam paket yang sama memiliki snapshot fee berbeda (mis. fee master berubah antar waktu).
+- Rekap per paket di laporan menampilkan **Beragam** pada kolom Fee per Tiket bila tiket dalam paket yang sama memiliki snapshot fee berbeda.
 
 ## ServiceItem / Layanan
 
@@ -633,18 +658,18 @@ Seluruh mekanisme pelaksanaan tiket menggunakan konsep **penugasan tiket oleh He
 - **Pencegahan konflik penugasan:** perubahan status/penugasan menggunakan transaksi database dan row lock agar tidak terjadi penugasan ganda yang tidak konsisten.
 - **Pemisahan pembuat dan pelaksana:** Data pembuat/pelapor tiket (`Ticket.createdById`) dan petugas pelaksana (`TicketAssignment.technicianId`) dicatat secara terpisah.
 
-## D. Pembuatan tiket TERMINASI dan INSTALASI oleh teknisi
+## D. Pembuatan tiket TERMINASI, INSTALASI, dan PEMELIHARAAN oleh teknisi
 
-Teknisi dengan role tambahan `SERPO` diperbolehkan membuat dan menerbitkan tiket `TERMINASI` dan/atau `INSTALASI` secara mandiri:
+Semua Teknisi diperbolehkan membuat dan menerbitkan tiket `TERMINASI`, `INSTALASI`, dan `PEMELIHARAAN` secara mandiri tanpa memerlukan role tambahan `SERPO`:
 
-1. Hanya Teknisi yang dipasangi role tambahan `SERPO` dan memiliki permission `tickets.create_termination` / `tickets.create_installation` yang boleh membuat tiket `TERMINASI` / `INSTALASI`.
-2. Teknisi hanya boleh membuat tiket jenis `TERMINASI` dan `INSTALASI` sesuai izinnya dan **tidak** otomatis mendapatkan hak membuat tiket jenis lainnya (`LAPORAN KHUSUS` atau `MAINTENANCE`).
+1. Role `TEKNISI` dapat membuat tiket jenis `TERMINASI`, `INSTALASI`, dan `PEMELIHARAAN`. Role tambahan `SERPO` tidak lagi menjadi syarat pembuatan tiket (hanya mengaktifkan card/kewajiban Aktivitas Instalasi pada tiket Instalasi yang ditangani teknisi ber-SERPO).
+2. Teknisi **tidak** otomatis mendapatkan hak membuat tiket jenis lain (`LAPORAN KHUSUS` atau `MAINTENANCE`); permintaan tersebut ditolak HTTP 403.
 3. Format formulir `TERMINASI` tetap mengikuti urutan field yang sudah ditetapkan pada Bagian 6.D: `AKTIVITAS`, `TIPE ODP`, `LOKASI ODP`, `AMBIL LOKASI REALTIME`, `TEKNISI`, `TGL`, `KETERANGAN`, dan transaksi penggunaan material dari inventaris.
 4. Akun teknisi pembuat dicatat sebagai pembuat/pelapor (`Ticket.createdById`).
-5. Tiket `TERMINASI` yang dibuat Teknisi ber-`SERPO` langsung berstatus `PROSES` dan memiliki `TicketAssignment` atas nama pembuat dengan status `DIAMBIL` (tanpa langkah Ambil Tiket), sehingga langsung melekat ke teknisi pembuat dan tampil di **Tiket Saya**.
-6. Tiket `TERMINASI` yang dibuat teknisi tetap terlihat oleh Helpdesk dan manajemen untuk pemantauan, dan Helpdesk menerima notifikasi in-app.
+5. Tiket yang dibuat Teknisi langsung berstatus `PROSES` dan memiliki `TicketAssignment` atas nama pembuat dengan status `DIAMBIL` (tanpa langkah Ambil Tiket), sehingga langsung melekat ke teknisi pembuat dan tampil di **Tiket Saya**.
+6. Tiket yang dibuat teknisi tetap terlihat oleh Helpdesk dan manajemen untuk pemantauan, dan Helpdesk menerima notifikasi in-app.
 7. Semua aktivitas pembuatan dan pengelolaan tiket tercatat di `TicketActivity` dan `AuditLog` (`TIKET_DIBUAT` dengan status tujuan `PROSES`; tidak ada aktivitas `TIKET_DIAMBIL`).
-8. Backend/API wajib memvalidasi role tambahan, permission, dan jenis tiket; Teknisi tanpa `SERPO` atau permintaan pembuatan tiket selain `TERMINASI`/`INSTALASI` yang diizinkan wajib ditolak dengan status HTTP 403.
+8. Backend/API wajib memvalidasi role dan jenis tiket; permintaan pembuatan tiket selain `TERMINASI`/`INSTALASI`/`PEMELIHARAAN` oleh Teknisi wajib ditolak dengan HTTP 403.
 
 ## E. Struktur pelaksanaan teknisi (TicketAssignment)
 
@@ -655,7 +680,7 @@ Satu tiket memiliki satu petugas pelaksana utama dari penugasan Helpdesk saat pe
 Informasi pada `TicketAssignment`:
 - Tiket (`ticketId`).
 - Teknisi (`technicianId`).
-- Pemberi tugas awal (`assignedById`, berisi Helpdesk pembuat, atau `null` untuk penugasan otomatis pembuat SERPO).
+- Pemberi tugas awal (`assignedById`, berisi Helpdesk pembuat, atau `null` untuk penugasan otomatis pembuat tiket oleh Teknisi).
 - Status (`status` dari enum `AssignmentStatus`).
 - Waktu tercatat (`assignedAt`).
 - Waktu diambil (`acceptedAt`).
@@ -663,7 +688,7 @@ Informasi pada `TicketAssignment`:
 - Catatan (`notes`).
 
 Status pada enum `AssignmentStatus` di database:
-- `DIAMBIL`: status penugasan aktif petugas (dibuat saat Helpdesk menugaskan petugas pada create, saat Tambah Teknisi/BARU diaktifkan, atau saat handover). `assignedById` berisi Helpdesk pemberi tugas atau `null` untuk penugasan otomatis pembuat tiket SERPO.
+- `DIAMBIL`: status penugasan aktif petugas (dibuat saat Helpdesk menugaskan petugas pada create, saat Tambah Teknisi/BARU diaktifkan, atau saat handover). `assignedById` berisi Helpdesk pemberi tugas atau `null` untuk penugasan otomatis pembuat tiket oleh Teknisi.
 - `SELESAI`: status ketika pelaksanaan teknisi pada tiket selesai (`DONE`).
 - `DIBATALKAN`: status bila keikutsertaan teknisi pada tiket dibatalkan (termasuk petugas asal saat handover).
 - `DITUGASKAN`: nilai enum warisan untuk penugasan tertunda; alur baru langsung memakai `DIAMBIL`.
@@ -672,7 +697,7 @@ Status pada enum `AssignmentStatus` di database:
 
 ## E1. Handover Ticket (Serah Terima Tiket)
 
-- Fitur serah terima tiket antarpetugas tersedia saat tiket berstatus `PROSES`, termasuk untuk pergantian shift.
+- Fitur serah terima tiket antarpetugas tersedia saat tiket berstatus `PROSES` atau `DITOLAK`, termasuk untuk pergantian shift.
 - Hanya petugas dengan role `TEKNISI`, `NOC`, atau `HELPDESK` yang sedang aktif menangani tiket (`TicketAssignment.status = DIAMBIL`) yang dapat melakukan handover.
 - Petugas tujuan wajib aktif dan memiliki izin `tickets.take`:
   - Dari **Teknisi**: tujuan hanya petugas berrole `TEKNISI` (handover antar teknisi).
@@ -811,7 +836,9 @@ Jika ada koreksi setelah tiket DONE, gunakan transaksi pembalik atau penyesuaian
 - Foto diambil dari halaman detail tiket melalui kamera langsung (berframe, jam, koordinat, dan nomor tiket).
 - Kategori foto:
   - Tiket umum (`LAPORAN_KHUSUS`, `TERMINASI`, `INSTALASI` selain Instalasi Baru): `BUKTI` (**Foto Bukti**), opsional, maksimal 3.
-  - Tiket `MAINTENANCE` dan `INSTALASI` dengan layanan **Instalasi Baru**: hanya kategori `RUMAH_CUSTOMER` (**Foto Rumah Customer**) dan `PENDUKUNG` (**Foto Pendukung**). Keduanya **wajib** ada sebelum tiket dapat diselesaikan (`PROSES` → `DONE`); backend menolak penyelesaian dengan HTTP 409 bila salah satu belum ada.
+  - Tiket `MAINTENANCE` dan `INSTALASI` dengan layanan **Instalasi Baru**: hanya kategori `RUMAH_CUSTOMER` (**Foto Rumah Customer**) dan `PENDUKUNG` (**Foto Pendukung**). Keduanya **wajib** ada sebelum tiket dapat diajukan selesai (`PROSES` → `MENUNGGU_VERIFIKASI`); backend menolak pengajuan dengan HTTP 409 bila salah satu belum ada.
+  - Tiket `PEMELIHARAAN`: `SEBELUM` (**Foto Sebelum**) dan `SESUDAH` (**Foto Sesudah**) wajib ada sebelum diajukan selesai; `PENDUKUNG` (**Foto Pendukung**) opsional. Total tetap maksimal 3 foto.
+- Upload foto tiket mendukung kamera langsung, pilih file, dan galeri; foto NOC juga mendukung kamera langsung dengan watermark logo Permata, waktu WIB, dan koordinat GPS.
 - **Foto Rumah Customer** disimpan ke data pelanggan (`Customer.housePhotoPath`, `housePhotoMimeType`, `housePhotoUpdatedAt`) bersamaan dengan `longitude`, `latitude`, dan `mapUrl` dari koordinat foto. Untuk `INSTALASI` Baru (pelanggan baru dibuat saat tiket `DONE`), data foto dan koordinat tersebut disalin ke pelanggan yang baru dibuat.
 - Foto Rumah Customer dapat dilihat pada **Detail Pelanggan** melalui endpoint file terautentikasi. Jika foto tersebut dihapus dari tiket, data pelanggan memakai foto rumah terbaru lain pada tiket yang sama atau dikosongkan agar tidak menunjuk file yang sudah terhapus.
 - Foto Rumah Customer dan Foto Pendukung tetap tercatat pada `TicketEvidence` dengan `category`, `latitude`, `longitude`, `mapUrl`, dan terhubung ke `TicketActivity` serta `AuditLog`.
@@ -829,7 +856,20 @@ Ketika tiket baru diterbitkan (status `BARU`):
 - Notifikasi memuat informasi tiket.
 - Teknisi dapat membuka detail tiket dari notifikasi untuk meninjau tiket yang ditugaskan.
 - Petugas (Teknisi/NOC/Helpdesk) yang ditugaskan oleh Helpdesk saat tiket dibuat menerima notifikasi in-app `Ditugaskan ke Tiket`.
-- Khusus ketika tiket `TERMINASI`/`INSTALASI` dibuat secara mandiri oleh teknisi ber-`SERPO`, Helpdesk juga mendapatkan notifikasi in-app (`Tiket Terminasi Dibuat` / `Tiket Instalasi Dibuat`) agar dapat memantau tiket tersebut.
+- Semua tiket yang dibuat mandiri oleh Teknisi (`TERMINASI`/`INSTALASI`/`PEMELIHARAAN`) mengirim notifikasi in-app ke Helpdesk (`Tiket Terminasi Dibuat` / `Tiket Instalasi Dibuat` / `Tiket Pemeliharaan Dibuat`) agar dapat memantau tiket tersebut.
+
+## Notifikasi verifikasi, pembatalan, dan tiket terlambat
+
+- Pengajuan selesai (`MENUNGGU_VERIFIKASI`) memberi notifikasi ke Helpdesk/Super Admin; verifikasi (`DONE`) memberi notifikasi ke petugas terkait; penolakan verifikasi (`DITOLAK`) mengirim alasan penolakan ke Teknisi yang ditugaskan.
+- Pembatalan tiket (`DIBATALKAN`) memberi notifikasi ke petugas yang ditugaskan.
+- Pemeriksaan tiket terlambat mengirim notifikasi in-app + Web Push ke HELPDESK dan SUPER ADMIN untuk tiket `BARU`/`PROSES`/`DITOLAK` yang melewati ambang perhatian. Pemeriksaan dipicu otomatis saat dashboard dibuka, dibatasi maksimal sekali per 5 menit, dan deduplikasi per tiket + jenis keterlambatan.
+- Notifikasi penting juga dikirim sebagai Web Push melalui `PushSubscription` (VAPID key server-side, service worker `/sw.js`), dengan pengaturan aktif/nonaktif di halaman Profil. Kegagalan Web Push tidak menggagalkan aksi utama.
+- Event Web Push dari aksi transaksional diantrikan selama transaksi database dan baru dikirim setelah transaksi commit agar tidak ada push hantu saat rollback.
+- Pengiriman push melakukan retry terbatas untuk kegagalan sementara (5xx/429/jaringan), menghapus subscription kedaluwarsa (404/410), dan service worker menangani `pushsubscriptionchange` untuk mendaftarkan ulang subscription. Kartu Profil hanya menampilkan status aktif bila server benar-benar menyimpan endpoint perangkat dan kunci VAPID masih cocok; perubahan kunci VAPID membuat subscription lama dibuat ulang.
+- Deduplikasi notifikasi tiket tidak hanya memakai `title`; pengajuan verifikasi ulang setelah `DITOLAK` dan handover berulang tetap mengirim notifikasi baru.
+- Push NOC mengarah ke detail kegiatan `/dashboard/noc-form/{activityId}`.
+- Saat logout, subscription push perangkat tersebut dilepas dari server dan browser agar notifikasi akun lama tidak tetap masuk di perangkat bersama.
+- Presence online: login mengisi `lastLoginAt`, heartbeat setiap 30 detik memperbarui sesi `UserPresenceSession` per perangkat/browser (`clientId`) beserta `lastSeenAt`/`activePath`/`isOnline`, dan logout hanya melepas sesi perangkat tersebut; pengguna tetap ONLINE selama masih ada perangkat lain yang aktif dan dianggap offline bila heartbeat terakhir semua sesi > 90 detik. Status online ditampilkan pada widget pengguna online tanpa membocorkan email/password/session.
 
 ## Notifikasi penugasan tiket dan progres
 
@@ -859,8 +899,8 @@ Ketika tiket DONE:
 Broadcast keluar berjalan melalui service lokal `ops-notifier` (`POST /send`; klien mendeteksi mode dari `GET /status`) dengan template pesan terpisah per channel dan routing `channel` eksplisit (`"telegram"` / `"whatsapp"` / `"both"`):
 - **Mode Telegram** (`status: telegram_only`): 5 event inti — **Tiket Baru, Tiket Diambil, Serah Terima Tiket, Tiket Selesai, dan Tiket Dihapus** — dikirim dengan `channel:"telegram"` memakai template `buildTicketTelegramMessage`. Tiket Baru menyertakan tombol inline **Lihat Tiket** ke `${APP_BASE_URL}/dashboard/tickets/{ticketId}` dan dapat routing ke topic opsional via `TELEGRAM_TOPIC_TIKET_BARU`, `TELEGRAM_TOPIC_AKTIVITAS_TEKNISI` (Tiket Diambil/Serah Terima/Tiket Selesai), dan `TELEGRAM_TOPIC_AUDIT_HAPUS` (Tiket Dihapus); jika kosong dikirim ke chat utama.
 - **Mode WhatsApp** (`status: connected`/`connecting`/`needs_qr`/`logged_out`):
-  - **Tiket Baru** dikirim sebagai **dua request terpisah**: (1) `channel:"telegram"` dengan template `buildTicketTelegramMessage` + `threadId` + tombol Lihat Tiket; (2) `channel:"whatsapp"` dengan template `buildTicketWhatsAppMessage` **per jenis tiket** (Maintenance, Instalasi, Laporan Khusus, Terminasi), memakai formatting WhatsApp (`*tebal*`, `_miring_`), memuat informasi tiket yang relevan (pelanggan, kategori tiket, kategori layanan/kendala, kategori gangguan khusus Maintenance, paket/paket tujuan, sales khusus Instalasi, aktivitas/jalur & ODP khusus Terminasi, teknisi, pembuat, waktu pembuatan WIB, status) serta **Link Tiket** ke detail tiket, tanpa `threadId`/`button`.
-  - **Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus** dikirim **hanya** dengan `channel:"telegram"` (template Telegram + `threadId`); tidak ada request `channel:"whatsapp"` untuk event tersebut.
+  - **Tiket Baru** dikirim sebagai **dua request terpisah**: (1) `channel:"telegram"` dengan template `buildTicketTelegramMessage` + `threadId` + tombol Lihat Tiket; (2) `channel:"whatsapp"` dengan template `buildTicketWhatsAppMessage` **per jenis tiket** (Maintenance, Instalasi, Laporan Khusus, Terminasi, Pemeliharaan), memakai formatting WhatsApp (`*tebal*`, `_miring_`), memuat informasi tiket yang relevan (pelanggan, kategori tiket, kategori layanan/kendala, kategori gangguan khusus Maintenance, paket/paket tujuan, sales khusus Instalasi, aktivitas/jalur & ODP khusus Terminasi, detail khusus Pemeliharaan, teknisi, pembuat, waktu pembuatan WIB, status) serta **Link Tiket** ke detail tiket, tanpa `threadId`/`button`.
+  - Event verifikasi (`Tiket Diverifikasi`, `Verifikasi Tiket Ditolak`, `Pengajuan Verifikasi Tiket`) saat ini dikirim melalui Telegram; event lain (`Tiket Diambil, Serah Terima Tiket, Tiket Selesai, Tiket Dihapus`) juga dikirim **hanya** dengan `channel:"telegram"` (template Telegram + `threadId`). Hanya event **Tiket Baru** yang dikirim ke WhatsApp pada mode WhatsApp.
   - Kegagalan salah satu channel dicatat ke console dan tidak menggagalkan channel lain maupun aksi tiket utama. Tidak ada lagi asumsi mode WhatsApp hanya mengirim satu request/mirror Tiket Baru.
 
 Aksi lain (edit tiket, catatan, material, foto bukti, koreksi catatan) tetap tercatat di riwayat aktivitas tiket dan audit log tanpa broadcast agar chat tidak menumpuk. Konfigurasi server-side: `OPS_NOTIFIER_URL`, `OPS_NOTIFIER_API_TOKEN`, `OPS_NOTIFIER_SEND_TIMEOUT_MS` (nama lama `WA_NOTIFIER_*` tetap didukung sebagai fallback); token tidak boleh memakai prefix `NEXT_PUBLIC_`, dan kegagalan pengiriman tidak boleh menggagalkan aksi tiket utama. Klien menangani kontrak `docs/API.md` v1.4 termasuk routing `channel` eksplisit, error `telegram_disabled` (HTTP 503 fallback `disabled`), multi-target WhatsApp `results[]`, HTTP `207 partial`, `whatsapp_disconnected`, `invalid_request`, dan field `telegram` mirror untuk channel `both`.
@@ -891,8 +931,8 @@ Data tiket DONE dapat dimasukkan ke rekap operasional bulanan.
 
 ## Fee Sales pada Laporan Operasional
 
-- Fee sales tiket instalasi diambil dari snapshot `Ticket.salesFeeSnapshot` yang disimpan saat tiket dibuat dan diperbarui saat tiket `DONE`.
-- Perubahan `ServicePackage.salesFee` setelah tiket `DONE` tidak mengubah nilai historis laporan.
+- Fee sales tiket instalasi diambil dari snapshot `Ticket.salesFeeSnapshot` yang disimpan saat tiket dibuat dan diperbarui saat tiket diajukan/diverifikasi selesai.
+- Perubahan `ServicePackage.salesFee` juga menyinkronkan `salesFeeSnapshot` semua tiket `INSTALASI` terkait, termasuk tiket `DONE`, sehingga nilai laporan historis mengikuti fee master terbaru.
 - Total Fee Sales, Rekap per Sales, Rekap per Paket, dan Total Fee pada laporan memakai nilai snapshot tersebut.
 - Card **Nilai Fee Sales** tetap read-only seperti sebelumnya.
 - Sumber pengaturan nilai fee berada di menu **Layanan & Jaringan → Paket Internet** (`/dashboard/packages`).
@@ -956,8 +996,11 @@ Gunakan:
 Audit log dan riwayat tiket wajib mencatat:
 - Pembuatan tiket (termasuk tiket `TERMINASI` yang dibuat mandiri oleh teknisi beserta pembuatnya).
 - Penugasan tiket oleh Helpdesk saat create (assignee Teknisi/NOC/Helpdesk) beserta waktu penugasan.
+- Alur verifikasi tiket (`MENUNGGU_VERIFIKASI`, `DITOLAK`, `DONE`) dan pembatalan tiket (`DIBATALKAN`) beserta alasan, audit, notifikasi, dan retur stok otomatis.
+- Jenis tiket `PEMELIHARAAN`, master Objek Pemeliharaan, dokumentasi foto Sebelum/Sesudah, dan integrasi ke laporan/rekap.
+- Push notification PWA/Web Push dan presence online pengguna.
 - Penambahan teknisi tambahan pada tiket dan handover.
-- Perubahan status tiket (`BARU` → `PROSES` → `DONE`).
+- Perubahan status tiket (`BARU` → `PROSES` → `MENUNGGU_VERIFIKASI` → `DONE`, `DITOLAK`, `DIBATALKAN`).
 - Perubahan data.
 - Perubahan pengguna.
 - Perubahan role.
@@ -1056,8 +1099,8 @@ Isi grup:
   Performa Teknisi (SUPER ADMIN, DIREKTUR KEUANGAN, DIREKTUR OPERASIONAL, HELPDESK, KEPALA TEKNISI).
 - NOC: Performa NOC (SUPER ADMIN), Aktivitas (SUPER ADMIN dan NOC).
 - PELANGGAN & WILAYAH: Data Pelanggan, Reseller, Area.
-- LAYANAN & JARINGAN: Paket Internet, Layanan, Tipe ODP.
-- PETA JARINGAN: Peta Jaringan (SUPER ADMIN).
+- LAYANAN & JARINGAN: Paket Internet, Layanan, Tipe ODP, Objek Pemeliharaan (khusus SUPER ADMIN).
+- PETA JARINGAN: Peta Jaringan (SUPER ADMIN, KEPALA TEKNISI, dan NOC untuk melihat; pengelolaan khusus SUPER ADMIN).
 - INVENTORY: Material & Stok dengan submenu Data Material & Stok, Kategori Material,
   Satuan Material, Gudang Stock, Mutasi & Riwayat.
 - LAPORAN: Laporan Operasional, Laporan Material, Laporan Persediaan Material, Rekap Periode, Omset.
@@ -1080,7 +1123,7 @@ Urutan menu per role (tampilan aktual mengikuti pengaturan menu sidebar per role
   Laporan (Operasional, Rekap Periode, Omset).
 - HELPDESK: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) →
   Pelanggan & Wilayah → Layanan & Jaringan → Laporan (Rekap Periode).
-- NOC: Ringkasan → Tiket (Manajemen, Performa Tiket) → NOC (Aktivitas).
+- NOC: Ringkasan → Tiket (Manajemen, Performa Tiket) → NOC (Aktivitas) → Peta Jaringan.
 - TEKNISI: Ringkasan → Tiket (Manajemen, Performa Tiket) → Material
   (Data Material & Stok, Gudang Stock, Mutasi & Riwayat; read-only).
 - KEPALA TEKNISI: Ringkasan → Tiket (Manajemen, Performa Tiket, Performa Teknisi) → Peta Jaringan.
@@ -1187,14 +1230,17 @@ Semua statistik wajib berasal dari database, bukan angka contoh hardcoded.
 
 ### Performa NOC
 
-Menu **Performa NOC** (`/dashboard/noc-performance`) menggabungkan performa **Aktivitas/Kegiatan NOC** dan **performa tiket milik NOC** untuk pemantauan (default: SUPER ADMIN):
+Menu **Performa NOC** (`/dashboard/noc-performance`) mengukur performa **Aktivitas/Kegiatan NOC** untuk pemantauan (default: SUPER ADMIN):
 - Filter periode: 7 hari, 30 hari, 90 hari, dan bulan ini.
-- Ringkasan aktivitas: NOC aktif, kegiatan, kegiatan selesai/berlangsung, tingkat penyelesaian, pekerjaan tercatat, rata-rata pekerjaan per kegiatan, pekerjaan bercatatan.
-- Ringkasan performa tiket NOC (dari `TicketAssignment` akun ber-role NOC, penugasan `DIBATALKAN` diabaikan): tiket ditangani, tiket selesai, sedang dikerjakan, rata-rata pengerjaan (`acceptedAt`–`completedAt`), dan tingkat penyelesaian.
-- Grafik tren kegiatan/pekerjaan dan tren tiket NOC ditangani vs selesai, serta distribusi status kegiatan dan jenis tiket NOC.
-- Tabel **Kinerja per NOC** (aktivitas) dan **Kinerja Tiket per NOC** (tiket ditangani, selesai, aktif, rata-rata pengerjaan, tingkat penyelesaian).
+- Ringkasan aktivitas: NOC aktif, NOC yang melaporkan, kegiatan, kegiatan selesai/berlangsung, tingkat penyelesaian, pekerjaan tercatat, rata-rata pekerjaan per kegiatan, dan pekerjaan bercatatan revisi.
+- Grafik tren kegiatan/pekerjaan dan distribusi status kegiatan.
+- Tabel **Kinerja per NOC** (jumlah kegiatan, aktif, selesai, tingkat penyelesaian, pekerjaan, rata-rata pekerjaan/kegiatan, revisi, tanggal kegiatan terakhir).
 - Daftar kegiatan berlangsung dan pekerjaan terbaru.
-- Export Excel memuat ringkasan aktivitas, ringkasan performa tiket NOC, kinerja per NOC, dan kinerja tiket per NOC.
+- Export Excel memuat ringkasan aktivitas, kinerja per NOC, kegiatan berlangsung, dan pekerjaan terbaru.
+- Metrik tiket dihapus dari Performa NOC karena NOC tidak menangani tiket; fokus metrik pada Aktivitas NOC.
+- Status kegiatan `SELESAI` hanya dapat dipilih setelah minimal 1 pekerjaan dicatat pada kegiatan tersebut.
+- Validasi konten NOC menolak teks kosong/pengisi contoh (mis. "test", "asdf", "oke") pada judul, lokasi, uraian, perangkat, dan field laporan agar data kegiatan bermakna.
+- Form/detail NOC mendukung pencarian IP/VLAN ke data jaringan, upload foto/galeri dengan kamera langsung + watermark logo Permata, jam WIB, dan koordinat GPS, serta konfirmasi sebelum menghapus foto. NOC juga memiliki akses melihat peta jaringan.
 
 ### Performa Teknisi
 
@@ -1465,8 +1511,10 @@ Setiap fitur wajib diuji pada:
 - Setelah ditugaskan, status tiket `PROSES` dan nama petugas serta waktu penugasan tercatat.
 - NOC dapat melakukan handover hanya kepada Teknisi; Teknisi hanya dapat melakukan handover kepada Teknisi lain; Helpdesk dapat melakukan handover kepada Helpdesk lain atau Teknisi.
 - Penambahan teknisi lain berjalan melalui mekanisme terpisah dengan pencatatan di `TicketActivity` dan `AuditLog`.
-- Teknisi dapat membuat tiket `TERMINASI` dan `INSTALASI` apabila memiliki role tambahan `SERPO` dan permission terkait (tanpa `SERPO` ditolak HTTP 403; jenis `LAPORAN KHUSUS` dan `MAINTENANCE` tetap ditolak HTTP 403), tiket langsung berstatus `PROSES` dengan assignment `DIAMBIL` ke pembuat (tanpa Ambil Tiket), pembuat tercatat di `createdById`, dan Helpdesk mendapat notifikasi in-app.
-- Tiket selesai menjadi `DONE`.
+- Teknisi dapat membuat tiket `TERMINASI`, `INSTALASI`, dan `PEMELIHARAAN` tanpa role tambahan; tiket langsung berstatus `PROSES` dengan assignment `DIAMBIL` ke pembuat (tanpa Ambil Tiket), pembuat tercatat di `createdById`, dan Helpdesk mendapat notifikasi in-app. Jenis `LAPORAN KHUSUS` dan `MAINTENANCE` tetap ditolak HTTP 403 untuk Teknisi.
+- Penyelesaian tiket melalui verifikasi: petugas mengajukan `MENUNGGU_VERIFIKASI`, Helpdesk/Super Admin dengan `tickets.verify` memverifikasi (`DONE`) atau menolak (`DITOLAK` dengan alasan wajib); tiket `DITOLAK` dapat diperbaiki dan diajukan ulang.
+- Tiket non-`DONE` dapat dibatalkan Helpdesk/Super Admin dengan alasan wajib menjadi `DIBATALKAN`; stok yang sudah terlanjur dikurangi diretur otomatis secara idempoten.
+- Tiket selesai menjadi `DONE` setelah diverifikasi.
 - Seluruh riwayat pembuatan, pengambilan, penambahan teknisi lain, dan perubahan status tercatat di `TicketActivity` dan `AuditLog`.
 - Notifikasi in-app terkirim ke penerima yang benar.
 

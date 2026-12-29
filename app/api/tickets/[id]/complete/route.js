@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getRequestMeta } from "@/lib/audit";
 import {
   handleApiError,
@@ -61,6 +62,7 @@ export async function POST(request, context) {
       meta: getRequestMeta(request),
     });
     revalidateReportPages();
+    revalidatePath(`/dashboard/tickets/${parsedId.data}`);
 
     return NextResponse.json({
       success: true,

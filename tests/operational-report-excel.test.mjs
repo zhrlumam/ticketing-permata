@@ -34,6 +34,7 @@ function buildFixtureReport() {
       packages: [
         { name: "Paket 15 Mbps", count: 2, fee: 35000, totalFee: 70000 },
         { name: "Paket 100 Mbps", count: 1, fee: 120000, totalFee: 120000 },
+        { name: "Paket Tanpa Fee", count: 1, fee: null, totalFee: 0 },
       ],
       packageTotal: 5,
       packageTotalFee: 425000,
@@ -220,12 +221,23 @@ test("export operasional memisahkan jenis laporan ke worksheet masing-masing", a
   assert.ok(gangguanValues.includes("Mitra Mitra Satu"));
   assert.ok(gangguanValues.includes("Kategori Gangguan"));
 
+  // Fee null pada paket ditulis "-" seperti tampilan UI, bukan 0.
+  const noFeeRow = sheetRows(instalasi).find((row) =>
+    row.map(String).includes("Paket Tanpa Fee")
+  );
+  assert.ok(noFeeRow);
+  assert.equal(noFeeRow[3], "-");
+
   const pemeliharaan = loaded.getWorksheet("Pemeliharaan");
   const pemeliharaanValues = sheetRows(pemeliharaan).flat().filter(Boolean).map(String);
   assert.ok(pemeliharaanValues.includes("Jenis Pekerjaan"));
   assert.ok(pemeliharaanValues.includes("Preventive Maintenance"));
   assert.ok(pemeliharaanValues.includes("Nama / ID Objek"));
   assert.ok(pemeliharaanValues.includes("ODP-BRT-01"));
+  assert.ok(pemeliharaanValues.includes("Lokasi"));
+  assert.ok(pemeliharaanValues.includes("Area Barat"));
+  assert.ok(pemeliharaanValues.includes("Prioritas"));
+  assert.ok(pemeliharaanValues.includes("Normal"));
 
   const terminasi = loaded.getWorksheet("Terminasi");
   const terminasiValues = sheetRows(terminasi).flat().filter(Boolean).map(String);

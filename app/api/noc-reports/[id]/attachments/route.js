@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getRequestMeta } from "@/lib/audit";
 import { handleApiError, validationErrorResponse } from "@/lib/api-response";
-import { saveNocReportAttachment } from "@/lib/noc-report-service";
+import {
+  MAX_NOC_ATTACHMENT_SIZE,
+  saveNocReportAttachment,
+} from "@/lib/noc-report-service";
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { uuidParamSchema } from "@/lib/validations/user";
@@ -37,6 +40,13 @@ export async function POST(request, context) {
   if (!file || typeof file.arrayBuffer !== "function") {
     return NextResponse.json(
       { success: false, message: "File gambar wajib dipilih." },
+      { status: 400 }
+    );
+  }
+
+  if (file.size > MAX_NOC_ATTACHMENT_SIZE) {
+    return NextResponse.json(
+      { success: false, message: "Ukuran gambar maksimal 10 MB." },
       { status: 400 }
     );
   }

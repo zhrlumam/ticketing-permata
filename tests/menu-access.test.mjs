@@ -69,10 +69,11 @@ describe("matriks akses menu per role", () => {
     ]);
   });
 
-  it("NOC tidak melihat performa teknisi atau manajemen pengguna", () => {
+  it("NOC tidak melihat performa teknisi atau manajemen pengguna, tetapi dapat melihat peta jaringan", () => {
     const hrefs = menuSet(ROLES.NOC);
     assert.deepEqual(sorted(hrefs), [
       "/dashboard",
+      "/dashboard/network-map",
       "/dashboard/noc-form",
       "/dashboard/performance",
       "/dashboard/tickets",

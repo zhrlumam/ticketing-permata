@@ -6,7 +6,7 @@ import {
   getResellerMaterialSummary,
   listMaterialUsageReport,
 } from "@/lib/material-report-service";
-import { requirePermission } from "@/lib/permissions";
+import { requirePermission, hasPermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import {
   getCurrentPeriodKey,
@@ -25,10 +25,11 @@ function firstValue(value) {
 }
 
 async function MaterialUsageReportContent({ searchParams }) {
-  await requirePermission(
+  const user = await requirePermission(
     PERMISSIONS.REPORTS_MATERIAL_VIEW,
     "reports-material"
   );
+  const canExport = hasPermission(user, PERMISSIONS.REPORTS_MATERIAL_EXPORT);
 
   const params = await searchParams;
   const requestedPeriod = firstValue(params?.period);
@@ -60,6 +61,7 @@ async function MaterialUsageReportContent({ searchParams }) {
       resellerSummary={resellerSummary}
       periodLabel={getPeriodLabel(periodKey)}
       periodOptions={periodOptions}
+      canExport={canExport}
     />
   );
 }

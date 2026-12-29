@@ -147,6 +147,7 @@ model User {
   materialUsageRecords  TicketMaterialUsage[] @relation("TicketMaterialUsageCreator")
   processedMaterialReturns TicketMaterialReturn[] @relation("TicketMaterialReturnProcessor")
   ticketEvidences       TicketEvidence[]
+  presenceSessions      UserPresenceSession[]
   networkRoutes         NetworkRoute[]
   networkFiles          NetworkFile[]
   networkPoints         NetworkPoint[]
@@ -381,6 +382,23 @@ model MaintenanceObject {
   updatedAt DateTime @updatedAt
 }
 
+// Sesi presence per perangkat/browser agar logout atau heartbeat dari satu
+// perangkat tidak menimpa status online perangkat lain milik pengguna sama.
+model UserPresenceSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  clientId   String
+  activePath String?
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId])
+  @@index([userId, lastSeenAt])
+}
+
 model PushSubscription {
   id         String   @id @default(uuid()) @db.Uuid
   userId     String   @db.Uuid
@@ -602,6 +620,7 @@ model TicketPemeliharaan {
   prioritas          String?  @default("NORMAL")
   keteranganTambahan String?
   catatanHasil       String?
+  mapUrl             String?
   longitude          Decimal? @db.Decimal(10, 7)
   latitude           Decimal? @db.Decimal(10, 7)
 
@@ -1142,7 +1161,7 @@ model NetworkRoute {
   isActive    Boolean  @default(true)
 
   createdById String   @db.Uuid
-  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1170,7 +1189,7 @@ model NetworkFile {
   isActive  Boolean  @default(true)
 
   uploadedById String @db.Uuid
-  uploadedBy   User   @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  uploadedBy   User   @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1197,7 +1216,7 @@ model NetworkPoint {
   isActive Boolean @default(true)
 
   createdById String @db.Uuid
-  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1221,7 +1240,7 @@ model NocActivity {
   status       String   @default("BERLANGSUNG") @db.VarChar(20)
 
   createdById String @db.Uuid
-  createdBy   User   @relation("NocActivityCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdBy   User   @relation("NocActivityCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
   reports NocDailyReport[]
 
@@ -1244,7 +1263,7 @@ model NocDailyReport {
   activity   NocActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
   createdById String @db.Uuid
-  createdBy   User   @relation("NocDailyReportCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdBy   User   @relation("NocDailyReportCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
   attachments NocReportAttachment[]
 

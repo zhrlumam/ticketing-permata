@@ -316,6 +316,7 @@ export function MaterialUsageReport({
   resellerSummary,
   periodLabel,
   periodOptions,
+  canExport = false,
 }) {
   const { items, pagination, periodKey, type, search, source } = data;
   const exportHref = buildExportHref({ periodKey, type, search, source });
@@ -327,15 +328,17 @@ export function MaterialUsageReport({
         title="Laporan Penggunaan Material"
         description={`Periode operasional: ${periodLabel}. Data berasal dari pemakaian material pada tiket.`}
         actions={
-          <a
-            href={exportHref}
-            className={cn(
-              buttonVariants({ variant: "default", size: "default" })
-            )}
-          >
-            <Download className="size-4" />
-            Export Excel
-          </a>
+          canExport ? (
+            <a
+              href={exportHref}
+              className={cn(
+                buttonVariants({ variant: "default", size: "default" })
+              )}
+            >
+              <Download className="size-4" />
+              Export Excel
+            </a>
+          ) : null
         }
       />
 

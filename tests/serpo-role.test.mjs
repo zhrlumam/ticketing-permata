@@ -105,7 +105,7 @@ async function createTempUser({ roleId, suffix, additionalRoleIds = [] }) {
   return user;
 }
 
-test("definisi RBAC: SERPO role tambahan dengan izin khusus Terminasi dan Instalasi", () => {
+test("definisi RBAC: semua Teknisi dapat membuat tiket operasional & SERPO mengaktifkan Aktivitas Instalasi", () => {
   assert.ok(ROLE_PERMISSIONS_MAP[ROLES.SERPO]);
   assert.deepEqual(ROLE_PERMISSIONS_MAP[ROLES.SERPO], [
     PERMISSIONS.TICKETS_CREATE_TERMINATION,
@@ -147,32 +147,39 @@ test("definisi RBAC: SERPO role tambahan dengan izin khusus Terminasi dan Instal
   assert.equal(isSerpoTechnician(serpoTechUser), true);
   assert.equal(canTechnicianCreateTicketType(serpoTechUser, "TERMINASI"), true);
   assert.equal(canTechnicianCreateTicketType(serpoTechUser, "INSTALASI"), true);
+  assert.equal(
+    canTechnicianCreateTicketType(serpoTechUser, "PEMELIHARAAN"),
+    true
+  );
   assert.equal(canTechnicianCreateTicketType(serpoTechUser, "MAINTENANCE"), false);
   assert.equal(canTechnicianCreateTicketType(serpoTechUser, "LAPORAN_KHUSUS"), false);
   assert.deepEqual(getTechnicianCreatableTicketTypes(serpoTechUser), [
     "INSTALASI",
     "TERMINASI",
+    "PEMELIHARAAN",
   ]);
 
-  const installationOnly = {
-    ...serpoTechUser,
-    permissions: [PERMISSIONS.TICKETS_CREATE_INSTALLATION],
+  const plainTechnician = {
+    roleName: ROLES.TEKNISI,
+    permissions: [...ROLE_PERMISSIONS_MAP[ROLES.TEKNISI]],
+    additionalRoles: [],
   };
-  assert.equal(canTechnicianCreateTicketType(installationOnly, "INSTALASI"), true);
-  assert.equal(canTechnicianCreateTicketType(installationOnly, "TERMINASI"), false);
-  assert.deepEqual(getTechnicianCreatableTicketTypes(installationOnly), [
+  assert.equal(isSerpoTechnician(plainTechnician), false);
+  assert.equal(canTechnicianCreateTicketType(plainTechnician, "TERMINASI"), true);
+  assert.equal(canTechnicianCreateTicketType(plainTechnician, "INSTALASI"), true);
+  assert.equal(
+    canTechnicianCreateTicketType(plainTechnician, "PEMELIHARAAN"),
+    true
+  );
+  assert.deepEqual(getTechnicianCreatableTicketTypes(plainTechnician), [
     "INSTALASI",
-  ]);
-
-  const terminationOnly = {
-    ...serpoTechUser,
-    permissions: [PERMISSIONS.TICKETS_CREATE_TERMINATION],
-  };
-  assert.equal(canTechnicianCreateTicketType(terminationOnly, "INSTALASI"), false);
-  assert.equal(canTechnicianCreateTicketType(terminationOnly, "TERMINASI"), true);
-  assert.deepEqual(getTechnicianCreatableTicketTypes(terminationOnly), [
     "TERMINASI",
+    "PEMELIHARAAN",
   ]);
+  assert.equal(
+    canTechnicianCreateTicketType({ roleName: ROLES.HELPDESK }, "INSTALASI"),
+    false
+  );
 
   assert.equal(
     isSerpoTechnician({
@@ -398,7 +405,7 @@ test("user TEKNISI dapat dipasang/dilepas role tambahan SERPO saja", async (t) =
   });
 });
 
-test("hanya Teknisi ber-SERPO yang dapat membuat TERMINASI dan tiket langsung melekat", async (t) => {
+test("semua Teknisi dapat membuat tiket operasional dan tiket langsung melekat", async (t) => {
   const previousDisabled = process.env.OPS_NOTIFIER_DISABLED;
   process.env.OPS_NOTIFIER_DISABLED = "true";
 
@@ -479,56 +486,52 @@ test("hanya Teknisi ber-SERPO yang dapat membuat TERMINASI dan tiket langsung me
       keterangan: "Uji pembuatan Terminasi Serpo",
     });
 
-    await t.test("Teknisi tanpa SERPO ditolak 403", async () => {
-      await assert.rejects(
-        createTicket({
-          actor: techActor(technicianNoSerpo, false),
-          data: terminasiPayload,
-          meta: {},
-        }),
-        (error) =>
-          error.statusCode === 403 && /SERPO/.test(error.message)
-      );
+    await t.test("Teknisi tanpa SERPO dapat membuat TERMINASI langsung PROSES", async () => {
+      const created = await createTicket({
+        actor: techActor(technicianNoSerpo, false),
+        data: terminasiPayload,
+        meta: {},
+      });
+      cleanup.ticketIds.push(created.id);
 
-      // Permission lama tickets.create tanpa role tambahan SERPO tetap ditolak.
-      await assert.rejects(
-        createTicket({
-          actor: {
-            ...techActor(technicianNoSerpo, false),
-            permissions: [
-              ...ROLE_PERMISSIONS_MAP[ROLES.TEKNISI],
-              PERMISSIONS.TICKETS_CREATE,
-            ],
-          },
-          data: terminasiPayload,
-          meta: {},
-        }),
-        (error) => error.statusCode === 403
+      assert.equal(created.type, "TERMINASI");
+      assert.equal(created.status, "PROSES");
+      assert.equal(created.createdBy.id, technicianNoSerpo.id);
+      assert.equal(created.assignments.length, 1);
+      assert.equal(
+        created.assignments[0].technicianId,
+        technicianNoSerpo.id
       );
+      assert.equal(created.assignments[0].status, "DIAMBIL");
     });
 
-    await t.test("Teknisi ber-SERPO tetap ditolak membuat jenis lain", async () => {
-      await assert.rejects(
-        createTicket({
-          actor: techActor(technicianSerpo, true),
-          data: { type: "MAINTENANCE" },
-          meta: {},
-        }),
-        (error) =>
-          error.statusCode === 403 &&
-          /hanya dapat membuat tiket jenis TERMINASI atau INSTALASI/.test(
-            error.message
-          )
-      );
+    await t.test("Teknisi ditolak membuat jenis tiket non-operasional teknisi", async () => {
+      for (const actor of [
+        techActor(technicianNoSerpo, false),
+        techActor(technicianSerpo, true),
+      ]) {
+        await assert.rejects(
+          createTicket({
+            actor,
+            data: { type: "MAINTENANCE" },
+            meta: {},
+          }),
+          (error) =>
+            error.statusCode === 403 &&
+            /hanya dapat membuat tiket jenis INSTALASI, TERMINASI, atau PEMELIHARAAN/.test(
+              error.message
+            )
+        );
 
-      await assert.rejects(
-        createTicket({
-          actor: techActor(technicianSerpo, true),
-          data: { type: "LAPORAN_KHUSUS" },
-          meta: {},
-        }),
-        (error) => error.statusCode === 403
-      );
+        await assert.rejects(
+          createTicket({
+            actor,
+            data: { type: "LAPORAN_KHUSUS" },
+            meta: {},
+          }),
+          (error) => error.statusCode === 403
+        );
+      }
     });
 
     let createdId = null;
@@ -795,7 +798,7 @@ test("hanya Teknisi ber-SERPO yang dapat membuat TERMINASI dan tiket langsung me
       );
     });
 
-    await t.test("izin INSTALASI dan TERMINASI SERPO dapat dibatasi terpisah", async () => {
+    await t.test("Teknisi tanpa SERPO dapat membuat INSTALASI dan PEMELIHARAAN tanpa izin tambahan", async () => {
       let servicePackage = await prisma.servicePackage.findFirst({
         where: { isActive: true },
         select: { id: true },
@@ -808,16 +811,9 @@ test("hanya Teknisi ber-SERPO yang dapat membuat TERMINASI dan tiket langsung me
         cleanup.packageIds.push(servicePackage.id);
       }
 
-      const installOnlyActor = {
-        ...techActor(technicianSerpo, true),
-        permissions: [
-          ...ROLE_PERMISSIONS_MAP[ROLES.TEKNISI],
-          PERMISSIONS.TICKETS_CREATE_INSTALLATION,
-          PERMISSIONS.TICKETS_VIEW,
-        ],
-      };
-      const created = await createTicket({
-        actor: installOnlyActor,
+      const actor = techActor(technicianNoSerpo, false);
+      const createdInstallation = await createTicket({
+        actor,
         data: createTicketSchema.parse({
           type: "INSTALASI",
           layanan: "Migrasi",
@@ -826,16 +822,34 @@ test("hanya Teknisi ber-SERPO yang dapat membuat TERMINASI dan tiket langsung me
         }),
         meta: {},
       });
-      cleanup.ticketIds.push(created.id);
-      assert.equal(created.type, "INSTALASI");
+      cleanup.ticketIds.push(createdInstallation.id);
+      assert.equal(createdInstallation.type, "INSTALASI");
+      assert.equal(createdInstallation.status, "PROSES");
+      assert.equal(
+        createdInstallation.assignments[0].technicianId,
+        technicianNoSerpo.id
+      );
 
-      await assert.rejects(
-        createTicket({
-          actor: installOnlyActor,
-          data: terminasiPayload,
-          meta: {},
+      const createdPemeliharaan = await createTicket({
+        actor,
+        data: createTicketSchema.parse({
+          type: "PEMELIHARAAN",
+          lokasi: "Lokasi Uji",
+          alamatLengkap: "Jl. Uji Pemeliharaan",
+          objek: "ODP",
+          namaObjek: "ODP-UJI-SERPO",
+          jenisPemeliharaan: "PREVENTIVE_MAINTENANCE",
+          uraianPekerjaan: "Pengecekan rutin perangkat",
+          broadcastEnabled: false,
         }),
-        (error) => error.statusCode === 403
+        meta: {},
+      });
+      cleanup.ticketIds.push(createdPemeliharaan.id);
+      assert.equal(createdPemeliharaan.type, "PEMELIHARAAN");
+      assert.equal(createdPemeliharaan.status, "PROSES");
+      assert.equal(
+        createdPemeliharaan.assignments[0].technicianId,
+        technicianNoSerpo.id
       );
     });
 

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { InventoryStockReport } from "@/components/reports/inventory-stock-report";
 import { PageSkeleton } from "@/components/shared/skeletons";
-import { requirePermission } from "@/lib/permissions";
+import { requirePermission, hasPermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import {
   getInventoryReportSummary,
@@ -15,10 +15,11 @@ function firstValue(value) {
 }
 
 async function InventoryStockReportContent({ searchParams }) {
-  await requirePermission(
+  const user = await requirePermission(
     PERMISSIONS.REPORTS_MATERIAL_VIEW,
     "reports-inventory-stock"
   );
+  const canExport = hasPermission(user, PERMISSIONS.REPORTS_MATERIAL_EXPORT);
 
   const params = await searchParams;
   const search = String(firstValue(params?.search) || "").trim().slice(0, 100);
@@ -42,6 +43,7 @@ async function InventoryStockReportContent({ searchParams }) {
       summary={summary}
       search={search}
       type={type}
+      canExport={canExport}
     />
   );
 }

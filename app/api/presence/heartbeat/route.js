@@ -13,10 +13,14 @@ export async function POST(request) {
   }
 
   let activePath = null;
+  let clientId = null;
   try {
     const { data } = await parseJsonBody(request);
     if (data && typeof data.activePath === "string") {
       activePath = data.activePath;
+    }
+    if (data && typeof data.clientId === "string") {
+      clientId = data.clientId;
     }
   } catch {
     activePath = null;
@@ -26,6 +30,7 @@ export async function POST(request) {
     const updated = await recordUserHeartbeat({
       userId: user.id,
       activePath,
+      clientId,
     });
     return NextResponse.json({
       success: true,

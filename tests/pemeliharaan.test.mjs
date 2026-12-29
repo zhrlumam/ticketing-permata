@@ -332,7 +332,8 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
       createTicketSchema.safeParse(
         buildPemeliharaanPayload({ objek: "SATELIT" })
       ).success,
-      false
+      true,
+      "Validasi keberadaan objek dilakukan terhadap master MaintenanceObject di service."
     );
     assert.equal(
       createTicketSchema.safeParse(
@@ -359,8 +360,27 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
     const parsed = createTicketSchema.parse(validPayload);
 
     await assert.rejects(
-      createTicket({ actor: technician, data: parsed, meta: {} }),
-      (error) => error.statusCode === 403
+      createTicket({
+        actor: helpdesk,
+        data: createTicketSchema.parse(
+          buildPemeliharaanPayload({ objek: "OBJEK_TIDAK_TERDAFTAR" })
+        ),
+        meta: {},
+      }),
+      (error) => error.statusCode === 400 && /Objek pemeliharaan/.test(error.message)
+    );
+
+    const createdByTechnician = await createTicket({
+      actor: technician,
+      data: parsed,
+      meta: {},
+    });
+    cleanup.ticketIds.push(createdByTechnician.id);
+    assert.equal(createdByTechnician.type, "PEMELIHARAAN");
+    assert.equal(createdByTechnician.status, "PROSES");
+    assert.equal(
+      createdByTechnician.assignments[0].technicianId,
+      technicianUser.id
     );
 
     const withoutCreatePermission = helpdeskActor(helpdeskUser.id, [
@@ -784,6 +804,19 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
       meta: {},
     });
     assert.equal(resubmitted.status, "MENUNGGU_VERIFIKASI");
+
+    const waitingNotifications = await prisma.notification.findMany({
+      where: {
+        ticketId: mainTicket.id,
+        userId: helpdeskUser.id,
+        title: "Menunggu Verifikasi Tiket",
+      },
+    });
+    assert.equal(
+      waitingNotifications.length,
+      2,
+      "Pengajuan ulang setelah DITOLAK harus mengirim notifikasi verifikasi baru."
+    );
     assert.equal(
       resubmitted.pemeliharaan.catatanHasil,
       "Hasil perbaikan sesuai catatan Helpdesk"

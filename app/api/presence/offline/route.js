@@ -3,7 +3,7 @@ import { handleApiError } from "@/lib/api-response";
 import { markUserOffline } from "@/lib/online-presence-service";
 import { getAuthenticatedUser } from "@/lib/permissions";
 
-export async function POST() {
+export async function POST(request) {
   const user = await getAuthenticatedUser();
   if (!user) {
     return NextResponse.json(
@@ -12,8 +12,18 @@ export async function POST() {
     );
   }
 
+  let clientId = null;
   try {
-    await markUserOffline({ userId: user.id });
+    const body = await request.json();
+    if (body && typeof body.clientId === "string") {
+      clientId = body.clientId;
+    }
+  } catch {
+    clientId = null;
+  }
+
+  try {
+    await markUserOffline({ userId: user.id, clientId });
     return NextResponse.json({
       success: true,
       data: { isOnline: false },

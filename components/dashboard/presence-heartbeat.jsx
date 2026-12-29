@@ -2,7 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { HEARTBEAT_INTERVAL_MS } from "@/lib/online-presence";
+import {
+  HEARTBEAT_INTERVAL_MS,
+  getOrCreatePresenceClientId,
+} from "@/lib/online-presence";
 
 /**
  * Mengirim heartbeat pengguna yang sedang login setiap 30 detik
@@ -18,6 +21,7 @@ export function PresenceHeartbeat() {
 
   useEffect(() => {
     let cancelled = false;
+    const clientId = getOrCreatePresenceClientId();
 
     const sendHeartbeat = () => {
       if (cancelled) return;
@@ -25,7 +29,10 @@ export function PresenceHeartbeat() {
       fetch("/api/presence/heartbeat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ activePath: pathnameRef.current || "/dashboard" }),
+        body: JSON.stringify({
+          activePath: pathnameRef.current || "/dashboard",
+          clientId,
+        }),
         keepalive: true,
       }).catch(() => {});
     };

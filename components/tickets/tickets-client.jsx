@@ -353,15 +353,18 @@ export function TicketsClient({
     if (isTechnician) return false;
     if (!canEdit) return false;
     if (ticket.status === "MENUNGGU_VERIFIKASI") return false;
+    if (ticket.status === "DIBATALKAN") return false;
     if (ticket.status === "DONE") return canCorrectClosed;
     return canViewAll;
   }
 
   function canDeleteRow(ticket) {
     return (
+      canEdit &&
       canViewAll &&
       ticket.status !== "DONE" &&
-      ticket.status !== "MENUNGGU_VERIFIKASI"
+      ticket.status !== "MENUNGGU_VERIFIKASI" &&
+      ticket.status !== "DIBATALKAN"
     );
   }
 
