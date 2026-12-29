@@ -6,7 +6,11 @@ import { PageHeader } from "@/components/shared/page-header";
 import { FormSkeleton } from "@/components/shared/skeletons";
 import { TicketCreateForm } from "@/components/tickets/ticket-create-form";
 import { buttonVariants } from "@/components/ui/button";
-import { requirePermission, hasPermission } from "@/lib/permissions";
+import {
+  canCorrectClosedTicket,
+  requirePermission,
+  hasPermission,
+} from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import { ServiceError } from "@/lib/service-error";
 import {
@@ -57,6 +61,7 @@ async function EditTicketContent({ params }) {
     odpTypes,
     areas,
     resellers,
+    assignees,
   } = await getTicketFormOptions();
 
   const canUseMaterial = hasPermission(
@@ -101,9 +106,13 @@ async function EditTicketContent({ params }) {
         odpTypes={odpTypes}
         areas={areas}
         resellers={resellers}
+        assignees={assignees}
         creatorName={user.name}
         mode="edit"
         ticket={ticket}
+        canEditAssignee={
+          ticket.status === "DONE" && canCorrectClosedTicket(user)
+        }
         canUseMaterial={canUseMaterial}
         materialOptions={materialOptions}
       />

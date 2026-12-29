@@ -67,6 +67,7 @@ async function TicketDetailContent({ params }) {
     (isSuperAdmin ||
       (isAssignedToMe &&
         hasPermission(user, PERMISSIONS.TICKETS_UPDATE)));
+  const canCorrectClosed = canCorrectClosedTicket(user);
   const canAssignTechnicians =
     ticket.status !== "DONE" &&
     ticket.status !== "MENUNGGU_VERIFIKASI" &&
@@ -88,7 +89,6 @@ async function TicketDetailContent({ params }) {
     ? await getTicketMaterialOptions()
     : null;
   const canEdit = canEditTicket(user, ticket);
-  const canCorrectClosed = canCorrectClosedTicket(user);
   const canVerify =
     ticket.status === "MENUNGGU_VERIFIKASI" &&
     hasPermission(user, PERMISSIONS.TICKETS_VERIFY);

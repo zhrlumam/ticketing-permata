@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Camera,
   Eye,
   KeyRound,
   Loader2,
@@ -11,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Trash2,
   UserCheck,
   UserMinus,
   Users,
@@ -44,10 +44,10 @@ import {
 import { useToast } from "@/components/ui/toast";
 import {
   CreateUserDialog,
+  DeleteUserDialog,
   EditUserDialog,
   ResetPasswordDialog,
   ToggleUserStatusDialog,
-  UserAvatarDialog,
 } from "@/components/users/user-dialogs";
 import { ROLES } from "@/lib/rbac-constants";
 import { cn } from "@/lib/utils";
@@ -99,9 +99,9 @@ export function UsersClient({
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
-  const [avatarTarget, setAvatarTarget] = useState(null);
   const [resetTarget, setResetTarget] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const isFirstRender = useRef(true);
 
@@ -470,16 +470,6 @@ export function UsersClient({
                             variant="outline"
                             size="sm"
                             className="w-full justify-center sm:w-auto"
-                            onClick={() => setAvatarTarget(item)}
-                          >
-                            <Camera className="size-3.5" />
-                            Foto
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="w-full justify-center sm:w-auto"
                             onClick={() => setResetTarget(item)}
                           >
                             <KeyRound className="size-3.5" />
@@ -504,6 +494,22 @@ export function UsersClient({
                                 Aktifkan
                               </>
                             )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            className="col-span-2 w-full justify-center sm:col-span-1 sm:w-auto"
+                            disabled={isSelf}
+                            title={
+                              isSelf
+                                ? "Tidak dapat menghapus akun sendiri"
+                                : "Hapus Pengguna"
+                            }
+                            onClick={() => setDeleteTarget(item)}
+                          >
+                            <Trash2 className="size-3.5" />
+                            Hapus
                           </Button>
                         </>
                       ) : null}
@@ -596,17 +602,6 @@ export function UsersClient({
                                   type="button"
                                   variant="outline"
                                   size="xs"
-                                  title="Foto Profil"
-                                  onClick={() => setAvatarTarget(item)}
-                                >
-                                  <Camera className="size-3.5" />
-                                  <span className="hidden lg:inline">Foto</span>
-                                </Button>
-
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="xs"
                                   title="Reset Password"
                                   onClick={() => setResetTarget(item)}
                                 >
@@ -647,6 +642,22 @@ export function UsersClient({
                                       </span>
                                     </>
                                   )}
+                                </Button>
+
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="xs"
+                                  disabled={isSelf}
+                                  title={
+                                    isSelf
+                                      ? "Tidak dapat menghapus akun sendiri"
+                                      : "Hapus Pengguna"
+                                  }
+                                  onClick={() => setDeleteTarget(item)}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                  <span className="hidden xl:inline">Hapus</span>
                                 </Button>
                               </>
                             ) : null}
@@ -695,22 +706,20 @@ export function UsersClient({
             roles={roles}
             actorRoleName={actorRoleName}
             onSuccess={(_updated, msg) => refreshCurrentList(msg)}
-          />
-
-          <UserAvatarDialog
-            key={avatarTarget?.id || "avatar-dialog"}
-            open={Boolean(avatarTarget)}
-            onOpenChange={(open) => {
-              if (!open) setAvatarTarget(null);
-            }}
-            user={avatarTarget}
-            onSuccess={(updated) => {
-              if (updated?.id) {
-                setAvatarTarget((prev) =>
-                  prev && prev.id === updated.id ? { ...prev, avatarUrl: updated.avatarUrl } : prev
-                );
-              }
-              refreshCurrentList();
+            onAvatarChanged={(updated) => {
+              if (!updated?.id) return;
+              setUsers((prev) =>
+                prev.map((row) =>
+                  row.id === updated.id
+                    ? { ...row, avatarUrl: updated.avatarUrl }
+                    : row
+                )
+              );
+              setEditTarget((prev) =>
+                prev && prev.id === updated.id
+                  ? { ...prev, avatarUrl: updated.avatarUrl }
+                  : prev
+              );
             }}
           />
 
@@ -730,6 +739,29 @@ export function UsersClient({
             }}
             user={statusTarget}
             onSuccess={(_updated, msg) => refreshCurrentList(msg)}
+          />
+
+          <DeleteUserDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(open) => {
+              if (!open) setDeleteTarget(null);
+            }}
+            user={deleteTarget}
+            onSuccess={(_deleted, msg) => {
+              const isLastItemOnPage = users.length === 1 && page > 1;
+              if (isLastItemOnPage) {
+                setPage(page - 1);
+                fetchUsers({
+                  targetPage: page - 1,
+                  targetSearch: debouncedSearch,
+                  targetRoleId: roleId,
+                  targetStatus: status,
+                  targetLimit: limit,
+                }).then(() => toast.success(msg));
+                return;
+              }
+              refreshCurrentList(msg);
+            }}
           />
         </>
       ) : null}

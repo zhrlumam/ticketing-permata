@@ -8,6 +8,7 @@ import {
 import { authorizeApi } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import {
+  deleteUserWithAudit,
   getUserDetailById,
   updateUserWithAudit,
 } from "@/lib/user-service";
@@ -83,5 +84,34 @@ export async function PATCH(request, context) {
     });
   } catch (err) {
     return handleApiError(err, "Gagal memperbarui data pengguna.");
+  }
+}
+
+export async function DELETE(request, context) {
+  const { user: actor, error } = await authorizeApi(PERMISSIONS.USERS_MANAGE);
+  if (error) {
+    return error;
+  }
+
+  const { id } = await context.params;
+  const parsedId = uuidParamSchema.safeParse(id);
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error);
+  }
+
+  try {
+    const deleted = await deleteUserWithAudit({
+      actor,
+      userId: parsedId.data,
+      meta: getRequestMeta(request),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Pengguna berhasil dihapus.",
+      data: deleted,
+    });
+  } catch (err) {
+    return handleApiError(err, "Gagal menghapus pengguna.");
   }
 }

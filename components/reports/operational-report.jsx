@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   AlertTriangle,
+  BarChart3,
   ClipboardList,
   Download,
   Network,
@@ -30,6 +31,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  CHART_PALETTE,
+  ChartCard,
+  CompositionDonutCard,
+  SimpleBarCard,
+  StackedTrendChart,
+  TICKET_TYPE_COLORS,
+  formatChartNumber,
+} from "@/components/reports/operational-charts";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -39,6 +49,62 @@ const TABS = [
   { id: "pemeliharaan", label: "Pemeliharaan", icon: Settings },
   { id: "terminasi", label: "Terminasi", icon: Network },
 ];
+
+const TREND_SERIES = [
+  {
+    key: "INSTALASI",
+    label: "Instalasi Baru",
+    color: TICKET_TYPE_COLORS.INSTALASI,
+  },
+  {
+    key: "LAPORAN_KHUSUS",
+    label: "Laporan Khusus",
+    color: TICKET_TYPE_COLORS.LAPORAN_KHUSUS,
+  },
+  {
+    key: "MAINTENANCE",
+    label: "Gangguan",
+    color: TICKET_TYPE_COLORS.MAINTENANCE,
+  },
+  {
+    key: "PEMELIHARAAN",
+    label: "Pemeliharaan",
+    color: TICKET_TYPE_COLORS.PEMELIHARAAN,
+  },
+  {
+    key: "TERMINASI",
+    label: "Terminasi",
+    color: TICKET_TYPE_COLORS.TERMINASI,
+  },
+];
+
+function DeltaBadge({ delta }) {
+  if (!delta) {
+    return (
+      <span
+        title="Sama dengan periode sebelumnya"
+        className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-stat text-[10px] font-medium text-muted-foreground"
+      >
+        0
+      </span>
+    );
+  }
+  const up = delta > 0;
+  return (
+    <span
+      title={`${up ? "Naik" : "Turun"} ${formatNumber(Math.abs(delta))} dibanding periode sebelumnya`}
+      className={cn(
+        "shrink-0 rounded-full px-2 py-0.5 font-stat text-[10px] font-semibold",
+        up
+          ? "bg-success-soft text-success"
+          : "bg-warning-soft text-warning"
+      )}
+    >
+      {up ? "+" : "−"}
+      {formatNumber(Math.abs(delta))}
+    </span>
+  );
+}
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("id-ID");
 
@@ -455,6 +521,34 @@ function InstalasiSection({ data }) {
         totalFee={data.salesTotalFee}
       />
 
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <SimpleBarCard
+          title="Distribusi Paket Internet"
+          description="Jumlah tiket instalasi selesai per paket internet."
+          items={data.packages.map((row) => ({
+            key: row.name,
+            label: row.name,
+            value: row.count,
+          }))}
+          total={data.packageTotal}
+          unit="tiket"
+          maxItems={8}
+        />
+        <CompositionDonutCard
+          title="Status Pelanggan Baru"
+          description="Komposisi tiket instalasi berdasarkan layanan."
+          items={data.statuses.map((row, index) => ({
+            key: row.name,
+            label: row.name,
+            value: row.count,
+            color: CHART_PALETTE[index % CHART_PALETTE.length],
+          }))}
+          total={data.statusTotal}
+          unit="tiket"
+          ariaLabel="Grafik donat status pelanggan baru"
+        />
+      </div>
+
       <TableCard
         title="Rekap per Sales"
         description="Jumlah tiket instalasi dan total fee sales berdasarkan sales yang diinput manual pada tiket."
@@ -650,6 +744,34 @@ function InstalasiSection({ data }) {
 function LaporanKhususSection({ data }) {
   return (
     <div className="space-y-4">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <CompositionDonutCard
+          title="Komposisi Jenis Laporan"
+          description="Sebaran Laporan Khusus selesai berdasarkan jenis layanan."
+          items={data.types.map((row, index) => ({
+            key: row.name,
+            label: row.name,
+            value: row.count,
+            color: CHART_PALETTE[index % CHART_PALETTE.length],
+          }))}
+          total={data.total}
+          unit="laporan"
+          ariaLabel="Grafik donat jenis laporan khusus"
+        />
+        <SimpleBarCard
+          title="Laporan Khusus per Mitra"
+          description="Mitra dengan jumlah Laporan Khusus terbanyak."
+          items={data.mitra.map((row) => ({
+            key: row.id,
+            label: row.name,
+            value: row.total,
+          }))}
+          total={data.total}
+          unit="laporan"
+          maxItems={8}
+        />
+      </div>
+
       <TableCard
         title="Rekap per Jenis"
         description="Jumlah Laporan Khusus berdasarkan jenis layanan."
@@ -791,6 +913,43 @@ function LaporanKhususSection({ data }) {
 function GangguanSection({ data }) {
   return (
     <div className="space-y-4">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <CompositionDonutCard
+          title="Kategori Gangguan"
+          description="Komposisi gangguan selesai berdasarkan tingkat dampak."
+          items={(data.categories || []).map((row, index) => ({
+            key: row.key,
+            label: row.name,
+            value: row.count,
+            color:
+              CHART_PALETTE[
+                row.key === "RENDAH"
+                  ? 2
+                  : row.key === "SEDANG"
+                    ? 3
+                    : row.key === "TINGGI"
+                      ? 1
+                      : index
+              ] || CHART_PALETTE[index % CHART_PALETTE.length],
+          }))}
+          total={data.categoryTotal}
+          unit="gangguan"
+          ariaLabel="Grafik donat kategori gangguan"
+        />
+        <SimpleBarCard
+          title="Gangguan per Mitra"
+          description="Mitra dengan jumlah gangguan terbanyak pada periode ini."
+          items={data.mitra.map((row) => ({
+            key: row.id,
+            label: row.name,
+            value: row.gangguan,
+          }))}
+          total={data.total}
+          unit="gangguan"
+          maxItems={8}
+        />
+      </div>
+
       <TableCard
         title="Rekap Gangguan per Mitra"
         description="Jumlah gangguan pada setiap mitra reseller."
@@ -1019,6 +1178,45 @@ function GangguanSection({ data }) {
 function PemeliharaanSection({ data }) {
   return (
     <div className="space-y-4">
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <SimpleBarCard
+          title="Per Jenis Pekerjaan"
+          description="Komposisi tiket pemeliharaan selesai."
+          items={(data.byJobType || []).map((row) => ({
+            key: row.key,
+            label: row.name,
+            value: row.count,
+          }))}
+          total={data.total}
+          unit="tiket"
+          maxItems={6}
+        />
+        <SimpleBarCard
+          title="Per Objek Infrastruktur"
+          description="Objek yang paling sering dipelihara."
+          items={(data.byObject || []).map((row) => ({
+            key: row.key,
+            label: row.name,
+            value: row.count,
+          }))}
+          total={data.total}
+          unit="tiket"
+          maxItems={6}
+        />
+        <SimpleBarCard
+          title="Per Prioritas"
+          description="Sebaran prioritas tiket pemeliharaan."
+          items={(data.byPriority || []).map((row) => ({
+            key: row.key,
+            label: row.name,
+            value: row.count,
+          }))}
+          total={data.total}
+          unit="tiket"
+          maxItems={6}
+        />
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-2">
         <TableCard
           title="Rekap Pemeliharaan per Jenis Pekerjaan"
@@ -1194,53 +1392,70 @@ function PemeliharaanSection({ data }) {
 
 function TerminasiSection({ data }) {
   return (
-    <TableCard
-      title="Rekap Terminasi per Tipe ODP"
-      description="Jumlah tiket terminasi berdasarkan tipe ODP."
-      badge={`${formatNumber(data.total)} terminasi`}
-    >
-      <PaginatedTable
-        rows={data.odpTypes}
-        header={
-          <TableRow>
-            <TableHead className="w-12">No</TableHead>
-            <TableHead>Terminasi</TableHead>
-            <TableHead className="text-right">Jumlah</TableHead>
-          </TableRow>
-        }
-        renderRow={(row, index) => (
-          <TableRow key={row.name}>
-            <TableCell className="text-xs text-muted-foreground">
-              {index + 1}
-            </TableCell>
-            <TableCell className="text-xs text-foreground">{row.name}</TableCell>
-            <TableCell className="text-right font-stat text-xs font-semibold">
-              {formatNumber(row.count)}
-            </TableCell>
-          </TableRow>
-        )}
-        totalRow={
-          <TotalRow>
-            <TableCell />
-            <TableCell className="text-xs">Total</TableCell>
-            <TableCell className="text-right font-stat text-xs">
-              {formatNumber(data.total)}
-            </TableCell>
-          </TotalRow>
-        }
-        renderMobileRow={(row, index) => (
-          <MobileRow
-            key={row.name}
-            index={index}
-            title={row.name}
-            badge={`${formatNumber(row.count)} terminasi`}
-          />
-        )}
-        mobileTotal={
-          <MobileTotal value={`${formatNumber(data.total)} terminasi`} />
-        }
+    <div className="grid items-start gap-4 xl:grid-cols-2">
+      <TableCard
+        title="Rekap Terminasi per Tipe ODP"
+        description="Jumlah tiket terminasi berdasarkan tipe ODP."
+        badge={`${formatNumber(data.total)} terminasi`}
+      >
+        <PaginatedTable
+          rows={data.odpTypes}
+          header={
+            <TableRow>
+              <TableHead className="w-12">No</TableHead>
+              <TableHead>Terminasi</TableHead>
+              <TableHead className="text-right">Jumlah</TableHead>
+            </TableRow>
+          }
+          renderRow={(row, index) => (
+            <TableRow key={row.name}>
+              <TableCell className="text-xs text-muted-foreground">
+                {index + 1}
+              </TableCell>
+              <TableCell className="text-xs text-foreground">
+                {row.name}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs font-semibold">
+                {formatNumber(row.count)}
+              </TableCell>
+            </TableRow>
+          )}
+          totalRow={
+            <TotalRow>
+              <TableCell />
+              <TableCell className="text-xs">Total</TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(data.total)}
+              </TableCell>
+            </TotalRow>
+          }
+          renderMobileRow={(row, index) => (
+            <MobileRow
+              key={row.name}
+              index={index}
+              title={row.name}
+              badge={`${formatNumber(row.count)} terminasi`}
+            />
+          )}
+          mobileTotal={
+            <MobileTotal value={`${formatNumber(data.total)} terminasi`} />
+          }
+        />
+      </TableCard>
+
+      <SimpleBarCard
+        title="Distribusi Tipe ODP"
+        description="Perbandingan jumlah terminasi per tipe ODP."
+        items={data.odpTypes.map((row) => ({
+          key: row.name,
+          label: row.name,
+          value: row.count,
+        }))}
+        total={data.total}
+        unit="terminasi"
+        maxItems={8}
       />
-    </TableCard>
+    </div>
   );
 }
 
@@ -1255,6 +1470,12 @@ export function OperationalReport({ report, periodOptions, canExport }) {
     pemeliharaan: report.pemeliharaan?.total ?? 0,
     terminasi: report.terminasi.total,
   };
+
+  const overview = report.overview;
+  const typeBreakdownByKey = new Map(
+    (overview?.typeBreakdown || []).map((row) => [row.key, row])
+  );
+  const deltaFor = (key) => typeBreakdownByKey.get(key)?.delta ?? 0;
 
   return (
     <div className="space-y-5">
@@ -1328,11 +1549,14 @@ export function OperationalReport({ report, periodOptions, canExport }) {
         </form>
 
         <CardContent className="space-y-4 p-4 sm:p-5">
-          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
             <StatCard
               title="Total Tiket Selesai"
               value={formatNumber(report.summary.totalTickets)}
               subtitle="Seluruh jenis tiket DONE"
+              badge={
+                <DeltaBadge delta={overview?.deltaTotalTickets ?? 0} />
+              }
               icon={Ticket}
               tone="primary"
               className="p-3.5 sm:p-5"
@@ -1341,6 +1565,7 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               title="Instalasi Baru"
               value={formatNumber(report.summary.instalasiBaru)}
               subtitle={`${formatNumber(report.summary.mitraCount)} mitra reseller`}
+              badge={<DeltaBadge delta={deltaFor("INSTALASI")} />}
               icon={Package}
               tone="sky"
               className="p-3.5 sm:p-5"
@@ -1349,6 +1574,7 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               title="Laporan Khusus"
               value={formatNumber(report.summary.laporanKhusus)}
               subtitle="Seluruh jenis laporan khusus"
+              badge={<DeltaBadge delta={deltaFor("LAPORAN_KHUSUS")} />}
               icon={ClipboardList}
               tone="purple"
               className="p-3.5 sm:p-5"
@@ -1357,6 +1583,7 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               title="Gangguan"
               value={formatNumber(report.summary.gangguan)}
               subtitle="Tiket maintenance selesai"
+              badge={<DeltaBadge delta={deltaFor("MAINTENANCE")} />}
               icon={AlertTriangle}
               tone="warning"
               className="p-3.5 sm:p-5"
@@ -1365,11 +1592,51 @@ export function OperationalReport({ report, periodOptions, canExport }) {
               title="Pemeliharaan"
               value={formatNumber(report.summary.pemeliharaan)}
               subtitle="Tiket pemeliharaan selesai"
+              badge={<DeltaBadge delta={deltaFor("PEMELIHARAAN")} />}
               icon={Settings}
               tone="success"
               className="p-3.5 sm:p-5"
             />
+            <StatCard
+              title="Terminasi"
+              value={formatNumber(report.summary.terminasi)}
+              subtitle="Tiket terminasi selesai"
+              badge={<DeltaBadge delta={deltaFor("TERMINASI")} />}
+              icon={Network}
+              tone="muted"
+              className="p-3.5 sm:p-5"
+            />
           </section>
+
+          {overview ? (
+            <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">
+              <CompositionDonutCard
+                title="Komposisi Tiket Selesai"
+                description={`Distribusi seluruh tiket DONE pada periode ${report.periodLabel}.`}
+                items={overview.typeBreakdown.map((row) => ({
+                  key: row.key,
+                  label: row.label,
+                  value: row.count,
+                  color: TICKET_TYPE_COLORS[row.key],
+                }))}
+                total={overview.totalTickets}
+                unit="tiket"
+                ariaLabel="Grafik donat komposisi jenis tiket selesai"
+              />
+              <ChartCard
+                title="Tren Tiket Selesai Harian"
+                description={`Jumlah tiket DONE per hari pada periode ${report.periodLabel}.`}
+                badge={`Total ${formatChartNumber(overview.totalTickets)} tiket`}
+                icon={BarChart3}
+              >
+                <StackedTrendChart
+                  trend={overview.trend}
+                  series={TREND_SERIES}
+                  unit="tiket"
+                />
+              </ChartCard>
+            </section>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/30 p-1 sm:flex sm:flex-wrap">
             {TABS.map((tab) => {

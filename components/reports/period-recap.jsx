@@ -19,6 +19,11 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
+import {
+  CHART_PALETTE,
+  CompositionDonutCard,
+  SimpleBarCard,
+} from "@/components/reports/operational-charts";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -75,7 +80,14 @@ const TYPE_OPTIONS = [
 function typeLabel(type) {
   return type === "ALL" ? "semua jenis tiket" : RECAP_TYPES[type] || type;
 }
-const STATUS_OPTIONS = ["DONE", "MENUNGGU_VERIFIKASI", "DITOLAK", "PROSES", "BARU"];
+const STATUS_OPTIONS = [
+  "DONE",
+  "MENUNGGU_VERIFIKASI",
+  "DITOLAK",
+  "PROSES",
+  "BARU",
+  "DIBATALKAN",
+];
 
 function buildExportHref(recap, resellerFilter = "ALL") {
   const params = new URLSearchParams();
@@ -554,6 +566,7 @@ export function PeriodRecap({
           ).length,
           DITOLAK: filteredEntries.filter((e) => e.status === "DITOLAK").length,
           DONE: filteredEntries.filter((e) => e.status === "DONE").length,
+          DIBATALKAN: filteredEntries.filter((e) => e.status === "DIBATALKAN").length,
         }
       : recap.counts;
     return {
@@ -1323,7 +1336,56 @@ function MaterialFinanceSection({ materialFinance }) {
   );
 }
 
+const RECAP_STATUS_ITEMS = [
+  { key: "DONE", label: "DONE", color: "var(--chart-4)" },
+  { key: "MENUNGGU_VERIFIKASI", label: "Menunggu Verifikasi", color: "var(--chart-1)" },
+  { key: "PROSES", label: "Proses", color: "var(--chart-5)" },
+  { key: "BARU", label: "Baru", color: "var(--chart-2)" },
+  { key: "DITOLAK", label: "Verifikasi Ditolak", color: "var(--chart-3)" },
+  { key: "DIBATALKAN", label: "Dibatalkan", color: "#94A3B8" },
+];
+
+function buildRecapBreakdowns(entries = []) {
+  const resellerMap = new Map();
+  const technicianMap = new Map();
+  let technicianTickets = 0;
+
+  for (const entry of entries) {
+    const reseller = entryResellerLabel(entry);
+    resellerMap.set(reseller, (resellerMap.get(reseller) || 0) + 1);
+
+    const technicians = Array.isArray(entry.technicians)
+      ? entry.technicians.filter(Boolean)
+      : [];
+    if (technicians.length === 0) {
+      technicianMap.set("Belum diambil", (technicianMap.get("Belum diambil") || 0) + 1);
+      technicianTickets += 1;
+    } else {
+      for (const name of technicians) {
+        technicianMap.set(name, (technicianMap.get(name) || 0) + 1);
+        technicianTickets += 1;
+      }
+    }
+  }
+
+  const toRows = (map, prefix) =>
+    [...map.entries()]
+      .map(([name, count]) => ({ key: `${prefix}:${name}`, name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "id"));
+
+  return {
+    resellers: toRows(resellerMap, "reseller"),
+    technicians: toRows(technicianMap, "technician"),
+    technicianTickets,
+  };
+}
+
 function RecapBody({ recap, isSubmission, materialFinance }) {
+  const breakdowns = useMemo(
+    () => buildRecapBreakdowns(recap.entries || []),
+    [recap.entries]
+  );
+
   return (
     <div className="space-y-4">
       <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
@@ -1351,6 +1413,55 @@ function RecapBody({ recap, isSubmission, materialFinance }) {
         />
         <StatCard title="PROSES" value={recap.counts.PROSES || 0} subtitle="Sedang dikerjakan" icon={FileText} tone="warning" />
         <StatCard title="BARU" value={recap.counts.BARU || 0} subtitle="Belum diambil teknisi" icon={FileText} tone="purple" />
+        <StatCard
+          title="DIBATALKAN"
+          value={recap.counts.DIBATALKAN || 0}
+          subtitle="Tiket dibatalkan"
+          icon={XCircle}
+          tone="warning"
+        />
+      </section>
+
+      <section className="grid items-start gap-4 lg:grid-cols-3">
+        <CompositionDonutCard
+          title="Status Tiket"
+          description="Komposisi status tiket yang ditampilkan pada rekap ini."
+          items={RECAP_STATUS_ITEMS.map((item) => ({
+            key: item.key,
+            label: item.label,
+            value: recap.counts[item.key] || 0,
+            color: item.color,
+          }))}
+          total={recap.total}
+          unit="tiket"
+          ariaLabel="Grafik donat status tiket rekap"
+        />
+        <SimpleBarCard
+          title="Tiket per Reseller"
+          description="Jumlah tiket pada rekap ini berdasarkan reseller."
+          items={breakdowns.resellers.map((row, index) => ({
+            key: row.key,
+            label: row.name,
+            value: row.count,
+            color: CHART_PALETTE[index % CHART_PALETTE.length],
+          }))}
+          total={recap.total}
+          unit="tiket"
+          maxItems={8}
+        />
+        <SimpleBarCard
+          title="Beban Tiket per Teknisi"
+          description="Jumlah penugasan tiket per teknisi pada rekap ini."
+          items={breakdowns.technicians.map((row, index) => ({
+            key: row.key,
+            label: row.name,
+            value: row.count,
+            color: CHART_PALETTE[index % CHART_PALETTE.length],
+          }))}
+          total={breakdowns.technicianTickets}
+          unit="tiket"
+          maxItems={8}
+        />
       </section>
 
       {isSubmission ? <MaterialFinanceSection materialFinance={materialFinance} /> : null}

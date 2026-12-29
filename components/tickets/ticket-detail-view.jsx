@@ -2614,8 +2614,8 @@ export function TicketDetailView({
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Maksimal {MAX_TICKET_EVIDENCE_COUNT}{" "}
                   {ticket.type === "TERMINASI" ? "foto bukti" : "foto"} per
-                  tiket. Foto langsung dari kamera dengan frame koordinat dan
-                  jam.
+                  tiket. Foto dapat diambil dari kamera (dengan frame koordinat
+                  dan jam), galeri, atau file gambar.
                 </p>
               </div>
               <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
@@ -2771,7 +2771,7 @@ export function TicketDetailView({
                                 category
                             )
                             .join(" dan ")} dari tombol di atas.`
-                        : " Tambahkan foto langsung dari kamera dengan tombol di atas."
+                        : " Tambahkan foto melalui kamera, galeri, atau file dengan tombol di atas."
                       : " Foto akan tampil di sini setelah teknisi pelaksana menambahkannya."}
                   </p>
                 </div>
@@ -3995,6 +3995,7 @@ export function TicketDetailView({
         ticketNumber={ticket.ticketNumber}
         initialCoords={coords}
         category={evidenceCategory}
+        remainingSlots={Math.max(0, MAX_TICKET_EVIDENCE_COUNT - evidenceCount)}
         onSaved={() => router.refresh()}
       />
 

@@ -373,7 +373,9 @@ function EditUserForm({
   canEditEmail = false,
   onOpenChange,
   onSuccess,
+  onAvatarChanged,
 }) {
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || null);
   const [name, setName] = useState(user.name || "");
   const [email, setEmail] = useState(user.email || "");
   const [phone, setPhone] = useState(user.phone || "");
@@ -431,6 +433,21 @@ function EditUserForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <FormAlert message={formError} />
+
+      <div className="rounded-xl border border-border bg-muted/20 p-3.5">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Foto Profil
+        </p>
+        <ProfileAvatarEditor
+          name={name || user.name}
+          avatarUrl={avatarUrl}
+          uploadUrl={`/api/users/${user.id}/avatar`}
+          onChanged={(updated) => {
+            setAvatarUrl(updated?.avatarUrl || null);
+            onAvatarChanged?.(updated);
+          }}
+        />
+      </div>
 
       <FormField
         htmlFor="edit-name"
@@ -552,6 +569,7 @@ export function EditUserDialog({
   roles,
   actorRoleName,
   onSuccess,
+  onAvatarChanged,
 }) {
   const serpoRole = roles.find((r) => r.name === ROLES.SERPO) || null;
   const assignableRoles = roles.filter(
@@ -568,8 +586,8 @@ export function EditUserDialog({
         <DialogHeader>
           <DialogTitle>Edit Data Pengguna</DialogTitle>
           <DialogDescription>
-            Perbarui nama, nomor telepon, atau role pengguna. Email hanya dapat
-            diubah oleh SUPER ADMIN.
+            Perbarui foto profil, nama, nomor telepon, atau role pengguna.
+            Email hanya dapat diubah oleh SUPER ADMIN.
           </DialogDescription>
         </DialogHeader>
 
@@ -582,6 +600,7 @@ export function EditUserDialog({
             canEditEmail={actorRoleName === ROLES.SUPER_ADMIN}
             onOpenChange={onOpenChange}
             onSuccess={onSuccess}
+            onAvatarChanged={onAvatarChanged}
           />
         ) : null}
       </DialogContent>
@@ -775,6 +794,69 @@ export function ToggleUserStatusDialog({ open, onOpenChange, user, onSuccess }) 
   return (
     <ToggleUserStatusModal
       key={`${user.id}-${String(user.isActive)}`}
+      open={open}
+      onOpenChange={onOpenChange}
+      user={user}
+      onSuccess={onSuccess}
+    />
+  );
+}
+
+function DeleteUserModal({ open, onOpenChange, user, onSuccess }) {
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  async function handleConfirm() {
+    setFormError("");
+    setSubmitting(true);
+
+    try {
+      const response = await fetch(`/api/users/${user.id}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        setFormError(payload.message || "Gagal menghapus pengguna.");
+        return;
+      }
+
+      onOpenChange(false);
+      onSuccess?.(payload.data, payload.message);
+    } catch {
+      setFormError("Terjadi kesalahan jaringan saat menghubungi server.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Hapus Pengguna"
+      description={`Pengguna ${user.name} (${user.email}) akan dihapus permanen dari sistem. Tindakan ini tidak dapat dibatalkan.`}
+      confirmLabel="Ya, Hapus Permanen"
+      variant="destructive"
+      loading={submitting}
+      errorMessage={formError}
+      onConfirm={handleConfirm}
+    >
+      <p className="rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning">
+        Pengguna yang masih memiliki tiket, penugasan, atau riwayat lain tidak
+        dapat dihapus permanen. Gunakan tombol Nonaktifkan untuk menonaktifkan
+        akun tanpa menghapus riwayat.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
+export function DeleteUserDialog({ open, onOpenChange, user, onSuccess }) {
+  if (!open || !user) return null;
+
+  return (
+    <DeleteUserModal
+      key={user.id}
       open={open}
       onOpenChange={onOpenChange}
       user={user}

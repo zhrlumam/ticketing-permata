@@ -1,4 +1,4 @@
-import "dotenv/config";
+﻿import "dotenv/config";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -19,6 +19,7 @@ const cleanup = {
   ticketIds: [],
   customerIds: [],
   auditEntityIds: [],
+  userIds: [],
 };
 
 test.after(async () => {
@@ -30,6 +31,9 @@ test.after(async () => {
   });
   await prisma.customer.deleteMany({
     where: { id: { in: cleanup.customerIds } },
+  });
+  await prisma.user.deleteMany({
+    where: { id: { in: cleanup.userIds } },
   });
   await prisma.$disconnect();
 });
@@ -237,4 +241,162 @@ test("koreksi tiket DONE hanya untuk Helpdesk/Super Admin, wajib alasan, dan ter
   assert.equal(stored.customerId, customer.id);
   assert.equal(stored._count.materialUsages, 0);
   assert.equal(stored._count.evidences, 0);
+});
+
+test("koreksi tiket DONE dapat mengedit dan menambah petugas lewat form koreksi", async () => {
+  const creator = await prisma.user.findFirst({ select: { id: true } });
+  assert.ok(creator, "Butuh minimal satu user untuk pengujian koreksi petugas.");
+
+  const technicianRole = await prisma.role.findUnique({
+    where: { name: ROLES.TEKNISI },
+    select: { id: true },
+  });
+  assert.ok(technicianRole, "Role TEKNISI harus ada di database.");
+
+  const makeTech = async (suffix) => {
+    const user = await prisma.user.create({
+      data: {
+        name: `${RUN_ID}-EDIT-${suffix}`,
+        email: `${RUN_ID.toLowerCase()}-edit-${suffix.toLowerCase()}@test.local`,
+        password: "not-used-in-test",
+        roleId: technicianRole.id,
+      },
+      select: { id: true, name: true },
+    });
+    cleanup.userIds.push(user.id);
+    return user;
+  };
+  const tech1 = await makeTech("A");
+  const tech2 = await makeTech("B");
+  const tech3 = await makeTech("C");
+
+  const customer = await prisma.customer.create({
+    data: { name: `${RUN_ID} Pelanggan Edit Teknisi` },
+    select: { id: true, name: true },
+  });
+  cleanup.customerIds.push(customer.id);
+
+  const ticketId = randomUUID();
+  await prisma.ticket.create({
+    data: {
+      id: ticketId,
+      ticketNumber: `${RUN_ID}-DONE-EDIT`,
+      periodKey: getPeriodKey(new Date()),
+      type: "MAINTENANCE",
+      status: "DONE",
+      customerId: customer.id,
+      customerName: customer.name,
+      createdById: creator.id,
+      completedAt: new Date(),
+      maintenance: { create: { kendala: "Kendala awal" } },
+      assignments: {
+        create: {
+          technicianId: tech1.id,
+          status: "SELESAI",
+          acceptedAt: new Date(),
+          completedAt: new Date(),
+        },
+      },
+    },
+  });
+  cleanup.ticketIds.push(ticketId);
+  cleanup.auditEntityIds.push(ticketId);
+
+  const helpdesk = {
+    id: creator.id,
+    name: "Test Helpdesk",
+    roleName: ROLES.HELPDESK,
+    permissions: [...ROLE_PERMISSIONS_MAP[ROLES.HELPDESK]],
+  };
+
+  // Ganti teknisi lama dengan teknisi lain.
+  const replaced = await updateTicket({
+    actor: helpdesk,
+    ticketId,
+    data: {
+      type: "MAINTENANCE",
+      customerId: customer.id,
+      kendala: "Kendala awal",
+      technicianIds: [tech2.id],
+      correctionReason: "Salah pilih teknisi",
+    },
+    meta: {},
+  });
+  assert.deepEqual(
+    replaced.assignments.map((assignment) => ({
+      technicianId: assignment.technicianId,
+      status: assignment.status,
+    })),
+    [{ technicianId: tech2.id, status: "SELESAI" }]
+  );
+
+  // Tambah teknisi kedua melalui field yang sama (assigneeId juga didukung).
+  const added = await updateTicket({
+    actor: helpdesk,
+    ticketId,
+    data: {
+      type: "MAINTENANCE",
+      customerId: customer.id,
+      kendala: "Kendala awal",
+      technicianIds: [tech2.id, tech3.id],
+      correctionReason: "Tambah teknisi pelaksana",
+    },
+    meta: {},
+  });
+  assert.deepEqual(
+    added.assignments
+      .map((assignment) => assignment.technicianId)
+      .sort(),
+    [tech2.id, tech3.id].sort()
+  );
+  assert.ok(added.assignments.every((a) => a.status === "SELESAI"));
+
+  const editedViaAssignee = await updateTicket({
+    actor: helpdesk,
+    ticketId,
+    data: {
+      type: "MAINTENANCE",
+      customerId: customer.id,
+      kendala: "Kendala awal",
+      assigneeId: tech1.id,
+      correctionReason: "Kembalikan teknisi awal",
+    },
+    meta: {},
+  });
+  assert.deepEqual(
+    editedViaAssignee.assignments.map((a) => a.technicianId),
+    [tech1.id]
+  );
+
+  // Daftar kosong ditolak dan tidak menghapus petugas.
+  await assert.rejects(
+    updateTicket({
+      actor: helpdesk,
+      ticketId,
+      data: {
+        type: "MAINTENANCE",
+        customerId: customer.id,
+        kendala: "Kendala awal",
+        technicianIds: [],
+        correctionReason: "Hapus semua",
+      },
+      meta: {},
+    }),
+    (error) =>
+      error.statusCode === 400 && /minimal satu petugas/i.test(error.message)
+  );
+
+  const activity = await prisma.ticketActivity.findFirst({
+    where: { ticketId, action: "TEKNISI_DIPERBARUI" },
+    orderBy: { createdAt: "desc" },
+    select: { description: true },
+  });
+  assert.ok(activity);
+  assert.match(activity.description, /Kembalikan teknisi awal/);
+
+  const stored = await prisma.ticketAssignment.findMany({
+    where: { ticketId },
+    select: { technicianId: true, status: true },
+  });
+  assert.deepEqual(stored, [{ technicianId: tech1.id, status: "SELESAI" }]);
 });

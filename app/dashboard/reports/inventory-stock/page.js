@@ -4,6 +4,7 @@ import { PageSkeleton } from "@/components/shared/skeletons";
 import { requirePermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/rbac-constants";
 import {
+  getInventoryReportSummary,
   listInventoryStockReport,
   listInventoryTransactionReport,
 } from "@/lib/inventory-report-service";
@@ -28,15 +29,17 @@ async function InventoryStockReportContent({ searchParams }) {
     : 10;
   const page = Math.max(Number(firstValue(params?.page)) || 1, 1);
 
-  const [stock, transactions] = await Promise.all([
+  const [stock, transactions, summary] = await Promise.all([
     listInventoryStockReport({ search, page, limit }),
     listInventoryTransactionReport({ search, type, page, limit }),
+    getInventoryReportSummary({ search, type }),
   ]);
 
   return (
     <InventoryStockReport
       stock={stock}
       transactions={transactions}
+      summary={summary}
       search={search}
       type={type}
     />

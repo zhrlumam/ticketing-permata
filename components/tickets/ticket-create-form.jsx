@@ -12,6 +12,7 @@ import {
   Store,
   Ticket,
   Wifi,
+  X,
 } from "lucide-react";
 import { FormField } from "@/components/shared/data-controls";
 import { SearchableCombobox } from "@/components/shared/searchable-combobox";
@@ -396,6 +397,7 @@ export function TicketCreateForm({
   resellers = [],
   assignees = [],
   canAssignAssignee = false,
+  canEditAssignee = false,
   mode = "create",
   ticket = null,
   creatorName = "",
@@ -413,6 +415,17 @@ export function TicketCreateForm({
     PEMELIHARAAN_OBJECT_OPTIONS
   );
   const isNewTermination = !isEdit && type === "TERMINASI";
+  const [selectedTechnicianIds, setSelectedTechnicianIds] = useState(() =>
+    isEdit
+      ? [
+          ...new Set(
+            (ticket?.assignments || [])
+              .filter((assignment) => assignment.status !== "DIBATALKAN")
+              .map((assignment) => assignment.technicianId)
+          ),
+        ]
+      : []
+  );
   const [values, setValues] = useState(() => buildInitialValues(ticket));
 
   useEffect(() => {
@@ -1700,6 +1713,116 @@ export function TicketCreateForm({
     }
 
     if (name === "assigneeId") {
+      if (isEdit && canEditAssignee) {
+        const roleLabel = (roleName) =>
+          roleName === ROLES.NOC
+            ? "NOC"
+            : roleName === ROLES.TEKNISI
+              ? "Teknisi"
+              : roleName === ROLES.HELPDESK
+                ? "Helpdesk"
+                : roleName || "Petugas";
+        const optionMap = new Map(
+          assignees.map((assignee) => [
+            assignee.id,
+            {
+              name: assignee.name,
+              roleName: assignee.roleName,
+              email: assignee.email,
+            },
+          ])
+        );
+        for (const assignment of ticket?.assignments || []) {
+          if (
+            assignment.status !== "DIBATALKAN" &&
+            !optionMap.has(assignment.technicianId)
+          ) {
+            optionMap.set(assignment.technicianId, {
+              name: assignment.technician?.name || "Petugas",
+              roleName: assignment.technician?.roleName || null,
+              email: assignment.technician?.email || "",
+            });
+          }
+        }
+        const selectedSet = new Set(selectedTechnicianIds);
+        const selectedTechnicians = selectedTechnicianIds.map((id) => ({
+          id,
+          ...(optionMap.get(id) || { name: "Petugas", roleName: null }),
+        }));
+        const comboboxOptions = assignees
+          .filter((assignee) => !selectedSet.has(assignee.id))
+          .map((assignee) => ({
+            value: assignee.id,
+            label: assignee.name,
+            sublabel: `${roleLabel(assignee.roleName)}${
+              assignee.email ? ` · ${assignee.email}` : ""
+            }`,
+            meta: roleLabel(assignee.roleName),
+            searchText: `${assignee.name} ${assignee.email || ""} ${
+              assignee.roleName || ""
+            }`,
+          }));
+
+        return (
+          <FormField
+            key={name}
+            label={label}
+            required
+            hint="Koreksi tiket DONE: hapus atau tambahkan petugas pelaksana. Perubahan penugasan tercatat di riwayat dan audit."
+            className="sm:col-span-2"
+          >
+            <div className="space-y-2">
+              {selectedTechnicians.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {selectedTechnicians.map((technician) => (
+                    <span
+                      key={technician.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground"
+                    >
+                      {technician.name}
+                      {technician.roleName
+                        ? ` (${roleLabel(technician.roleName)})`
+                        : ""}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedTechnicianIds((prev) =>
+                            prev.filter((id) => id !== technician.id)
+                          )
+                        }
+                        disabled={submitting}
+                        aria-label={`Hapus ${technician.name}`}
+                        className="rounded-full p-0.5 text-muted-foreground transition hover:bg-background hover:text-danger disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Belum ada petugas dipilih.
+                </p>
+              )}
+              <SearchableCombobox
+                value=""
+                onChange={(value) => {
+                  if (value && !selectedSet.has(value)) {
+                    setSelectedTechnicianIds((prev) => [...prev, value]);
+                  }
+                }}
+                options={comboboxOptions}
+                disabled={submitting}
+                placeholder="Tambah petugas Teknisi, NOC, atau Helpdesk..."
+                searchPlaceholder="Ketik nama, email, atau role..."
+                emptyText="Semua petugas sudah dipilih atau tidak ditemukan."
+                ariaLabel="Tambah petugas pelaksana"
+              />
+            </div>
+          </FormField>
+        );
+      }
+
       if (!isEdit && canAssignAssignee) {
         const roleLabel = (roleName) =>
           roleName === ROLES.NOC
@@ -1775,7 +1898,9 @@ export function TicketCreateForm({
           label={label}
           hint={
             isEdit
-              ? "Penugasan dikelola melalui Tambah Teknisi atau Handover Ticket."
+              ? ticket?.status === "DONE"
+                ? "Penugasan teknisi dikelola melalui tombol Tambah Teknisi di halaman Detail Tiket (koreksi tiket DONE)."
+                : "Penugasan dikelola melalui Tambah Teknisi atau Handover Ticket."
               : "Otomatis dari akun pembuat tiket."
           }
         >
@@ -2001,6 +2126,13 @@ export function TicketCreateForm({
       return;
     }
 
+    if (isEdit && canEditAssignee && selectedTechnicianIds.length === 0) {
+      setErrorMessage(
+        "Pilih minimal satu petugas Teknisi, NOC, atau Helpdesk pada field Ditugaskan ke."
+      );
+      return;
+    }
+
     if (
       isEdit &&
       ticket?.status === "DONE" &&
@@ -2043,6 +2175,13 @@ export function TicketCreateForm({
       }
       if (isEdit) {
         delete payloadValues.assigneeId;
+        if (canEditAssignee) {
+          payloadValues.technicianIds = selectedTechnicianIds;
+        } else {
+          delete payloadValues.technicianIds;
+        }
+      } else {
+        delete payloadValues.technicianIds;
       }
       if (!isEdit && type === "TERMINASI") {
         // GPS dan material dilengkapi setelah tiket dibuat.

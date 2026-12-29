@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   Boxes,
@@ -8,6 +10,14 @@ import {
   Ticket,
 } from "lucide-react";
 import { MaterialUsageFilters } from "@/components/reports/material-usage-filters";
+import {
+  CHART_PALETTE,
+  ChartCard,
+  CompositionDonutCard,
+  HorizontalBarList,
+  SimpleBarCard,
+  TICKET_TYPE_COLORS,
+} from "@/components/reports/operational-charts";
 import { TablePagination } from "@/components/reports/table-pagination";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
@@ -379,6 +389,79 @@ export function MaterialUsageReport({
             Material yang sama dari dua sumber dihitung terpisah.
           </p>
 
+          <section className="grid items-start gap-4 lg:grid-cols-3">
+            <CompositionDonutCard
+              title="Sumber Material"
+              description="Perbandingan baris pemakaian dari gudang kantor dan reseller."
+              items={[
+                {
+                  key: "GUDANG_KANTOR",
+                  label: "Gudang Kantor",
+                  value: summary.officeCount || 0,
+                  color: "var(--chart-1)",
+                },
+                {
+                  key: "RESELLER",
+                  label: "Reseller",
+                  value: summary.resellerCount || 0,
+                  color: "var(--chart-2)",
+                },
+              ]}
+              total={summary.usageCount}
+              unit="baris"
+              ariaLabel="Grafik donat sumber material"
+            />
+            <SimpleBarCard
+              title="Pemakaian per Jenis Tiket"
+              description="Jumlah baris pemakaian material pada tiap jenis tiket."
+              items={(summary.byTicketType || []).map((row, index) => ({
+                key: row.key,
+                label: row.name,
+                value: row.count,
+                color:
+                  TICKET_TYPE_COLORS[row.key] ||
+                  CHART_PALETTE[index % CHART_PALETTE.length],
+              }))}
+              total={summary.usageCount}
+              unit="baris"
+              maxItems={8}
+            />
+            <SimpleBarCard
+              title="Sebaran Gudang Material"
+              description="Jumlah baris pemakaian material per gudang asal."
+              items={(summary.byLocation || []).map((row, index) => ({
+                key: row.key,
+                label: row.name,
+                value: row.count,
+                color: CHART_PALETTE[index % CHART_PALETTE.length],
+              }))}
+              total={summary.usageCount}
+              unit="baris"
+              maxItems={8}
+            />
+          </section>
+
+          <ChartCard
+            title="Material Paling Banyak Dipakai"
+            description="Peringkat material berdasarkan jumlah baris pemakaian (Kantor dan Reseller dihitung per sumber)."
+            badge={`${summary.itemCount} jenis material`}
+            icon={Package}
+          >
+            <HorizontalBarList
+              items={(summary.materialRanking || []).map((item, index) => ({
+                key: item.key,
+                label: `${item.name} · ${item.sourceLabel}${
+                  item.resellerName ? ` (${item.resellerName})` : ""
+                } · ${item.totalLabel} ${item.unit}`,
+                value: item.lines,
+                color: CHART_PALETTE[index % CHART_PALETTE.length],
+              }))}
+              unit="baris"
+              maxItems={8}
+              emptyText="Belum ada pemakaian material pada filter ini."
+            />
+          </ChartCard>
+
           <div className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3.5 md:grid-cols-2">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -426,24 +509,6 @@ export function MaterialUsageReport({
             </div>
           </div>
 
-          {summary.topMaterials.length > 0 ? (
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Material Paling Banyak Dipakai
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {summary.topMaterials.map((item) => (
-                  <Badge key={item.itemId} variant="secondary">
-                    {item.name}
-                    {item.resellerName ? ` (${item.resellerName})` : ""}
-                    {item.source === "RESELLER" ? " · Reseller" : ""}
-                    {item.source === "GUDANG_KANTOR" ? " · Kantor" : ""}:{" "}
-                    {item.total} {item.unit}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          ) : null}
         </CardContent>
       </Card>
 
