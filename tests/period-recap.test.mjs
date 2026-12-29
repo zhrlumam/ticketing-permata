@@ -288,6 +288,6 @@ test("judul rekap memakai rentang periode 20-19", () => {
   assert.match(text, /SELASA 15-12-2026/);
   assert.match(
     text,
-    /RINGKASAN PERIODE: DONE 1, MENUNGGU_VERIFIKASI 0, DITOLAK 0, PROSES 2, BARU 3/
+    /RINGKASAN PERIODE: DONE 1, MENUNGGU_VERIFIKASI 0, DITOLAK 0, PROSES 2, PENDING 0, BARU 3/
   );
 });

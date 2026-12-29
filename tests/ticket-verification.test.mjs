@@ -14,6 +14,7 @@ import {
 import { getPeriodKey } from "@/lib/ticket-period";
 import { getTechnicianDashboardData } from "@/lib/technician-dashboard-data";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
+import { ensureCompletionPrerequisites } from "./helpers/complete-ticket-fixtures.mjs";
 
 const RUN_ID = `TEST-${Date.now()}`;
 const cleanup = {
@@ -61,6 +62,7 @@ async function createTicketFixture({ withAssignment }) {
     select: { id: true, ticketNumber: true },
   });
   cleanup.ticketIds.push(ticket.id);
+  await ensureCompletionPrerequisites(ticket.id, cleanup.userIds[0]);
 
   if (withAssignment) {
     await prisma.ticketAssignment.create({

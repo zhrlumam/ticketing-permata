@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { prisma } from "@/lib/prisma";
 import { createTicket } from "@/lib/ticket-service";
+import { cancelTicketWithAudit } from "@/lib/ticket-cancel-service";
 import { createTicketSchema } from "@/lib/validations/ticket";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
 
@@ -125,7 +126,7 @@ test("validasi broadcastEnabled: default true untuk tiga jenis tiket, Terminasi 
   assert.equal("broadcastEnabled" in terminationNonBoolean.data, false);
 });
 
-test("createTicket menghormati opsi broadcast: nonaktif melewati notifier, in-app tetap; aktif dan Terminasi tetap broadcast", async () => {
+test("createTicket menghormati opsi broadcast: nonaktif tetap Telegram tanpa WhatsApp, in-app tetap; aktif dan Terminasi mengirim keduanya", async () => {
   const keys = [
     "OPS_NOTIFIER_URL",
     "OPS_NOTIFIER_API_TOKEN",
@@ -206,7 +207,11 @@ test("createTicket menghormati opsi broadcast: nonaktif melewati notifier, in-ap
       id: helpdesk.id,
       name: helpdesk.name,
       roleName: ROLES.HELPDESK,
-      permissions: [PERMISSIONS.TICKETS_CREATE, PERMISSIONS.TICKETS_VIEW],
+      permissions: [
+        PERMISSIONS.TICKETS_CREATE,
+        PERMISSIONS.TICKETS_VIEW,
+        PERMISSIONS.TICKETS_UPDATE,
+      ],
     };
 
     // Nonaktif: tidak ada request broadcast keluar, notifikasi in-app tetap.
@@ -225,7 +230,19 @@ test("createTicket menghormati opsi broadcast: nonaktif melewati notifier, in-ap
     cleanup.ticketIds.push(disabledTicket.id);
 
     assert.equal(disabledTicket.broadcastEnabled, false);
-    assert.equal(requests.length, 0, "broadcast nonaktif tidak boleh memanggil notifier");
+    const disabledSends = requests.filter(
+      (entry) => entry.method === "POST" && entry.url === "/send"
+    );
+    assert.equal(
+      disabledSends.length,
+      1,
+      "broadcast nonaktif tetap mengirim Telegram tanpa WhatsApp"
+    );
+    assert.equal(disabledSends[0].body.channel, "telegram");
+    assert.equal(
+      requests.some((entry) => entry.body?.channel === "whatsapp"),
+      false
+    );
 
     const storedDisabled = await prisma.ticket.findUnique({
       where: { id: disabledTicket.id },
@@ -304,6 +321,45 @@ test("createTicket menghormati opsi broadcast: nonaktif melewati notifier, in-ap
       (entry) => entry.method === "POST" && entry.url === "/send"
     );
     assert.equal(terminationSends.length, 2);
+
+    // Cancel tiket: broadcast Telegram lengkap ke topic audit, tanpa WhatsApp.
+    const cancellationTicket = await createTicket({
+      actor: helpdeskActor,
+      data: createTicketSchema.parse({
+        type: "MAINTENANCE",
+        customerId: customer.id,
+        kendala: `${RUN_ID} Akan Dibatalkan`,
+        assigneeId: technician.id,
+      }),
+      meta: {},
+    });
+    cleanup.ticketIds.push(cancellationTicket.id);
+    requests.length = 0;
+    await cancelTicketWithAudit({
+      actor: helpdeskActor,
+      ticketId: cancellationTicket.id,
+      reason: "Salah input pelanggan",
+      meta: {},
+    });
+    const cancelSends = requests.filter(
+      (entry) => entry.method === "POST" && entry.url === "/send"
+    );
+    assert.equal(cancelSends.length, 1);
+    assert.equal(cancelSends[0].body.channel, "telegram");
+    assert.match(cancelSends[0].body.message, /🔔 PermataOps · Tiket Dibatalkan/);
+    assert.match(cancelSends[0].body.message, /Status: Dibatalkan/);
+    assert.match(cancelSends[0].body.message, /Status Sebelumnya: Proses/);
+    assert.match(cancelSends[0].body.message, /Dibatalkan oleh: /);
+    assert.match(cancelSends[0].body.message, /Alasan: Salah input pelanggan/);
+    assert.match(cancelSends[0].body.message, /Teknisi: /);
+    assert.ok(
+      cancelSends[0].body.button?.url?.includes(cancellationTicket.id),
+      "Tiket Dibatalkan harus memiliki tombol Lihat Tiket"
+    );
+    assert.equal(
+      requests.some((entry) => entry.body?.channel === "whatsapp"),
+      false
+    );
   } finally {
     for (const key of keys) {
       if (originals[key] === undefined) delete process.env[key];

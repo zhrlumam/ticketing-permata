@@ -251,6 +251,7 @@ function MonitoringPanel({ tickets, filters, technicianOptions, areaOptions }) {
                 <option value="all">Semua status</option>
                 <option value="BARU">Belum dikerjakan (BARU)</option>
                 <option value="PROSES">Sedang dikerjakan (PROSES)</option>
+                <option value="PENDING">Pending (PENDING)</option>
                 <option value="MENUNGGU_VERIFIKASI">
                   Menunggu verifikasi (MENUNGGU_VERIFIKASI)
                 </option>

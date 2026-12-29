@@ -15,12 +15,13 @@ import {
   verifyTicket,
 } from "@/lib/ticket-service";
 import {
-  MAX_TICKET_EVIDENCE_COUNT,
   TICKET_EVIDENCE_CATEGORIES,
+  getAllowedTicketEvidenceCategories,
   getRequiredTicketEvidenceCategories,
 } from "@/lib/ticket-constants";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
 import { getPeriodKey } from "@/lib/ticket-period";
+import { ensureWorkActivity } from "./helpers/complete-ticket-fixtures.mjs";
 
 const RUN_ID = `TEST-PHOTO-${Date.now()}`;
 const cleanup = {
@@ -68,37 +69,34 @@ test.after(async () => {
   await prisma.$disconnect();
 });
 
-test("kategori foto wajib hanya untuk Maintenance dan Instalasi Baru", () => {
-  assert.equal(MAX_TICKET_EVIDENCE_COUNT, 3);
-  assert.deepEqual(
-    getRequiredTicketEvidenceCategories({ type: "MAINTENANCE" }),
-    [TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER, TICKET_EVIDENCE_CATEGORIES.PENDUKUNG]
-  );
-  assert.deepEqual(
-    getRequiredTicketEvidenceCategories({
-      type: "INSTALASI",
-      installation: { layanan: "Instalasi Baru" },
-    }),
-    [TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER, TICKET_EVIDENCE_CATEGORIES.PENDUKUNG]
-  );
-  assert.deepEqual(
-    getRequiredTicketEvidenceCategories({
-      type: "INSTALASI",
-      installation: { layanan: "Migrasi" },
-    }),
-    []
-  );
-  assert.deepEqual(
-    getRequiredTicketEvidenceCategories({ type: "LAPORAN_KHUSUS" }),
-    []
-  );
-  assert.deepEqual(
-    getRequiredTicketEvidenceCategories({ type: "TERMINASI" }),
-    []
-  );
+test("semua tiket mewajibkan Foto Rumah Customer dan Foto Pendukung", () => {
+  for (const type of [
+    "LAPORAN_KHUSUS",
+    "INSTALASI",
+    "MAINTENANCE",
+    "TERMINASI",
+    "PEMELIHARAAN",
+  ]) {
+    assert.deepEqual(
+      getRequiredTicketEvidenceCategories({ type }),
+      [
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
+      ],
+      `Tiket ${type} wajib Foto Rumah Customer dan Foto Pendukung`
+    );
+    assert.deepEqual(
+      getAllowedTicketEvidenceCategories({ type }),
+      [
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
+      ],
+      `Tiket ${type} mengizinkan Foto Rumah Customer dan Foto Pendukung`
+    );
+  }
 });
 
-test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan", async (t) => {
+test("foto tiket: Foto Rumah Customer wajib, jumlah tidak dibatasi, foto rumah masuk data pelanggan", async (t) => {
   const technicianRole = await prisma.role.findUnique({
     where: { name: ROLES.TEKNISI },
     select: { id: true },
@@ -181,36 +179,51 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
     });
   }
 
-  await t.test("tiket umum maksimal 3 foto, foto keempat ditolak", async () => {
+  await t.test("jumlah foto tidak dibatasi, Foto Pendukung diizinkan, kategori lama lain ditolak", async () => {
     const ticket = await createProcessingTicket({
       type: "LAPORAN_KHUSUS",
     });
 
-    for (let index = 1; index <= MAX_TICKET_EVIDENCE_COUNT; index += 1) {
-      const saved = await savePhoto(ticket.id, {
-        category: TICKET_EVIDENCE_CATEGORIES.BUKTI,
-        name: `bukti-${index}.jpg`,
-      });
-      assert.equal(saved.category, TICKET_EVIDENCE_CATEGORIES.BUKTI);
-    }
-
     await assert.rejects(
       savePhoto(ticket.id, {
         category: TICKET_EVIDENCE_CATEGORIES.BUKTI,
-        name: "bukti-4.jpg",
+        name: "bukti-lama.jpg",
       }),
-      (error) => error.statusCode === 409 && /Maksimal 3 foto/.test(error.message)
+      (error) => error.statusCode === 400
+    );
+    await assert.rejects(
+      savePhoto(ticket.id, {
+        category: TICKET_EVIDENCE_CATEGORIES.SEBELUM,
+        name: "sebelum-lama.jpg",
+      }),
+      (error) => error.statusCode === 400
     );
 
+    const pendukung = await savePhoto(ticket.id, {
+      category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
+      name: "pendukung-1.jpg",
+    });
+    assert.equal(pendukung.category, TICKET_EVIDENCE_CATEGORIES.PENDUKUNG);
+    assert.equal(pendukung.categoryLabel, "Foto Pendukung");
+
+    for (let index = 1; index <= 5; index += 1) {
+      const saved = await savePhoto(ticket.id, {
+        category: TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        name: `rumah-${index}.jpg`,
+      });
+      assert.equal(saved.category, TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER);
+    }
+
     const detail = await getTicketDetail({ user: actor, ticketId: ticket.id });
-    assert.equal(detail.evidences.length, 3);
+    assert.equal(detail.evidences.length, 6);
   });
 
-  await t.test("Maintenance wajib foto rumah + pendukung, kategori lain ditolak", async () => {
+  await t.test("Foto Rumah Customer tersimpan ke pelanggan dan wajib sebelum selesai", async () => {
     const customer = await prisma.customer.create({
       data: {
         name: `${RUN_ID} Customer Maintenance`,
         mapUrl: null,
+        packageName: `${RUN_ID} Paket 50 Mbps`,
       },
       select: { id: true, name: true },
     });
@@ -221,6 +234,7 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       customerId: customer.id,
       customerName: customer.name,
     });
+    await ensureWorkActivity(ticket.id, technician.id);
 
     await assert.rejects(
       completeTicket({
@@ -238,19 +252,30 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
         /Foto Pendukung/.test(error.message)
     );
 
-    await assert.rejects(
-      savePhoto(ticket.id, {
-        category: TICKET_EVIDENCE_CATEGORIES.BUKTI,
-        name: "umum.jpg",
-      }),
-      (error) => error.statusCode === 400
-    );
-
     const housePhoto = await savePhoto(ticket.id, {
       category: TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
       name: "rumah.jpg",
       latitude: "-6.2000001",
       longitude: "106.8000001",
+    });
+    await assert.rejects(
+      completeTicket({
+        actor,
+        ticketId: ticket.id,
+        confirmNoMaterial: true,
+        generalNotes: "Selesai",
+        latitude: -6.2,
+        longitude: 106.8,
+        meta: {},
+      }),
+      (error) =>
+        error.statusCode === 409 &&
+        /Foto Pendukung/.test(error.message) &&
+        !/Foto Rumah Customer/.test(error.message)
+    );
+    await savePhoto(ticket.id, {
+      category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
+      name: "pendukung.jpg",
     });
     assert.equal(housePhoto.category, TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER);
     assert.equal(
@@ -295,24 +320,19 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
     assert.equal(file.mimeType, "image/jpeg");
     assert.deepEqual(Buffer.from(file.buffer), fakeJpeg);
 
-    await assert.rejects(
-      completeTicket({
-        actor,
-        ticketId: ticket.id,
-        confirmNoMaterial: true,
-        generalNotes: "Selesai",
-        latitude: -6.2,
-        longitude: 106.8,
-        meta: {},
-      }),
-      (error) =>
-        error.statusCode === 409 && /Foto Pendukung/.test(error.message)
-    );
-
-    await savePhoto(ticket.id, {
-      category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
-      name: "pendukung.jpg",
+    const detailWithCustomer = await getTicketDetail({
+      user: actor,
+      ticketId: ticket.id,
     });
+    assert.match(
+      detailWithCustomer.customer.housePhotoUrl,
+      new RegExp(`/api/tickets/${ticket.id}/customer-house-photo/file`)
+    );
+    assert.equal(
+      detailWithCustomer.customer.packageName,
+      `${RUN_ID} Paket 50 Mbps`
+    );
+    assert.ok(detailWithCustomer.customer.mapUrl);
 
     const submitted = await completeTicket({
       actor,
@@ -326,7 +346,6 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
     assert.equal(submitted.status, "MENUNGGU_VERIFIKASI");
     assert.equal(submitted.evidences.length, 2);
 
-    // Tiket menunggu verifikasi sudah ditutup buku: foto tidak dapat ditambah maupun dihapus.
     const customerBeforeLock = await prisma.customer.findUnique({
       where: { id: customer.id },
       select: {
@@ -339,8 +358,8 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
 
     await assert.rejects(
       savePhoto(ticket.id, {
-        category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
-        name: "setelah-done.jpg",
+        category: TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        name: "setelah-menunggu.jpg",
       }),
       (error) => error.statusCode === 409
     );
@@ -378,12 +397,13 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
     );
   });
 
-  await t.test("Instalasi Baru wajib foto; data pelanggan baru membawa foto rumah + long/lat/maps", async () => {
+  await t.test("Instalasi Baru wajib Foto Rumah Customer; pelanggan baru membawa foto + koordinat", async () => {
     const ticket = await createProcessingTicket({
       type: "INSTALASI",
       customerName: `${RUN_ID} Pelanggan Instalasi Baru`,
       installation: { layanan: "Instalasi Baru" },
     });
+    await ensureWorkActivity(ticket.id, technician.id);
 
     await assert.rejects(
       completeTicket({
@@ -396,9 +416,7 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
         meta: {},
       }),
       (error) =>
-        error.statusCode === 409 &&
-        /Foto Rumah Customer/.test(error.message) &&
-        /Foto Pendukung/.test(error.message)
+        error.statusCode === 409 && /Foto Rumah Customer/.test(error.message)
     );
 
     const housePhoto = await savePhoto(ticket.id, {
@@ -407,7 +425,10 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
       latitude: "-6.3000001",
       longitude: "106.9000001",
     });
-    assert.equal(housePhoto.mapUrl, "https://www.google.com/maps?q=-6.3000001,106.9000001");
+    assert.equal(
+      housePhoto.mapUrl,
+      "https://www.google.com/maps?q=-6.3000001,106.9000001"
+    );
     await savePhoto(ticket.id, {
       category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
       name: "pendukung-instalasi.jpg",
@@ -457,6 +478,24 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
     );
   });
 
+  await t.test("tiket tanpa relasi pelanggan tetap dapat menyimpan Foto Rumah Customer", async () => {
+    const ticket = await createProcessingTicket({
+      type: "PEMELIHARAAN",
+      customerName: `${RUN_ID} Pemeliharaan`,
+    });
+    const saved = await savePhoto(ticket.id, {
+      category: TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+      name: "rumah-pemeliharaan.jpg",
+    });
+    assert.equal(saved.ticketId, ticket.id);
+    const detail = await getTicketDetail({ user: actor, ticketId: ticket.id });
+    assert.equal(detail.evidences.length, 1);
+    assert.equal(
+      detail.evidences[0].category,
+      TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER
+    );
+  });
+
   await t.test(
     "pelanggan baru dari tiket Instalasi memakai prefix kode area",
     async () => {
@@ -473,6 +512,15 @@ test("foto tiket maksimal 3, kategori wajib, dan foto rumah masuk data pelanggan
         type: "INSTALASI",
         customerName: "ANIK",
         installation: { layanan: "Migrasi", areaId: area.id },
+      });
+      await ensureWorkActivity(ticket.id, technician.id);
+      await savePhoto(ticket.id, {
+        category: TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        name: "rumah-prefix.jpg",
+      });
+      await savePhoto(ticket.id, {
+        category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
+        name: "pendukung-prefix.jpg",
       });
 
       const submitted = await completeTicket({

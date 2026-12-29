@@ -38,7 +38,10 @@ export function CopyTextButton({
       onClick={handleCopy}
       aria-label={label}
       title={label}
-      className={cn("text-muted-foreground hover:text-foreground", className)}
+      className={cn(
+        "size-5 rounded-md text-muted-foreground hover:text-foreground",
+        className
+      )}
     >
       {copied ? (
         <Check className="size-3.5 text-success" />

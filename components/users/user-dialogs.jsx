@@ -76,7 +76,7 @@ function SerpoRoleField({ checked, onChange, disabled }) {
   return (
     <FormField
       label="Role Tambahan"
-      hint="SERPO hanya dapat dipasang pada pengguna dengan role utama TEKNISI. Teknisi ber-SERPO dapat membuat tiket TERMINASI dan INSTALASI mandiri dan tiket langsung melekat ke pembuatnya tanpa diambil."
+      hint="SERPO hanya dapat dipasang pada pengguna dengan role utama TEKNISI sebagai label teknisi SERPO. Teknisi ber-SERPO dapat membuat tiket INSTALASI, TERMINASI, dan PEMELIHARAAN secara mandiri dan tiket langsung melekat ke pembuatnya."
     >
       <label
         className={`flex items-start gap-2.5 rounded-xl border border-border bg-background/60 p-3 transition ${
@@ -97,7 +97,8 @@ function SerpoRoleField({ checked, onChange, disabled }) {
             SERPO
           </span>
           <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
-            Izinkan membuat Tiket Terminasi secara mandiri.
+            Label teknisi SERPO: izinkan membuat Tiket Instalasi, Terminasi, dan
+            Pemeliharaan secara mandiri.
           </span>
         </span>
       </label>

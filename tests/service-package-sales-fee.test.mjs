@@ -15,6 +15,7 @@ import {
 import { getOperationalReport } from "@/lib/operational-report-service";
 import { createTicketSchema } from "@/lib/validations/ticket";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
+import { ensureCompletionPrerequisites } from "./helpers/complete-ticket-fixtures.mjs";
 
 const RUN_ID = `TEST-FEE-${Date.now()}`;
 const cleanup = {
@@ -145,6 +146,7 @@ test("fee sales paket tersimpan dan tiket instalasi memakai snapshot saat dibuat
     });
     assert.equal(updatedPackage.salesFee, 50000);
 
+    await ensureCompletionPrerequisites(created.id, technician.id);
     const submitted = await completeTicket({
       actor: technicianActor,
       ticketId: created.id,

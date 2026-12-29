@@ -11,6 +11,7 @@ import {
 } from "@/lib/ticket-service";
 import { createTicketSchema } from "@/lib/validations/ticket";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
+import { ensureCompletionPrerequisites } from "./helpers/complete-ticket-fixtures.mjs";
 
 const RUN_ID = `TEST-PKGCHG-${Date.now()}`;
 const cleanup = {
@@ -121,6 +122,7 @@ test("perubahan paket otomatis untuk Upgrade/Downgrade saat tiket DONE", async (
   }
 
   async function completeAsTechnician(ticketId) {
+    await ensureCompletionPrerequisites(ticketId, technicianActor.id);
     return completeTicket({
       actor: technicianActor,
       ticketId,

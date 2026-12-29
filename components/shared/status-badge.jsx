@@ -13,6 +13,11 @@ const TICKET_STATUS_CONFIG = {
     variant: "warning",
     dot: "bg-warning",
   },
+  PENDING: {
+    label: "PENDING",
+    variant: "secondary",
+    dot: "bg-purple",
+  },
   MENUNGGU_VERIFIKASI: {
     label: "MENUNGGU VERIFIKASI",
     variant: "secondary",

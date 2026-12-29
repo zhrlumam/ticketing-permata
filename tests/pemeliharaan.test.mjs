@@ -20,8 +20,8 @@ import {
   deleteTicketEvidence,
   saveTicketEvidence,
 } from "@/lib/ticket-evidence-service";
+import { saveTicketWorkActivity } from "@/lib/ticket-work-activity-service";
 import {
-  MAX_TICKET_EVIDENCE_COUNT,
   PEMELIHARAAN_JOB_TYPES,
   PEMELIHARAAN_JOB_TYPE_LABELS,
   PEMELIHARAAN_OBJECTS,
@@ -69,6 +69,7 @@ function technicianActor(userId, name = "Test Technician") {
     id: userId,
     name,
     roleName: ROLES.TEKNISI,
+    additionalRoles: [{ name: ROLES.SERPO }],
     permissions: [
       PERMISSIONS.TICKETS_VIEW_ASSIGNED,
       PERMISSIONS.TICKETS_UPDATE,
@@ -297,20 +298,17 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
     assert.deepEqual(
       getRequiredTicketEvidenceCategories({ type: "PEMELIHARAAN" }),
       [
-        TICKET_EVIDENCE_CATEGORIES.SEBELUM,
-        TICKET_EVIDENCE_CATEGORIES.SESUDAH,
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
       ]
     );
     assert.deepEqual(
       getAllowedTicketEvidenceCategories({ type: "PEMELIHARAAN" }),
       [
-        TICKET_EVIDENCE_CATEGORIES.SEBELUM,
-        TICKET_EVIDENCE_CATEGORIES.SESUDAH,
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
         TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
       ]
     );
-    assert.equal(MAX_TICKET_EVIDENCE_COUNT, 3);
-
     const invalid = createTicketSchema.safeParse({ type: "PEMELIHARAAN" });
     assert.equal(invalid.success, false);
     const messages = invalid.error.issues.map((issue) => issue.message);
@@ -523,8 +521,15 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
   });
 
   await t.test(
-    "dokumentasi foto sebelum/sesudah/pendukung dan validasi pengajuan",
+    "aktivitas pengerjaan, Foto Rumah Customer wajib, dan validasi pengajuan",
     async () => {
+      await saveTicketWorkActivity({
+        actor: technician,
+        ticketId: mainTicket.id,
+        description: "Pemeriksaan awal konektor dan redaman",
+        meta: {},
+      });
+
       await assert.rejects(
         completeTicket({
           actor: technician,
@@ -535,8 +540,8 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
         }),
         (error) =>
           error.statusCode === 409 &&
-          /Foto Sebelum/.test(error.message) &&
-          /Foto Sesudah/.test(error.message)
+          /Foto Rumah Customer/.test(error.message) &&
+          !/Foto Sebelum/.test(error.message)
       );
 
       async function savePhoto(category, name, coordinates = {}) {
@@ -552,20 +557,16 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
         return saved;
       }
 
-      const before = await savePhoto(
-        TICKET_EVIDENCE_CATEGORIES.SEBELUM,
-        "sebelum.jpg",
+      const firstHouse = await savePhoto(
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        "rumah-1.jpg",
         { latitude: "-6.3001", longitude: "106.9001" }
       );
-      assert.equal(before.category, TICKET_EVIDENCE_CATEGORIES.SEBELUM);
-      assert.equal(before.categoryLabel, "Foto Sebelum");
-
-      const after = await savePhoto(
-        TICKET_EVIDENCE_CATEGORIES.SESUDAH,
-        "sesudah.jpg"
+      assert.equal(
+        firstHouse.category,
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER
       );
-      assert.equal(after.category, TICKET_EVIDENCE_CATEGORIES.SESUDAH);
-      assert.equal(after.categoryLabel, "Foto Sesudah");
+      assert.equal(firstHouse.categoryLabel, "Foto Rumah Customer");
 
       await assert.rejects(
         saveTicketEvidence({
@@ -580,6 +581,21 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
 
       await assert.rejects(
         saveTicketEvidence({
+          actor: technician,
+          ticketId: mainTicket.id,
+          file: {
+            buffer: FAKE_JPEG,
+            mimeType: "image/jpeg",
+            name: "sebelum-ditolak.jpg",
+          },
+          category: TICKET_EVIDENCE_CATEGORIES.SEBELUM,
+          meta: {},
+        }),
+        (error) => error.statusCode === 400
+      );
+
+      await assert.rejects(
+        saveTicketEvidence({
           actor: helpdesk,
           ticketId: mainTicket.id,
           file: {
@@ -587,24 +603,35 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
             mimeType: "image/jpeg",
             name: "bukan-teknisi.jpg",
           },
-          category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
+          category: TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
           meta: {},
         }),
         (error) => error.statusCode === 403
       );
 
+      const secondHouse = await savePhoto(
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        "rumah-2.jpg"
+      );
+      const thirdHouse = await savePhoto(
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        "rumah-3.jpg"
+      );
+      const fourthHouse = await savePhoto(
+        TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
+        "rumah-4.jpg"
+      );
       const supporting = await savePhoto(
         TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
-        "pendukung.jpg"
+        "pendukung-1.jpg"
       );
-      assert.equal(supporting.category, TICKET_EVIDENCE_CATEGORIES.PENDUKUNG);
-      evidenceIds = { before, after, supporting };
-
-      await assert.rejects(
-        savePhoto(TICKET_EVIDENCE_CATEGORIES.PENDUKUNG, "keempat.jpg"),
-        (error) =>
-          error.statusCode === 409 && /Maksimal 3 foto/.test(error.message)
-      );
+      evidenceIds = {
+        firstHouse,
+        secondHouse,
+        thirdHouse,
+        fourthHouse,
+        supporting,
+      };
 
       await assert.rejects(
         completeTicket({
@@ -637,8 +664,15 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
       assert.equal(submitted.completionLongitude, 106.9001);
       assert.deepEqual(
         submitted.evidences.map((evidence) => evidence.category).sort(),
-        ["PENDUKUNG", "SEBELUM", "SESUDAH"]
+        [
+          "PENDUKUNG",
+          "RUMAH_CUSTOMER",
+          "RUMAH_CUSTOMER",
+          "RUMAH_CUSTOMER",
+          "RUMAH_CUSTOMER",
+        ]
       );
+      assert.equal(submitted.workActivities.length, 1);
 
       const activities = await prisma.ticketActivity.findMany({
         where: { ticketId: mainTicket.id },
@@ -766,11 +800,11 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
     assert.ok(rejectedRecap.entries.some((entry) => entry.id === mainTicket.id));
     assert.ok(rejectedRecap.counts.DITOLAK >= 1);
 
-    // Teknisi memperbaiki DITOLAK: ganti foto pendukung, catatan, lalu ajukan ulang.
+    // Teknisi memperbaiki DITOLAK: ganti salah satu Foto Rumah Customer, catatan, lalu ajukan ulang.
     await deleteTicketEvidence({
       actor: technician,
       ticketId: mainTicket.id,
-      evidenceId: evidenceIds.supporting.id,
+      evidenceId: evidenceIds.thirdHouse.id,
       meta: {},
     });
     const replacement = await saveTicketEvidence({
@@ -779,9 +813,9 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
       file: {
         buffer: FAKE_JPEG,
         mimeType: "image/jpeg",
-        name: "pendukung-perbaikan.jpg",
+        name: "rumah-perbaikan.jpg",
       },
-      category: TICKET_EVIDENCE_CATEGORIES.PENDUKUNG,
+      category: TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER,
       meta: {},
     });
     cleanup.evidenceIds.push(replacement.id);
@@ -824,9 +858,9 @@ test("PEMELIHARAAN terpisah dari MAINTENANCE dan berjalan end-to-end", async (t)
     assert.equal(Number(resubmitted.pemeliharaan.latitude), -6.3002);
     assert.equal(
       resubmitted.evidences.filter(
-        (evidence) => evidence.category === "PENDUKUNG"
+        (evidence) => evidence.category === "RUMAH_CUSTOMER"
       ).length,
-      1
+      4
     );
 
     const verified = await verifyTicket({

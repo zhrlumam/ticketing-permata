@@ -16,6 +16,8 @@ import {
   Pencil,
   MapPin,
   MessageCircle,
+  Pause,
+  Play,
   Plus,
   RefreshCw,
   Trash2,
@@ -27,11 +29,12 @@ import { InventoryMutationDialog } from "@/components/inventory/inventory-dialog
 import { AddTechnicianDialog } from "@/components/tickets/add-technician-dialog";
 import { HandoverTicketDialog } from "@/components/tickets/handover-ticket-dialog";
 import { TicketEvidenceCamera } from "@/components/tickets/ticket-evidence-camera";
-import { TicketInstallationActivities } from "@/components/tickets/ticket-installation-activities";
-import { TicketTerminationActivities } from "@/components/tickets/ticket-termination-activities";
+import { TicketWorkActivities } from "@/components/tickets/ticket-work-activities";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CancelTicketDialog } from "@/components/tickets/cancel-ticket-dialog";
+import { PendingTicketDialog } from "@/components/tickets/pending-ticket-dialog";
 import { CopyTextButton } from "@/components/customers/copy-text-button";
+import { CustomerHousePhoto } from "@/components/customers/customer-house-photo";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchableCombobox } from "@/components/shared/searchable-combobox";
 import { SerialScanInput } from "@/components/shared/serial-scan-input";
@@ -59,11 +62,11 @@ import {
   SERVICE_CATEGORY_LABELS,
 } from "@/lib/service-item-constants";
 import {
-  MAX_TICKET_EVIDENCE_COUNT,
   PEMELIHARAAN_JOB_TYPE_LABELS,
   PEMELIHARAAN_OBJECT_LABELS,
   PEMELIHARAAN_PRIORITY_LABELS,
   TICKET_ACTIVITY_LABELS,
+  TICKET_STATUS_LABELS,
   TICKET_EVIDENCE_CATEGORIES,
   TICKET_EVIDENCE_CATEGORY_LABELS,
   getAllowedTicketEvidenceCategories,
@@ -121,6 +124,20 @@ function DetailRow({ label, value, className }) {
         {displayValue}
       </dd>
     </div>
+  );
+}
+
+function CopyableValue({ value, label, successMessage, className }) {
+  if (value === null || value === undefined || value === "") return null;
+  return (
+    <span className={cn("inline-flex items-start gap-1.5", className)}>
+      <span className="break-words leading-5">{value}</span>
+      <CopyTextButton
+        value={String(value)}
+        label={label}
+        successMessage={successMessage}
+      />
+    </span>
   );
 }
 
@@ -233,18 +250,57 @@ function TypeDetail({ ticket }) {
 
   if (ticket.type === "INSTALASI") {
     const detail = ticket.installation || {};
+    const customerName = ticket.customerName || ticket.customer?.name || "";
+    const customerPhone = ticket.customerPhone || ticket.customer?.phone || "";
+    const customerAddress =
+      ticket.customerAddress || ticket.customer?.address || "";
+    const customerNik = detail.nik || ticket.customer?.nik || "";
     return (
       <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+        <DetailRow label="LAYANAN" value={detail.layanan} />
         <DetailRow
-          label="LAYANAN"
-          value={detail.layanan}
-          className="sm:col-span-2"
+          label="NIK"
+          value={
+            <CopyableValue
+              value={customerNik}
+              label="Salin NIK pelanggan"
+              successMessage="NIK pelanggan disalin."
+              className="tabular-nums"
+            />
+          }
         />
-        <DetailRow label="NIK" value={detail.nik} />
         <DetailRow
-          label="PAKET"
-          value={getPackageLabel(ticket)}
+          label="NAMA PELANGGAN"
+          value={
+            <CopyableValue
+              value={customerName}
+              label="Salin nama pelanggan"
+              successMessage="Nama pelanggan disalin."
+            />
+          }
         />
+        <DetailRow
+          label="TLP / WHATSAPP"
+          value={
+            <CopyableValue
+              value={customerPhone}
+              label="Salin nomor pelanggan"
+              successMessage="Nomor pelanggan disalin."
+              className="tabular-nums"
+            />
+          }
+        />
+        <DetailRow
+          label="ALAMAT"
+          value={
+            <CopyableValue
+              value={customerAddress}
+              label="Salin alamat pelanggan"
+              successMessage="Alamat pelanggan disalin."
+            />
+          }
+        />
+        <DetailRow label="PAKET" value={getPackageLabel(ticket)} />
         <DetailRow label="PASANG" value={detail.pasang} />
         <DetailRow label="SN MODEM" value={detail.snModem} />
         <DetailRow
@@ -624,13 +680,14 @@ export function TicketDetailView({
   canEditTicket = false,
   canCorrectClosed = false,
   isTechnician,
-  isSerpoTechnician = false,
   canManageMaterial = false,
   canCorrectMaterial = false,
   canCaptureEvidence = false,
   canSaveLocation = false,
   canAssignTechnicians = false,
   canHandover = false,
+  canPending = false,
+  canResume = false,
   isSuperAdmin = false,
   materialOptions = null,
   canMutateInventory = false,
@@ -795,7 +852,43 @@ export function TicketDetailView({
 
   const evidenceList = ticket.evidences || [];
   const evidenceCount = evidenceList.length;
-  const evidenceLimitReached = evidenceCount >= MAX_TICKET_EVIDENCE_COUNT;
+  const housePhotoEvidence = [...evidenceList]
+    .reverse()
+    .find(
+      (evidence) =>
+        evidence.category === TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER &&
+        evidence.fileUrl
+    );
+  const customerHousePhotoUrl =
+    ticket.customer?.housePhotoUrl || housePhotoEvidence?.fileUrl || null;
+  const customerDisplayName =
+    ticket.customerName || ticket.customer?.name || "Pelanggan";
+  const customerPackageName =
+    ticket.customer?.packageName ||
+    ticket.customer?.servicePackage?.name ||
+    ticket.packageName ||
+    ticket.servicePackage?.name ||
+    null;
+  const customerPackageSpeed =
+    ticket.customer?.servicePackage?.speedMbps ??
+    ticket.servicePackage?.speedMbps ??
+    null;
+  const customerCoordinateMapUrl =
+    ticket.customer?.latitude != null &&
+    ticket.customer?.longitude != null &&
+    ticket.customer.latitude !== "" &&
+    ticket.customer.longitude !== ""
+      ? `https://maps.google.com/?q=${ticket.customer.latitude},${ticket.customer.longitude}`
+      : ticket.completionLatitude != null && ticket.completionLongitude != null
+        ? `https://maps.google.com/?q=${ticket.completionLatitude},${ticket.completionLongitude}`
+        : null;
+  const customerMapUrl =
+    ticket.customer?.mapUrl ||
+    customerCoordinateMapUrl ||
+    ticket.installation?.mapUrl ||
+    ticket.specialReport?.mapUrl ||
+    ticket.maintenance?.mapUrl ||
+    null;
   const requiredEvidenceCategories =
     getRequiredTicketEvidenceCategories(ticket);
   const optionalEvidenceCategories = getAllowedTicketEvidenceCategories(
@@ -809,26 +902,11 @@ export function TicketDetailView({
   const missingEvidenceCategories = requiredEvidenceCategories.filter(
     (category) => (evidenceCountByCategory.get(category) || 0) === 0
   );
-  const missingTerminationActivity =
-    ticket.type === "TERMINASI" &&
-    (ticket.termination?.activities || []).length === 0;
-  const missingInstallationActivity =
-    ticket.type === "INSTALASI" &&
-    ticket.installationActivityEnabled === true &&
-    (ticket.installation?.activities || []).length === 0;
-  const canManageTerminationActivities =
+  const missingWorkActivity = (ticket.workActivities || []).length === 0;
+  const canManageWorkActivities =
     (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     (isSuperAdmin ||
-      activeAssignments.some(
-        (assignment) =>
-          assignment.technicianId === currentUserId &&
-          assignment.status === "DIAMBIL"
-      ));
-  const canManageInstallationActivities =
-    ticket.installationActivityEnabled === true &&
-    (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
-    (isSuperAdmin ||
-      (isSerpoTechnician &&
+      (isTechnician &&
         activeAssignments.some(
           (assignment) =>
             assignment.technicianId === currentUserId &&
@@ -839,10 +917,9 @@ export function TicketDetailView({
     isAssignedToMe &&
     canComplete &&
     missingEvidenceCategories.length === 0 &&
-    !missingTerminationActivity &&
-    !missingInstallationActivity;
+    !missingWorkActivity;
   const canEditNotes =
-    ticket.status === "DIBATALKAN"
+    ticket.status === "DIBATALKAN" || ticket.status === "PENDING"
       ? false
       : ticket.status === "DONE"
         ? canCorrectClosed && canUpdate
@@ -855,10 +932,14 @@ export function TicketDetailView({
     "DONE",
     "MENUNGGU_VERIFIKASI",
     "DIBATALKAN",
+    "PENDING",
   ].includes(ticket.status);
   const canVerifyNow = awaitingVerification && canVerify;
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [pendingOpen, setPendingOpen] = useState(false);
+  const [resumeLoading, setResumeLoading] = useState(false);
   const isCancelled = ticket.status === "DIBATALKAN";
+  const isPending = ticket.status === "PENDING";
   const canCancelThisTicket =
     (currentUserRoleName === "SUPER ADMIN" ||
       (currentUserRoleName === "HELPDESK" &&
@@ -2235,14 +2316,42 @@ export function TicketDetailView({
     }
   }
 
+  async function handleResumeTicket() {
+    setResumeLoading(true);
+    try {
+      const response = await fetch(`/api/tickets/${ticket.id}/resume`, {
+        method: "POST",
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.success) {
+        toast.error(payload.message || "Gagal melanjutkan tiket pending.");
+        return;
+      }
+      toast.success(payload.message || "Tiket dilanjutkan.");
+      router.refresh();
+    } catch {
+      toast.error("Terjadi kesalahan saat melanjutkan tiket pending.");
+    } finally {
+      setResumeLoading(false);
+    }
+  }
+
   const hasTicketActions =
-    canHandover || canEditThisTicket || canCompleteNow || canVerifyNow || canCancelThisTicket;
+    canHandover ||
+    canEditThisTicket ||
+    canCompleteNow ||
+    canVerifyNow ||
+    canCancelThisTicket ||
+    canPending ||
+    canResume;
 
   function renderTicketActionButtons({ fullWidth = false } = {}) {
     const topActionCount =
       Number(Boolean(canHandover)) +
       Number(Boolean(canEditThisTicket)) +
-      Number(Boolean(canVerifyNow));
+      Number(Boolean(canVerifyNow)) +
+      Number(Boolean(canPending)) +
+      Number(Boolean(canResume));
     const topButtonClass = cn(
       "w-full min-w-0 justify-center",
       !fullWidth &&
@@ -2314,6 +2423,34 @@ export function TicketDetailView({
               TOLAK VERIFIKASI
             </Button>
           </>
+        ) : null}
+        {canPending ? (
+          <Button
+            type="button"
+            variant="outline"
+            size={buttonSize}
+            className={topButtonClass}
+            onClick={() => setPendingOpen(true)}
+          >
+            <Pause className="size-4" />
+            Pending Ticket
+          </Button>
+        ) : null}
+        {canResume ? (
+          <Button
+            type="button"
+            size={buttonSize}
+            className={completeButtonClass}
+            onClick={handleResumeTicket}
+            disabled={resumeLoading}
+          >
+            {resumeLoading ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Play className="size-4" />
+            )}
+            {resumeLoading ? "Melanjutkan..." : "Lanjutkan Pekerjaan"}
+          </Button>
         ) : null}
         {canCancelThisTicket ? (
           <Button
@@ -2410,6 +2547,52 @@ export function TicketDetailView({
               </p>
             </div>
           ) : null}
+          {isPending ? (
+            <div className="rounded-xl border border-purple/30 bg-purple-soft px-4 py-3 text-xs text-purple">
+              <p className="flex items-center gap-1.5 font-semibold">
+                <Pause className="size-3.5" />
+                Tiket Sedang Pending
+              </p>
+              <div className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+                <p>
+                  <span className="text-muted-foreground">Sejak: </span>
+                  <span className="font-semibold">
+                    {ticket.pendingAt ? formatDateTime(ticket.pendingAt) : "-"}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Rencana lanjut: </span>
+                  <span className="font-semibold">
+                    {ticket.pendingUntil
+                      ? formatDateTime(ticket.pendingUntil)
+                      : "Belum ditentukan"}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Oleh: </span>
+                  <span className="font-semibold">
+                    {ticket.pendingByName || "-"}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Status sebelumnya: </span>
+                  <span className="font-semibold">
+                    {TICKET_STATUS_LABELS[ticket.pendingFromStatus] ||
+                      ticket.pendingFromStatus ||
+                      "-"}
+                  </span>
+                </p>
+              </div>
+              <p className="mt-2 rounded-lg border border-purple/20 bg-background/70 px-3 py-2 font-medium text-foreground">
+                Alasan: {ticket.pendingReason || "-"}
+              </p>
+              <p className="mt-2 leading-relaxed text-muted-foreground">
+                Pengerjaan dijeda dan waktu pending tidak dihitung sebagai
+                durasi performa teknisi. Tekan Lanjutkan Pekerjaan saat
+                pelanggan siap dikerjakan kembali.
+              </p>
+            </div>
+          ) : null}
           {(ticket.status === "PROSES" ||
             ticket.status === "DITOLAK") &&
           lastVerificationRejection ? (
@@ -2467,57 +2650,121 @@ export function TicketDetailView({
                       (() => {
                         const phone =
                           ticket.customerPhone || ticket.customer?.phone || "";
+                        if (!phone) return "-";
                         const isTicketTaken = ticket.status !== "BARU";
                         const waHref = buildTechnicianOnTheWayWaHref({
                           ...ticket,
                           customerPhone: phone,
                         });
-                        if (!waHref) return phone || "-";
-                        if (!isTicketTaken) {
-                          return (
-                            <span
-                              title="Tiket belum ditugaskan untuk mengirim konfirmasi WA"
-                              aria-disabled="true"
-                              className={cn(
-                                buttonVariants({ variant: "outline", size: "xs" }),
-                                "inline-flex cursor-not-allowed gap-1.5 border-border bg-background font-medium tabular-nums text-muted-foreground opacity-70"
-                              )}
-                            >
-                              <MessageCircle className="size-3.5" />
-                              <span>{phone} — Konfirmasi melalui WA</span>
-                            </span>
-                          );
-                        }
                         return (
-                          <a
-                            href={waHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Kirim konfirmasi WA teknisi menuju lokasi"
-                            className={cn(
-                              buttonVariants({ variant: "outline", size: "xs" }),
-                              "inline-flex gap-1.5 border-success/25 bg-success-soft font-medium tabular-nums text-success hover:border-success/40 hover:bg-success-soft/80"
-                            )}
-                          >
-                            <MessageCircle className="size-3.5" />
-                            <span>{phone} — Konfirmasi melalui WA</span>
-                          </a>
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-medium tabular-nums text-foreground">
+                              {phone}
+                            </span>
+                            <CopyTextButton
+                              value={phone}
+                              label="Salin nomor pelanggan"
+                              successMessage="Nomor pelanggan disalin."
+                            />
+                            {waHref ? (
+                              isTicketTaken ? (
+                                <a
+                                  href={waHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Kirim konfirmasi WA teknisi menuju lokasi"
+                                  className={cn(
+                                    buttonVariants({
+                                      variant: "outline",
+                                      size: "xs",
+                                    }),
+                                    "inline-flex gap-1.5 border-success/25 bg-success-soft font-medium text-success hover:border-success/40 hover:bg-success-soft/80"
+                                  )}
+                                >
+                                  <MessageCircle className="size-3.5" />
+                                  <span>Konfirmasi melalui WA</span>
+                                </a>
+                              ) : (
+                                <span
+                                  title="Tiket belum ditugaskan untuk mengirim konfirmasi WA"
+                                  aria-disabled="true"
+                                  className={cn(
+                                    buttonVariants({
+                                      variant: "outline",
+                                      size: "xs",
+                                    }),
+                                    "inline-flex cursor-not-allowed gap-1.5 border-border bg-background font-medium text-muted-foreground opacity-70"
+                                  )}
+                                >
+                                  <MessageCircle className="size-3.5" />
+                                  <span>Konfirmasi melalui WA</span>
+                                </span>
+                              )
+                            ) : null}
+                          </span>
                         );
                       })()
                     }
                   />
                   <DetailRow
                     label="ALAMAT"
-                    value={ticket.customerAddress || ticket.customer?.address}
+                    value={
+                      (() => {
+                        const address =
+                          ticket.customerAddress || ticket.customer?.address || "";
+                        if (!address) return "-";
+                        return (
+                          <span className="inline-flex items-start gap-1.5">
+                            <span className="break-words">{address}</span>
+                            <CopyTextButton
+                              value={address}
+                              label="Salin alamat pelanggan"
+                              successMessage="Alamat pelanggan disalin."
+                            />
+                          </span>
+                        );
+                      })()
+                    }
                     className="sm:col-span-2"
                   />
-                  {ticket.customer?.mapUrl ? (
+                  <DetailRow
+                    label="PAKET INTERNET"
+                    value={
+                      customerPackageName ? (
+                        <span>
+                          {customerPackageName}
+                          {customerPackageSpeed != null
+                            ? ` (${customerPackageSpeed} Mbps)`
+                            : ""}
+                        </span>
+                      ) : null
+                    }
+                  />
+                  {customerMapUrl ? (
                     <DetailRow
                       label="MAP"
-                      value={<MapLink href={ticket.customer.mapUrl} />}
+                      value={<MapLink href={customerMapUrl} />}
                       className="sm:col-span-2"
                     />
                   ) : null}
+                  <DetailRow
+                    label="FOTO RUMAH CUSTOMER"
+                    value={
+                      customerHousePhotoUrl ? (
+                        <div className="max-w-sm">
+                          <CustomerHousePhoto
+                            photoUrl={customerHousePhotoUrl}
+                            customerName={customerDisplayName}
+                          />
+                        </div>
+                      ) : (
+                        <span className="block rounded-xl border border-dashed border-border bg-muted/25 px-3 py-3 text-[11px] text-muted-foreground">
+                          Belum ada foto rumah customer.
+                        </span>
+                      )
+                    }
+                    className="sm:col-span-2"
+                  />
                 </dl>
               </CardContent>
             </Card>
@@ -2609,57 +2856,31 @@ export function TicketDetailView({
             </CardContent>
           </Card>
 
-          {ticket.type === "TERMINASI" ? (
-            <TicketTerminationActivities
-              ticket={ticket}
-              canManage={canManageTerminationActivities}
-              coords={coords}
-            />
-          ) : null}
-
-          {ticket.type === "INSTALASI" &&
-          ticket.installationActivityEnabled === true ? (
-            <TicketInstallationActivities
-              ticket={ticket}
-              canManage={canManageInstallationActivities}
-              coords={coords}
-            />
-          ) : null}
-
           <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
-                <CardTitle>
-                  {ticket.type === "TERMINASI"
-                    ? "Foto Bukti Terminasi"
-                    : ticket.type === "PEMELIHARAAN"
-                      ? "Dokumentasi Foto Pemeliharaan"
-                      : "Foto Tiket"}
-                </CardTitle>
+                <CardTitle>Foto Rumah Customer & Foto Pendukung</CardTitle>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Maksimal {MAX_TICKET_EVIDENCE_COUNT}{" "}
-                  {ticket.type === "TERMINASI" ? "foto bukti" : "foto"} per
-                  tiket. Foto dapat diambil dari kamera (dengan frame koordinat
-                  dan jam), galeri, atau file gambar.
+                  Wajib memiliki Foto Rumah Customer dan Foto Pendukung. Jumlah
+                  foto tidak dibatasi. Foto dapat diambil dari kamera (dengan
+                  frame koordinat dan jam), galeri, atau file gambar; unggahan
+                  galeri/file mengikuti file aslinya.
                 </p>
               </div>
               <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-                <Badge variant={evidenceLimitReached ? "warning" : "outline"}>
-                  {evidenceCount}/{MAX_TICKET_EVIDENCE_COUNT} foto
-                </Badge>
+                <Badge variant="outline">{evidenceCount} foto</Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {requiredEvidenceCategories.length > 0 ? (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5">
                   {requiredEvidenceCategories.map((category) => {
                     const count = evidenceCountByCategory.get(category) || 0;
                     const isHousePhoto =
                       category === TICKET_EVIDENCE_CATEGORIES.RUMAH_CUSTOMER;
                     const categoryLabel =
                       TICKET_EVIDENCE_CATEGORY_LABELS[category] || category;
-                    const canAdd =
-                      canCaptureEvidence && !evidenceLimitReached;
+                    const canAdd = canCaptureEvidence;
 
                     return (
                       <div
@@ -2679,14 +2900,8 @@ export function TicketDetailView({
                             </p>
                             <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                               {isHousePhoto
-                                ? "Wajib. Foto rumah customer ikut tersimpan ke data pelanggan bersama long/lat/maps."
-                                : category ===
-                                    TICKET_EVIDENCE_CATEGORIES.SEBELUM
-                                  ? "Wajib. Foto kondisi objek sebelum pekerjaan pemeliharaan."
-                                  : category ===
-                                      TICKET_EVIDENCE_CATEGORIES.SESUDAH
-                                    ? "Wajib. Foto kondisi objek sesudah pekerjaan pemeliharaan."
-                                    : "Wajib. Foto pendukung kondisi pekerjaan."}
+                                ? "Wajib. Bila tiket terhubung ke pelanggan, foto rumah ikut tersimpan ke data pelanggan bersama long/lat/maps."
+                                : "Wajib. Foto pendukung kondisi/pekerjaan tiket."}
                             </p>
                           </div>
                           <Badge
@@ -2713,8 +2928,7 @@ export function TicketDetailView({
                     );
                   })}
                   {optionalEvidenceCategories.map((category) => {
-                    const canAdd =
-                      canCaptureEvidence && !evidenceLimitReached;
+                    const canAdd = canCaptureEvidence;
                     const categoryLabel =
                       TICKET_EVIDENCE_CATEGORY_LABELS[category] || category;
                     if (!canAdd) return null;
@@ -2743,7 +2957,7 @@ export function TicketDetailView({
                     );
                   })}
                 </div>
-              ) : canCaptureEvidence && !evidenceLimitReached ? (
+              ) : canCaptureEvidence ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -2769,34 +2983,17 @@ export function TicketDetailView({
                         TICKET_EVIDENCE_CATEGORY_LABELS[category] || category
                     )
                     .join(" dan ")}
-                  . Total maksimal {MAX_TICKET_EVIDENCE_COUNT} foto per tiket.
+                  .
                 </div>
-              ) : null}
-
-              {canCaptureEvidence && evidenceLimitReached ? (
-                <p className="rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 text-[11px] text-muted-foreground">
-                  Batas maksimal {MAX_TICKET_EVIDENCE_COUNT} foto tercapai.
-                  Hapus salah satu foto bila ingin menambahkan foto lain.
-                </p>
               ) : null}
 
               {evidenceCount === 0 ? (
                 <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/25 px-4 py-6 text-center">
                   <Camera className="size-6 text-muted-foreground" />
                   <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-                    {ticket.type === "TERMINASI"
-                      ? "Belum ada foto bukti terminasi."
-                      : "Belum ada foto tiket."}
+                    Belum ada foto.
                     {canCaptureEvidence
-                      ? requiredEvidenceCategories.length > 0
-                        ? ` Tambahkan ${requiredEvidenceCategories
-                            .map(
-                              (category) =>
-                                TICKET_EVIDENCE_CATEGORY_LABELS[category] ||
-                                category
-                            )
-                            .join(" dan ")} dari tombol di atas.`
-                        : " Tambahkan foto melalui kamera, galeri, atau file dengan tombol di atas."
+                      ? " Tambahkan Foto Rumah Customer dan Foto Pendukung melalui tombol di atas."
                       : " Foto akan tampil di sini setelah teknisi pelaksana menambahkannya."}
                   </p>
                 </div>
@@ -2900,6 +3097,12 @@ export function TicketDetailView({
               )}
             </CardContent>
           </Card>
+
+          <TicketWorkActivities
+            ticket={ticket}
+            canManage={canManageWorkActivities}
+            coords={coords}
+          />
 
           {(ticket.materialUsages.length > 0 ||
             materialReturns.length > 0 ||
@@ -4021,7 +4224,6 @@ export function TicketDetailView({
         ticketNumber={ticket.ticketNumber}
         initialCoords={coords}
         category={evidenceCategory}
-        remainingSlots={Math.max(0, MAX_TICKET_EVIDENCE_COUNT - evidenceCount)}
         onSaved={() => router.refresh()}
       />
 
@@ -4081,6 +4283,16 @@ export function TicketDetailView({
       <CancelTicketDialog
         open={cancelOpen}
         onOpenChange={setCancelOpen}
+        ticket={ticket}
+        onSuccess={(_data, msg) => {
+          if (msg) toast.success(msg);
+          router.refresh();
+        }}
+      />
+
+      <PendingTicketDialog
+        open={pendingOpen}
+        onOpenChange={setPendingOpen}
         ticket={ticket}
         onSuccess={(_data, msg) => {
           if (msg) toast.success(msg);

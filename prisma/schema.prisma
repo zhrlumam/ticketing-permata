@@ -32,6 +32,7 @@ enum TicketStatus {
   DITOLAK
   DONE
   DIBATALKAN
+  PENDING
 }
 
 enum AssignmentStatus {
@@ -39,6 +40,7 @@ enum AssignmentStatus {
   DIAMBIL
   SELESAI
   DIBATALKAN
+  PENDING
 }
 
 enum InventoryTransactionType {
@@ -156,6 +158,7 @@ model User {
   nocReportAttachments  NocReportAttachment[] @relation("NocReportAttachmentUploader")
   terminationActivities TicketTerminationActivity[] @relation("TerminationActivityCreator")
   installationActivities TicketInstallationActivity[] @relation("InstallationActivityCreator")
+  workActivities        TicketWorkActivity[]       @relation("TicketWorkActivityCreator")
 
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
@@ -163,8 +166,8 @@ model User {
   @@index([roleId, isActive])
 }
 
-// Role tambahan pengguna. Saat ini khusus SERPO yang hanya boleh dipasang
-// pada pengguna dengan role utama TEKNISI.
+// Role tambahan pengguna. Saat ini khusus SERPO sebagai label teknisi dan
+// syarat pembuatan tiket INSTALASI/TERMINASI/PEMELIHARAAN; tidak mengganti role utama.
 model UserAdditionalRole {
   userId    String   @db.Uuid
   roleId    String   @db.Uuid
@@ -433,6 +436,14 @@ model Ticket {
   cancelledReason     String?
   cancelledFromStatus TicketStatus?
 
+  // Arsip pending tiket (dijeda teknisi karena pelanggan minta re-schedule)
+  pendingAt           DateTime?
+  pendingUntil        DateTime?
+  pendingReason       String?
+  pendingById         String?      @db.Uuid
+  pendingByName       String?
+  pendingFromStatus   TicketStatus?
+
   // Data umum tiket
   ticketDate        DateTime     @default(now())
   customerName      String
@@ -490,6 +501,7 @@ model Ticket {
   evidences         TicketEvidence[]
   terminationActivities TicketTerminationActivity[]
   installationActivities TicketInstallationActivity[]
+  workActivities        TicketWorkActivity[]
   inventoryTransactions InventoryTransaction[]
   notifications     Notification[]
 
@@ -701,6 +713,32 @@ model TicketInstallationActivity {
 }
 
 // ======================================================
+// 11d. AKTIVITAS PENGERJAAN TIKET (SEMUA JENIS TIKET)
+// Catatan berkala teknisi saat mengerjakan tiket, terpisah dari
+// TicketActivity (log sistem) dan kuota Foto Tiket.
+// ======================================================
+
+model TicketWorkActivity {
+  id            String   @id @default(uuid()) @db.Uuid
+  ticketId      String   @db.Uuid
+  description   String   @db.Text
+  photoPath     String?
+  photoMimeType String?
+  photoFileName String?
+  photoSize     Int?
+  photos        Json?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("TicketWorkActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@index([createdById])
+}
+
+// ======================================================
 // 12. TICKET ASSIGNMENT / PENUGASAN TEKNISI
 // Satu tiket bisa dikerjakan beberapa teknisi.
 // ======================================================
@@ -716,6 +754,8 @@ model TicketAssignment {
   assignedAt   DateTime         @default(now())
   acceptedAt   DateTime?
   completedAt  DateTime?
+  pendingAt    DateTime?
+  pendingTotalSeconds Int       @default(0)
   notes        String?
 
   ticket       Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)

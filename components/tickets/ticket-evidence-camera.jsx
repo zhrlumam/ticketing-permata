@@ -34,7 +34,6 @@ import {
   validateImageUploadFile,
 } from "@/lib/image-upload";
 import {
-  MAX_TICKET_EVIDENCE_COUNT,
   TICKET_EVIDENCE_CATEGORIES,
   TICKET_EVIDENCE_CATEGORY_LABELS,
 } from "@/lib/ticket-constants";
@@ -294,12 +293,10 @@ export function TicketEvidenceCamera({
     total: 0,
   });
 
-  const maxSlots = Math.max(
-    0,
-    Number.isFinite(remainingSlots)
-      ? Math.floor(remainingSlots)
-      : MAX_TICKET_EVIDENCE_COUNT
-  );
+  const hasSlotLimit = Number.isFinite(remainingSlots);
+  const maxSlots = hasSlotLimit
+    ? Math.max(0, Math.floor(remainingSlots))
+    : Number.POSITIVE_INFINITY;
 
 
 
@@ -889,8 +886,7 @@ export function TicketEvidenceCamera({
     <>
       Pilih sumber foto: ambil langsung dari kamera HP atau pilih dari galeri.
       Format JPG, JPEG, PNG, atau WEBP maksimal 10 MB per foto. Foto dari kamera
-      akan diberi frame, logo Permata, jam, dan koordinat lokasi. Maksimal{" "}
-      {MAX_TICKET_EVIDENCE_COUNT} foto per tiket.
+      akan diberi frame, logo Permata, jam, dan koordinat lokasi.
       {isHousePhoto
         ? " Koordinat foto (long/lat/maps) ikut tersimpan ke data pelanggan."
         : ""}
@@ -1122,7 +1118,11 @@ export function TicketEvidenceCamera({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-foreground">
-                    Foto dipilih ({pending.length}/{maxSlots})
+                    Foto dipilih (
+                    {hasSlotLimit
+                      ? `${pending.length}/${maxSlots}`
+                      : pending.length}
+                    )
                   </p>
                   <Button
                     type="button"

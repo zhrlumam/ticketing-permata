@@ -70,6 +70,7 @@ const EMPTY_SUMMARY = {
   total: 0,
   baru: 0,
   proses: 0,
+  pending: 0,
   menungguVerifikasi: 0,
   ditolak: 0,
   done: 0,
@@ -103,6 +104,7 @@ function normalizeSummary(summary) {
   const total = Number(summary?.total);
   const baru = Number(summary?.baru);
   const proses = Number(summary?.proses);
+  const pending = Number(summary?.pending);
   const menungguVerifikasi = Number(summary?.menungguVerifikasi);
   const done = Number(summary?.done);
   const ditolak = Number(summary?.ditolak);
@@ -112,6 +114,7 @@ function normalizeSummary(summary) {
     total: Number.isFinite(total) ? total : 0,
     baru: Number.isFinite(baru) ? baru : 0,
     proses: Number.isFinite(proses) ? proses : 0,
+    pending: Number.isFinite(pending) ? pending : 0,
     menungguVerifikasi: Number.isFinite(menungguVerifikasi)
       ? menungguVerifikasi
       : 0,
@@ -353,6 +356,7 @@ export function TicketsClient({
     if (isTechnician) return false;
     if (!canEdit) return false;
     if (ticket.status === "MENUNGGU_VERIFIKASI") return false;
+    if (ticket.status === "PENDING") return false;
     if (ticket.status === "DIBATALKAN") return false;
     if (ticket.status === "DONE") return canCorrectClosed;
     return canViewAll;
@@ -413,11 +417,12 @@ export function TicketsClient({
 
       <section
         aria-label="Ringkasan tiket"
-        className="surface-card grid grid-cols-2 divide-x divide-y divide-border overflow-hidden sm:grid-cols-7 sm:divide-y-0"
+        className="surface-card grid grid-cols-2 divide-x divide-y divide-border overflow-hidden sm:grid-cols-4 lg:grid-cols-8 lg:divide-y-0"
       >
         <SummaryCell label="Total" value={summary.total} tone="text-foreground" />
         <SummaryCell label="Baru" value={summary.baru} tone="text-info" />
         <SummaryCell label="Proses" value={summary.proses} tone="text-warning" />
+        <SummaryCell label="Pending" value={summary.pending} tone="text-purple" />
         <SummaryCell
           label="Menunggu Verifikasi"
           value={summary.menungguVerifikasi}

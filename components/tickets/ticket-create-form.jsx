@@ -2422,9 +2422,9 @@ export function TicketCreateForm({
                       Gunakan Broadcast
                     </span>
                     <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
-                      Jika dimatikan, broadcast keluar Telegram/WhatsApp untuk
-                      event Tiket Baru tidak dikirim. Notifikasi in-app tetap
-                      dibuat.
+                      Jika dimatikan, notifikasi Telegram untuk event Tiket
+                      Baru tetap dikirim, tetapi broadcast WhatsApp tidak
+                      dikirim. Notifikasi in-app tetap dibuat.
                     </span>
                   </span>
                 </label>

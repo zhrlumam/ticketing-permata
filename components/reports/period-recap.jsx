@@ -85,6 +85,7 @@ const STATUS_OPTIONS = [
   "MENUNGGU_VERIFIKASI",
   "DITOLAK",
   "PROSES",
+  "PENDING",
   "BARU",
   "DIBATALKAN",
 ];
@@ -561,6 +562,7 @@ export function PeriodRecap({
       ? {
           BARU: filteredEntries.filter((e) => e.status === "BARU").length,
           PROSES: filteredEntries.filter((e) => e.status === "PROSES").length,
+          PENDING: filteredEntries.filter((e) => e.status === "PENDING").length,
           MENUNGGU_VERIFIKASI: filteredEntries.filter(
             (e) => e.status === "MENUNGGU_VERIFIKASI"
           ).length,
@@ -1340,6 +1342,7 @@ const RECAP_STATUS_ITEMS = [
   { key: "DONE", label: "DONE", color: "var(--chart-4)" },
   { key: "MENUNGGU_VERIFIKASI", label: "Menunggu Verifikasi", color: "var(--chart-1)" },
   { key: "PROSES", label: "Proses", color: "var(--chart-5)" },
+  { key: "PENDING", label: "Pending", color: "#A78BFA" },
   { key: "BARU", label: "Baru", color: "var(--chart-2)" },
   { key: "DITOLAK", label: "Verifikasi Ditolak", color: "var(--chart-3)" },
   { key: "DIBATALKAN", label: "Dibatalkan", color: "#94A3B8" },
@@ -1412,6 +1415,7 @@ function RecapBody({ recap, isSubmission, materialFinance }) {
           tone="warning"
         />
         <StatCard title="PROSES" value={recap.counts.PROSES || 0} subtitle="Sedang dikerjakan" icon={FileText} tone="warning" />
+        <StatCard title="PENDING" value={recap.counts.PENDING || 0} subtitle="Dijeda / menunggu jadwal ulang" icon={FileText} tone="purple" />
         <StatCard title="BARU" value={recap.counts.BARU || 0} subtitle="Belum diambil teknisi" icon={FileText} tone="purple" />
         <StatCard
           title="DIBATALKAN"

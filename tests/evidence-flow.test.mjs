@@ -71,7 +71,8 @@ test("foto bukti tiket: simpan, tampil di detail, unduh, hapus", async () => {
   savedEvidence = await saveTicketEvidence({
     actor,
     ticketId: ticket.id,
-    file: { buffer: fakeJpeg, mimeType: "image/jpeg", name: "bukti.jpg" },
+    file: { buffer: fakeJpeg, mimeType: "image/jpeg", name: "rumah.jpg" },
+    category: "RUMAH_CUSTOMER",
     meta: {},
   });
 

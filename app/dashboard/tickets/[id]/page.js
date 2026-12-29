@@ -5,7 +5,6 @@ import { TicketDetailView } from "@/components/tickets/ticket-detail-view";
 import {
   canCorrectClosedTicket,
   hasPermission,
-  isSerpoTechnician,
   requirePermission,
 } from "@/lib/permissions";
 import { PERMISSIONS, ROLES } from "@/lib/rbac-constants";
@@ -51,6 +50,11 @@ async function TicketDetailContent({ params }) {
       assignment.technicianId === user.id &&
       assignment.status === "DIAMBIL"
   );
+  const isPendingAssignee = ticket.assignments.some(
+    (assignment) =>
+      assignment.technicianId === user.id &&
+      assignment.status === "PENDING"
+  );
   const canManageMaterial =
     (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     isAssignedToMe &&
@@ -60,9 +64,17 @@ async function TicketDetailContent({ params }) {
     ticket.status !== "DONE" &&
     ticket.status !== "MENUNGGU_VERIFIKASI" &&
     ticket.status !== "DIBATALKAN" &&
+    ticket.status !== "PENDING" &&
     (isSuperAdmin ||
       (isAssignedToMe &&
         (ticket.status === "PROSES" || ticket.status === "DITOLAK")));
+  const canPending =
+    (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
+    (isSuperAdmin || (user.roleName === ROLES.TEKNISI && isAssignedToMe));
+  const canResume =
+    ticket.status === "PENDING" &&
+    (isSuperAdmin ||
+      (user.roleName === ROLES.TEKNISI && isPendingAssignee));
   const canSaveLocation =
     (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     (isSuperAdmin ||
@@ -74,6 +86,7 @@ async function TicketDetailContent({ params }) {
     ticket.status !== "DONE" &&
     ticket.status !== "MENUNGGU_VERIFIKASI" &&
     ticket.status !== "DIBATALKAN" &&
+    ticket.status !== "PENDING" &&
     (isSuperAdmin ||
       (user.roleName !== ROLES.TEKNISI &&
         hasPermission(user, PERMISSIONS.TICKETS_UPDATE)) ||
@@ -107,13 +120,14 @@ async function TicketDetailContent({ params }) {
       canEditTicket={canEdit}
       canCorrectClosed={canCorrectClosed}
       isTechnician={user.roleName === ROLES.TEKNISI}
-      isSerpoTechnician={isSerpoTechnician(user)}
       canManageMaterial={canManageMaterial}
       canCorrectMaterial={canCorrectMaterial}
       canCaptureEvidence={canCaptureEvidence}
       canSaveLocation={canSaveLocation}
       canAssignTechnicians={canAssignTechnicians}
       canHandover={canHandover}
+      canPending={canPending}
+      canResume={canResume}
       isSuperAdmin={isSuperAdmin}
       materialOptions={materialOptions}
     />
