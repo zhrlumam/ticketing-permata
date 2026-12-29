@@ -6,7 +6,6 @@ import {
   Camera,
   Check,
   Clock,
-  FolderOpen,
   Images,
   Loader2,
   MapPin,
@@ -269,7 +268,6 @@ export function TicketEvidenceCamera({
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const galleryInputRef = useRef(null);
-  const fileInputRef = useRef(null);
   const nativeCameraInputRef = useRef(null);
   const uploadingRef = useRef(false);
   const pendingRef = useRef([]);
@@ -353,7 +351,7 @@ export function TicketEvidenceCamera({
         !navigator.mediaDevices?.getUserMedia
       ) {
         setCameraError(
-          "Browser tidak mendukung akses kamera langsung. Gunakan tombol Buka Kamera Perangkat atau pilih dari Galeri/File."
+          "Browser tidak mendukung akses kamera langsung. Gunakan tombol Buka Kamera Perangkat atau pilih dari Galeri."
         );
         setStarting(false);
         return;
@@ -889,10 +887,10 @@ export function TicketEvidenceCamera({
     </>
   ) : (
     <>
-      Pilih sumber foto: ambil langsung dari kamera HP, pilih dari galeri, atau
-      pilih file gambar. Format JPG, JPEG, PNG, atau WEBP maksimal 10 MB per
-      foto. Foto dari kamera akan diberi frame, logo Permata, jam, dan koordinat
-      lokasi. Maksimal {MAX_TICKET_EVIDENCE_COUNT} foto per tiket.
+      Pilih sumber foto: ambil langsung dari kamera HP atau pilih dari galeri.
+      Format JPG, JPEG, PNG, atau WEBP maksimal 10 MB per foto. Foto dari kamera
+      akan diberi frame, logo Permata, jam, dan koordinat lokasi. Maksimal{" "}
+      {MAX_TICKET_EVIDENCE_COUNT} foto per tiket.
       {isHousePhoto
         ? " Koordinat foto (long/lat/maps) ikut tersimpan ke data pelanggan."
         : ""}
@@ -922,14 +920,6 @@ export function TicketEvidenceCamera({
           multiple
           className="hidden"
           onChange={(event) => handleFileInputChange(event, "gallery")}
-        />
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={IMAGE_ACCEPT_ATTR}
-          multiple
-          className="hidden"
-          onChange={(event) => handleFileInputChange(event, "file")}
         />
         <input
           ref={nativeCameraInputRef}
@@ -1070,7 +1060,7 @@ export function TicketEvidenceCamera({
         ) : (
           <div className="space-y-3">
             <div
-              className={`grid grid-cols-1 gap-2 sm:grid-cols-3 ${
+              className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${
                 pending.length === 0 ? "sm:gap-3" : ""
               }`}
             >
@@ -1119,27 +1109,6 @@ export function TicketEvidenceCamera({
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setFormErrors([]);
-                  fileInputRef.current?.click();
-                }}
-                disabled={sourceDisabled || maxSlots === 0}
-                className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-left transition hover:border-primary/50 hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-col sm:items-center sm:justify-center sm:gap-2 sm:py-3 sm:text-center"
-              >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <FolderOpen className="size-4.5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-foreground">
-                    Pilih File
-                  </span>
-                  <span className="block text-[10px] text-muted-foreground">
-                    Download / Documents
-                  </span>
-                </span>
-              </button>
             </div>
 
             {maxSlots === 0 ? (
@@ -1222,9 +1191,8 @@ export function TicketEvidenceCamera({
               </div>
             ) : (
               <p className="rounded-xl border border-dashed border-border bg-muted/20 px-3.5 py-3 text-center text-[11px] leading-relaxed text-muted-foreground">
-                Belum ada foto dipilih. Ambil foto lewat kamera, pilih dari
-                galeri, atau pilih file gambar. Anda dapat memilih beberapa foto
-                sekaligus.
+                Belum ada foto dipilih. Ambil foto lewat kamera atau pilih dari
+                galeri. Anda dapat memilih beberapa foto sekaligus.
               </p>
             )}
 
