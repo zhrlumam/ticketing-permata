@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Menu,
@@ -38,9 +38,33 @@ export function DashboardShell({
   children,
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const shouldRenderMobileNav = usePresence(mobileOpen, 200);
+
+  // Sinkronisasi akses realtime: saat pengguna kembali ke tab setelah
+  // Super Admin mengubah role/menu, muat ulang payload server (sidebar &
+  // halaman aktif) agar akses baru langsung ter-assign tanpa login ulang.
+  useEffect(() => {
+    let lastRefreshAt = 0;
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now - lastRefreshAt < 8000) return;
+      lastRefreshAt = now;
+      router.refresh();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshIfVisible();
+    };
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [router]);
 
   const mobileItems = useMemo(() => {
     const permittedHrefs = new Set();
@@ -163,6 +187,7 @@ export function DashboardShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors",

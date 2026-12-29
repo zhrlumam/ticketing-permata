@@ -27,6 +27,9 @@ import {
 } from "@/lib/rbac-constants";
 import {
   getAutoGrantedPermissionsForMenus,
+  getDefaultMenuPermissionKeysForRole,
+  getMenuKeysForPermission,
+  getMenuPermissionKey,
   isMenuLeafPermissionKey,
   isMenuPermissionKey,
 } from "@/lib/menu-access";
@@ -54,6 +57,30 @@ function splitRolePermissions(permissions = []) {
     }
   }
   return { feature, menu };
+}
+
+function roleHasStoredMenuConfig(role) {
+  return (role?.permissions || []).some((permission) => {
+    const key =
+      typeof permission === "string" ? permission : permission?.key;
+    return isMenuPermissionKey(key);
+  });
+}
+
+/**
+ * Menu efektif role: jika role sudah memiliki konfigurasi menu tersimpan
+ * (termasuk penanda menu.__configured), pakai daftar menu tersimpan. Jika
+ * belum, tampilkan menu default yang dihitung dari permission fitur sehingga
+ * checkbox di panel pengaturan mencerminkan sidebar yang benar-benar aktif.
+ */
+function getEffectiveMenuKeys(role, featureKeysSet) {
+  const { menu } = splitRolePermissions(role?.permissions);
+  if (roleHasStoredMenuConfig(role)) return menu;
+  return new Set(
+    getDefaultMenuPermissionKeysForRole(role?.name || "", [
+      ...(featureKeysSet || []),
+    ])
+  );
 }
 
 function countFeaturePermissions(role) {
@@ -89,14 +116,18 @@ export function RolesClient({
   );
   const savedKeysSet = savedPermissions.feature;
   const savedMenuKeysSet = savedPermissions.menu;
+  const savedEffectiveMenuKeys = useMemo(
+    () => getEffectiveMenuKeys(selectedRole, savedKeysSet),
+    [selectedRole, savedKeysSet]
+  );
 
   const initialSplit = useMemo(
     () => splitRolePermissions(initialRoles[0]?.permissions),
     [initialRoles]
   );
   const [draftKeys, setDraftKeys] = useState(() => new Set(initialSplit.feature));
-  const [draftMenuKeys, setDraftMenuKeys] = useState(
-    () => new Set(initialSplit.menu)
+  const [draftMenuKeys, setDraftMenuKeys] = useState(() =>
+    getEffectiveMenuKeys(initialRoles[0], initialSplit.feature)
   );
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -129,7 +160,7 @@ export function RolesClient({
     : false;
   const hasMenuChanges = selectedRole
     ? !isSuperAdminRole &&
-      !setsAreEqual(draftMenuKeys, savedMenuKeysSet)
+      !setsAreEqual(draftMenuKeys, savedEffectiveMenuKeys)
     : false;
   const hasChanges = hasFeatureChanges || hasMenuChanges;
 
@@ -137,7 +168,7 @@ export function RolesClient({
     const split = splitRolePermissions(role.permissions);
     setSelectedRoleId(role.id);
     setDraftKeys(split.feature);
-    setDraftMenuKeys(split.menu);
+    setDraftMenuKeys(getEffectiveMenuKeys(role, split.feature));
     setErrorMessage("");
   }
 
@@ -162,6 +193,7 @@ export function RolesClient({
   function togglePermission(permKey) {
     if (getPermissionLockReason(permKey)) return;
 
+    const wasChecked = draftKeys.has(permKey);
     setDraftKeys((prev) => {
       const next = new Set(prev);
       if (next.has(permKey)) {
@@ -171,26 +203,56 @@ export function RolesClient({
       }
       return next;
     });
+
+    // Memberikan permission fitur juga langsung mengaktifkan menu terkait
+    // agar akses halaman langsung ter-assign pada role tersebut.
+    if (!wasChecked && isMenuEditable) {
+      const relatedMenuKeys = getMenuKeysForPermission(permKey).map((menuKey) =>
+        getMenuPermissionKey(menuKey)
+      );
+      if (relatedMenuKeys.length > 0) {
+        setDraftMenuKeys((prev) => {
+          const next = new Set(prev);
+          for (const menuKey of relatedMenuKeys) {
+            next.add(menuKey);
+          }
+          return next;
+        });
+      }
+    }
     setErrorMessage("");
   }
 
   function toggleMenuPermission(permissionKey) {
     if (!isMenuEditable) return;
-    setDraftMenuKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(permissionKey)) {
-        next.delete(permissionKey);
-      } else {
-        next.add(permissionKey);
+    const nextMenuKeys = new Set(draftMenuKeys);
+    if (nextMenuKeys.has(permissionKey)) {
+      nextMenuKeys.delete(permissionKey);
+      setDraftMenuKeys(nextMenuKeys);
+    } else {
+      nextMenuKeys.add(permissionKey);
+      setDraftMenuKeys(nextMenuKeys);
+      if (selectedRole) {
+        const autoGrantedKeys = getAutoGrantedPermissionsForMenus(
+          Array.from(nextMenuKeys),
+          selectedRole.name,
+          Array.from(draftKeys)
+        );
+        if (autoGrantedKeys.length > 0) {
+          setDraftKeys((prev) => {
+            const next = new Set(prev);
+            for (const key of autoGrantedKeys) next.add(key);
+            return next;
+          });
+        }
       }
-      return next;
-    });
+    }
     setErrorMessage("");
   }
 
   function handleResetDraft() {
     setDraftKeys(new Set(savedKeysSet));
-    setDraftMenuKeys(new Set(savedMenuKeysSet));
+    setDraftMenuKeys(new Set(savedEffectiveMenuKeys));
     setErrorMessage("");
   }
 
@@ -264,7 +326,7 @@ export function RolesClient({
       if (updatedRole) {
         const split = splitRolePermissions(updatedRole.permissions);
         setDraftKeys(split.feature);
-        setDraftMenuKeys(split.menu);
+        setDraftMenuKeys(getEffectiveMenuKeys(updatedRole, split.feature));
       }
 
       setConfirmOpen(false);

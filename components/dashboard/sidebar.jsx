@@ -110,6 +110,7 @@ function SidebarGroupItem({ item, pathname, collapsed, onNavigate }) {
                 <li key={child.href}>
                   <Link
                     href={child.href}
+                    prefetch={false}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
@@ -141,6 +142,7 @@ function SidebarGroupItem({ item, pathname, collapsed, onNavigate }) {
     <li>
       <Link
         href={item.href}
+        prefetch={false}
         onClick={onNavigate}
         title={collapsed ? item.title : undefined}
         aria-current={selfActive || childActive ? "page" : undefined}

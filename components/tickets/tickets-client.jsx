@@ -500,7 +500,7 @@ export function TicketsClient({
                 <div className="grid grid-cols-3 gap-x-2 gap-y-2.5 rounded-lg bg-muted/40 px-2.5 py-2.5">
                 {[
                   ["Total", counts.total, "text-foreground"],
-                  ["Baru", counts.baru, "text-info"],
+                  ["Pending", counts.pending, "text-purple"],
                   ["Proses", counts.proses, "text-warning"],
                   ["Selesai", counts.done, "text-success"],
                   ["Ditolak", counts.ditolak, "text-danger"],

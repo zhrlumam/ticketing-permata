@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getRequestMeta } from "@/lib/audit";
 import {
   handleApiError,
@@ -46,6 +47,10 @@ export async function PUT(request, context) {
       permissionKeys: parsedBody.data.permissionKeys,
       meta: getRequestMeta(request),
     });
+
+    // Perubahan role memengaruhi sidebar/akses semua pengguna role tersebut.
+    revalidatePath("/dashboard", "layout");
+    revalidatePath("/dashboard/roles");
 
     return NextResponse.json({
       success: true,

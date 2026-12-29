@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getRequestMeta } from "@/lib/audit";
 import {
   handleApiError,
@@ -46,6 +47,9 @@ export async function PUT(request, context) {
       menuKeys: parsedBody.data.menuKeys,
       meta: getRequestMeta(request),
     });
+
+    revalidatePath("/dashboard", "layout");
+    revalidatePath("/dashboard/roles");
 
     return NextResponse.json({
       success: true,

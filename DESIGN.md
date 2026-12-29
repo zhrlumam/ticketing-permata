@@ -251,7 +251,7 @@ Status utama tiket memiliki enam nilai:
 
 - Normal: `BARU` → `PROSES` → `MENUNGGU_VERIFIKASI` → `DONE`
 - Ditolak: `MENUNGGU_VERIFIKASI` → `DITOLAK` → `PROSES`/`MENUNGGU_VERIFIKASI`
-- Pending: `PROSES`/`DITOLAK` → `PENDING` → kembali ke `PROSES`/`DITOLAK` (teknisi terkait atau Super Admin). Alasan wajib; jadwal lanjut opsional. Selama `PENDING`, assignment aktif berstatus `PENDING`, aksi kerja diblokir, aging/warning tidak berjalan, dan durasi pending diakumulasikan pada `TicketAssignment.pendingTotalSeconds` untuk dikurangkan dari durasi efektif performa. Pending dicatat sebagai aktivitas tiket (`TIKET_DIPENDING`/`TIKET_DILANJUTKAN`), audit log, notifikasi Helpdesk, dan broadcast Telegram (`Tiket Dipending`/`Tiket Dilanjutkan`).
+- Pending: `PROSES`/`DITOLAK` → `PENDING` → kembali ke `PROSES`/`DITOLAK` (teknisi/NOC yang ditugaskan, Helpdesk, atau Super Admin). Alasan wajib; jadwal lanjut opsional. Selama `PENDING`, assignment aktif berstatus `PENDING`, aksi kerja diblokir, aging/warning tidak berjalan, dan durasi pending diakumulasikan pada `TicketAssignment.pendingTotalSeconds` untuk dikurangkan dari durasi efektif performa. Pending dicatat sebagai aktivitas tiket (`TIKET_DIPENDING`/`TIKET_DILANJUTKAN`), audit log, notifikasi Helpdesk, dan broadcast Telegram (`Tiket Dipending`/`Tiket Dilanjutkan`).
 - Pembatalan: status apa pun selain `DONE`/`DIBATALKAN` → `DIBATALKAN`
 
 ### Ketentuan

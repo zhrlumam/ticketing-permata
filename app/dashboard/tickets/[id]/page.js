@@ -68,13 +68,18 @@ async function TicketDetailContent({ params }) {
     (isSuperAdmin ||
       (isAssignedToMe &&
         (ticket.status === "PROSES" || ticket.status === "DITOLAK")));
+  const canManageAnyPending =
+    isSuperAdmin || user.roleName === ROLES.HELPDESK;
+  const assignablePendingRole =
+    user.roleName === ROLES.TEKNISI || user.roleName === ROLES.NOC;
   const canPending =
     (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
-    (isSuperAdmin || (user.roleName === ROLES.TEKNISI && isAssignedToMe));
+    (canManageAnyPending ||
+      (assignablePendingRole && isAssignedToMe));
   const canResume =
     ticket.status === "PENDING" &&
-    (isSuperAdmin ||
-      (user.roleName === ROLES.TEKNISI && isPendingAssignee));
+    (canManageAnyPending ||
+      (assignablePendingRole && isPendingAssignee));
   const canSaveLocation =
     (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     (isSuperAdmin ||

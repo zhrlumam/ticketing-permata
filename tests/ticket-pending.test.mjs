@@ -187,7 +187,7 @@ test("teknisi terkait men-pending dan melanjutkan tiket, aksi kerja diblokir saa
   try {
     const technician = await createUser(ROLES.TEKNISI, "tech-1");
     const otherTech = await createUser(ROLES.TEKNISI, "tech-2");
-    const helpdesk = await createUser(ROLES.HELPDESK, "helpdesk-1");
+    const noc = await createUser(ROLES.NOC, "noc-unassigned");
     const actor = technicianActor(technician);
     const ticketId = await createTicketFixture({
       technicianId: technician.id,
@@ -236,7 +236,7 @@ test("teknisi terkait men-pending dan melanjutkan tiket, aksi kerja diblokir saa
       (error) => error.statusCode === 409
     );
 
-    // Teknisi lain / helpdesk tidak boleh resume.
+    // Teknisi lain / NOC yang tidak ditugaskan tidak boleh resume.
     await assert.rejects(
       resumeTicket({
         actor: technicianActor(otherTech),
@@ -248,10 +248,10 @@ test("teknisi terkait men-pending dan melanjutkan tiket, aksi kerja diblokir saa
     await assert.rejects(
       resumeTicket({
         actor: {
-          id: helpdesk.id,
-          name: helpdesk.name,
-          roleName: ROLES.HELPDESK,
-          permissions: [PERMISSIONS.TICKETS_VERIFY],
+          id: noc.id,
+          name: noc.name,
+          roleName: ROLES.NOC,
+          permissions: [...ROLE_PERMISSIONS_MAP[ROLES.NOC]],
         },
         ticketId,
         meta: {},
@@ -309,6 +309,92 @@ test("teknisi terkait men-pending dan melanjutkan tiket, aksi kerja diblokir saa
       where: { id: pendingAgain.id },
     });
     assert.ok(afterSecond.pendingTotalSeconds >= 4790);
+  } finally {
+    if (previousDisabled === undefined) delete process.env.OPS_NOTIFIER_DISABLED;
+    else process.env.OPS_NOTIFIER_DISABLED = previousDisabled;
+  }
+});
+
+test("helpdesk dan NOC yang ditugaskan dapat men-pending dan melanjutkan tiket", async () => {
+  const previousDisabled = process.env.OPS_NOTIFIER_DISABLED;
+  process.env.OPS_NOTIFIER_DISABLED = "true";
+  try {
+    const technician = await createUser(ROLES.TEKNISI, "hd-tech");
+    const helpdeskUser = await createUser(ROLES.HELPDESK, "hd-manager");
+    const nocUser = await createUser(ROLES.NOC, "noc-assigned");
+    const otherNoc = await createUser(ROLES.NOC, "noc-other");
+    const helpdeskActor = {
+      id: helpdeskUser.id,
+      name: helpdeskUser.name,
+      roleName: ROLES.HELPDESK,
+      permissions: [...ROLE_PERMISSIONS_MAP[ROLES.HELPDESK]],
+    };
+    const nocActor = {
+      id: nocUser.id,
+      name: nocUser.name,
+      roleName: ROLES.NOC,
+      permissions: [...ROLE_PERMISSIONS_MAP[ROLES.NOC]],
+    };
+
+    // Helpdesk boleh men-pending tiket yang ditangani teknisi lalu resume.
+    const techTicketId = await createTicketFixture({
+      technicianId: technician.id,
+      suffix: "HD-TECH",
+    });
+    const pendingByHelpdesk = await setTicketPending({
+      actor: helpdeskActor,
+      ticketId: techTicketId,
+      reason: "Pelanggan minta jadwal ulang via Helpdesk",
+      meta: {},
+    });
+    assert.equal(pendingByHelpdesk.status, "PENDING");
+    const resumedByHelpdesk = await resumeTicket({
+      actor: helpdeskActor,
+      ticketId: techTicketId,
+      meta: {},
+    });
+    assert.equal(resumedByHelpdesk.status, "PROSES");
+
+    // NOC yang menerima tiket dari Helpdesk (assignment DIAMBIL) boleh pending/resume.
+    const nocTicketId = await createTicketFixture({
+      technicianId: nocUser.id,
+      suffix: "NOC-ASSIGNED",
+    });
+    const pendingByNoc = await setTicketPending({
+      actor: nocActor,
+      ticketId: nocTicketId,
+      reason: "Pelanggan minta re-schedule",
+      meta: {},
+    });
+    assert.equal(pendingByNoc.status, "PENDING");
+    const nocAssignments = await prisma.ticketAssignment.findMany({
+      where: { ticketId: nocTicketId },
+    });
+    assert.ok(
+      nocAssignments.every((assignment) => assignment.status === "PENDING")
+    );
+    const resumedByNoc = await resumeTicket({
+      actor: nocActor,
+      ticketId: nocTicketId,
+      meta: {},
+    });
+    assert.equal(resumedByNoc.status, "PROSES");
+
+    // NOC lain yang tidak ditugaskan tetap ditolak.
+    await assert.rejects(
+      setTicketPending({
+        actor: {
+          id: otherNoc.id,
+          name: otherNoc.name,
+          roleName: ROLES.NOC,
+          permissions: [...ROLE_PERMISSIONS_MAP[ROLES.NOC]],
+        },
+        ticketId: techTicketId,
+        reason: "Bukan petugas tiket",
+        meta: {},
+      }),
+      (error) => error.statusCode === 403
+    );
   } finally {
     if (previousDisabled === undefined) delete process.env.OPS_NOTIFIER_DISABLED;
     else process.env.OPS_NOTIFIER_DISABLED = previousDisabled;
