@@ -72,6 +72,7 @@ export function CustomersClient({
   const [limit, setLimit] = useState(initialData.pagination?.limit ?? 10);
   const [sortBy, setSortBy] = useState("name");
   const [sortOrder, setSortOrder] = useState("asc");
+  const [packageStatus, setPackageStatus] = useState("all");
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -99,6 +100,7 @@ export function CustomersClient({
       targetSearch,
       targetSortBy,
       targetSortOrder,
+      targetPackageStatus,
       signal,
     }) => {
       setLoading(true);
@@ -113,6 +115,9 @@ export function CustomersClient({
         });
         if (targetSearch) {
           params.set("search", targetSearch);
+        }
+        if (targetPackageStatus && targetPackageStatus !== "all") {
+          params.set("packageStatus", targetPackageStatus);
         }
 
         const response = await fetch(`/api/customers?${params.toString()}`, {
@@ -151,11 +156,20 @@ export function CustomersClient({
       targetSearch: debouncedSearch,
       targetSortBy: sortBy,
       targetSortOrder: sortOrder,
+      targetPackageStatus: packageStatus,
       signal: controller.signal,
     });
 
     return () => controller.abort();
-  }, [page, limit, debouncedSearch, sortBy, sortOrder, fetchCustomers]);
+  }, [
+    page,
+    limit,
+    debouncedSearch,
+    sortBy,
+    sortOrder,
+    packageStatus,
+    fetchCustomers,
+  ]);
 
   function handleSort(column) {
     if (sortBy === column) {
@@ -177,7 +191,13 @@ export function CustomersClient({
       targetSearch: debouncedSearch,
       targetSortBy: sortBy,
       targetSortOrder: sortOrder,
+      targetPackageStatus: packageStatus,
     });
+  }
+
+  function togglePackageStatus(status) {
+    setPackageStatus((prev) => (prev === status ? "all" : status));
+    setPage(1);
   }
 
   return (
@@ -215,6 +235,11 @@ export function CustomersClient({
           subtitle="Terdaftar di database"
           icon={Users}
           tone="primary"
+          active={packageStatus === "all"}
+          onClick={() => {
+            setPackageStatus("all");
+            setPage(1);
+          }}
         />
         <StatCard
           title="Memiliki Paket"
@@ -222,13 +247,17 @@ export function CustomersClient({
           subtitle="Terhubung paket internet"
           icon={Wifi}
           tone="success"
+          active={packageStatus === "with"}
+          onClick={() => togglePackageStatus("with")}
         />
         <StatCard
           title="Belum Ada Paket"
           value={summary.withoutPackage}
-          subtitle="Perlu dipilihkan paket"
+          subtitle="Klik untuk melihat daftar"
           icon={UserCheck}
           tone="muted"
+          active={packageStatus === "without"}
+          onClick={() => togglePackageStatus("without")}
         />
       </section>
 
@@ -257,6 +286,22 @@ export function CustomersClient({
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            {packageStatus !== "all" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPackageStatus("all");
+                  setPage(1);
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:border-primary/60"
+                title="Hapus filter paket"
+              >
+                {packageStatus === "without"
+                  ? "Belum Ada Paket"
+                  : "Memiliki Paket"}
+                <span aria-hidden="true">×</span>
+              </button>
+            ) : null}
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <span className="shrink-0 text-sm text-muted-foreground">Search:</span>
               <SearchInput
@@ -303,15 +348,21 @@ export function CustomersClient({
             title={
               debouncedSearch
                 ? "Pelanggan tidak ditemukan"
-                : "Belum ada data pelanggan"
+                : packageStatus === "without"
+                  ? "Semua pelanggan sudah memiliki paket"
+                  : packageStatus === "with"
+                    ? "Belum ada pelanggan yang memiliki paket"
+                    : "Belum ada data pelanggan"
             }
             description={
               debouncedSearch
                 ? "Ubah kata kunci nama atau nomor WhatsApp untuk mencari pelanggan lain."
-                : "Tambahkan data pelanggan terlebih dahulu agar dapat dipilih pada form tiket."
+                : packageStatus !== "all"
+                  ? "Hapus filter paket untuk melihat seluruh data pelanggan."
+                  : "Tambahkan data pelanggan terlebih dahulu agar dapat dipilih pada form tiket."
             }
             action={
-              canManageCustomers && !debouncedSearch ? (
+              canManageCustomers && !debouncedSearch && packageStatus === "all" ? (
                 <Button
                   type="button"
                   size="sm"
@@ -673,6 +724,7 @@ export function CustomersClient({
               targetSearch: debouncedSearch,
               targetSortBy: sortBy,
               targetSortOrder: sortOrder,
+              targetPackageStatus: packageStatus,
             });
           }}
         />

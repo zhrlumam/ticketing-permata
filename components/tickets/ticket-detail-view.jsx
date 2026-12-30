@@ -906,7 +906,7 @@ export function TicketDetailView({
   const canManageWorkActivities =
     (ticket.status === "PROSES" || ticket.status === "DITOLAK") &&
     (isSuperAdmin ||
-      (isTechnician &&
+      (["TEKNISI", "HELPDESK"].includes(currentUserRoleName) &&
         activeAssignments.some(
           (assignment) =>
             assignment.technicianId === currentUserId &&
@@ -3910,7 +3910,7 @@ export function TicketDetailView({
                       onClick={() => setAddTechnicianOpen(true)}
                     >
                       <UserPlus className="size-4" />
-                      Tambah Teknisi
+                      Tambah Petugas
                     </Button>
                   ) : null}
                 </div>

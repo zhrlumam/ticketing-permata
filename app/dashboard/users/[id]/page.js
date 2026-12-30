@@ -24,7 +24,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { UserDetailActions } from "@/components/users/user-detail-actions";
-import { UserAvatar } from "@/components/shared/user-avatar";
+import { UserAvatarPreview } from "@/components/users/user-avatar-preview";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS, PERMISSION_GROUPS } from "@/lib/rbac-constants";
 import { listRolesAndPermissions } from "@/lib/role-service";
@@ -121,10 +121,17 @@ async function UserDetailContent({ params }) {
         <CardContent className="space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
             <div className="flex min-w-0 items-center gap-4">
-              <UserAvatar
+              <UserAvatarPreview
                 name={detail.name}
                 avatarUrl={detail.avatarUrl}
-                className="size-14 rounded-2xl"
+                email={detail.email}
+                phone={detail.phone}
+                roleName={detail.role?.name}
+                additionalRoleNames={(detail.additionalRoles || []).map(
+                  (role) => role.name
+                )}
+                isActive={detail.isActive}
+                joinedAt={formatDateTime(detail.createdAt)}
               />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">

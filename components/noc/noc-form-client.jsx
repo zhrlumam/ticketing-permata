@@ -530,8 +530,8 @@ export function NocFormClient({
                 setPage(1);
               }}
             />
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="shrink-0 text-sm text-muted-foreground">
+            <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+              <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">
                 Search:
               </span>
               <SearchInput
@@ -546,7 +546,7 @@ export function NocFormClient({
                 }}
                 placeholder="Cari tanggal, kegiatan, lokasi, pekerjaan..."
                 ariaLabel="Cari kegiatan NOC"
-                className="min-w-0 flex-1 sm:w-72 sm:flex-none"
+                className="w-full min-w-0 sm:w-72 sm:flex-none"
               />
             </div>
           </div>
@@ -573,9 +573,9 @@ export function NocFormClient({
               <div className="divide-y divide-border md:hidden">
                 {pagedActivities.map((activity) => (
                   <div key={activity.id} className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                    <div className="space-y-1.5">
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
                           <span className="font-medium">
                             {formatReportDate(activity.activityDate)}
                           </span>
@@ -588,63 +588,65 @@ export function NocFormClient({
                             </>
                           ) : null}
                         </div>
-                        <p className="mt-1 break-words text-sm font-semibold leading-snug text-foreground">
-                          {activity.title}
-                        </p>
-                        {activity.description ? (
-                          <p className="mt-1 line-clamp-2 whitespace-pre-line break-words text-xs text-muted-foreground">
-                            {activity.description}
-                          </p>
-                        ) : null}
-                      </div>
-                      {canManage ? (
-                        <span className="inline-flex shrink-0 items-center gap-1.5">
-                          <select
-                            value={activity.status || "BERLANGSUNG"}
-                            disabled={
-                              updatingStatusId === activity.id ||
-                              savingActivity ||
-                              deleting
-                            }
-                            onChange={(e) =>
-                              handleStatusChange(activity, e.target.value)
-                            }
-                            aria-label={`Ubah status ${activity.title}`}
-                            title={
-                              activityHasWorks(activity)
-                                ? "Ubah status langsung"
-                                : "Tambahkan minimal 1 pekerjaan di halaman detail sebelum menandai Selesai"
-                            }
-                            className={cn(
-                              "h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-[11px] font-medium outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60",
-                              getStatusSelectClassName(activity.status || "BERLANGSUNG")
-                            )}
+                        {canManage ? (
+                          <span className="inline-flex shrink-0 items-center gap-1.5">
+                            <select
+                              value={activity.status || "BERLANGSUNG"}
+                              disabled={
+                                updatingStatusId === activity.id ||
+                                savingActivity ||
+                                deleting
+                              }
+                              onChange={(e) =>
+                                handleStatusChange(activity, e.target.value)
+                              }
+                              aria-label={`Ubah status ${activity.title}`}
+                              title={
+                                activityHasWorks(activity)
+                                  ? "Ubah status langsung"
+                                  : "Tambahkan minimal 1 pekerjaan di halaman detail sebelum menandai Selesai"
+                              }
+                              className={cn(
+                                "h-8 cursor-pointer rounded-lg border border-input bg-card px-2 text-[11px] font-medium outline-none transition hover:border-primary/40 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60",
+                                getStatusSelectClassName(
+                                  activity.status || "BERLANGSUNG"
+                                )
+                              )}
+                            >
+                              {STATUS_OPTIONS.map((option) => (
+                                <option
+                                  key={option.value}
+                                  value={option.value}
+                                  disabled={
+                                    option.value === "SELESAI" &&
+                                    !activityHasWorks(activity)
+                                  }
+                                >
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                            {updatingStatusId === activity.id ? (
+                              <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                            ) : null}
+                          </span>
+                        ) : (
+                          <Badge
+                            variant={getStatusMeta(activity.status).variant}
+                            className="shrink-0"
                           >
-                            {STATUS_OPTIONS.map((option) => (
-                              <option
-                                key={option.value}
-                                value={option.value}
-                                disabled={
-                                  option.value === "SELESAI" &&
-                                  !activityHasWorks(activity)
-                                }
-                              >
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                          {updatingStatusId === activity.id ? (
-                            <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-                          ) : null}
-                        </span>
-                      ) : (
-                        <Badge
-                          variant={getStatusMeta(activity.status).variant}
-                          className="shrink-0"
-                        >
-                          {getStatusMeta(activity.status).label}
-                        </Badge>
-                      )}
+                            {getStatusMeta(activity.status).label}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="break-words text-sm leading-snug font-semibold text-foreground">
+                        {activity.title}
+                      </p>
+                      {activity.description ? (
+                        <p className="line-clamp-2 text-xs break-words whitespace-pre-line text-muted-foreground">
+                          {activity.description}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
@@ -668,7 +670,7 @@ export function NocFormClient({
                         href={`/dashboard/noc-form/${activity.id}`}
                         className={cn(
                           buttonVariants({ variant: "outline", size: "sm" }),
-                          "h-10 min-w-0 flex-1 rounded-xl"
+                          "h-11 min-w-0 flex-1 rounded-xl sm:h-10"
                         )}
                       >
                         <ClipboardList className="size-3.5" />
@@ -684,7 +686,7 @@ export function NocFormClient({
                             disabled={savingActivity || deleting}
                             aria-label="Edit kegiatan NOC"
                             title="Edit kegiatan"
-                            className="size-10 rounded-xl"
+                            className="size-11 rounded-xl sm:size-10"
                           >
                             <Pencil className="size-4" />
                           </Button>
@@ -696,7 +698,7 @@ export function NocFormClient({
                             disabled={savingActivity || deleting}
                             aria-label="Hapus kegiatan NOC"
                             title="Hapus kegiatan"
-                            className="size-10 rounded-xl text-danger hover:bg-danger-soft hover:text-danger"
+                            className="size-11 rounded-xl text-danger hover:bg-danger-soft hover:text-danger sm:size-10"
                           >
                             <Trash2 className="size-4" />
                           </Button>
@@ -1037,16 +1039,21 @@ export function NocFormClient({
               </p>
             ) : null}
 
-            <DialogFooter>
+            <DialogFooter className="flex-col-reverse sm:flex-row">
               <Button
                 type="button"
                 variant="outline"
+                className="w-full justify-center sm:w-auto"
                 onClick={() => handleActivityDialogOpenChange(false)}
                 disabled={savingActivity}
               >
                 Batal
               </Button>
-              <Button type="submit" disabled={savingActivity}>
+              <Button
+                type="submit"
+                className="w-full justify-center sm:w-auto"
+                disabled={savingActivity}
+              >
                 {savingActivity ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : editingActivityId ? (

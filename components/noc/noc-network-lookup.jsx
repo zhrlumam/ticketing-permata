@@ -179,18 +179,18 @@ export function NocNetworkLookup() {
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 p-3 sm:p-5">
         <div className="rounded-xl border border-border bg-muted/25 p-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <SearchInput
               value={query}
               onChange={handleQueryChange}
               onClear={handleClearQuery}
-              placeholder="Cari IP Address, VLAN, Subnet, atau Gateway..."
+              placeholder="Cari IP, VLAN, Subnet, Gateway"
               ariaLabel="Cari pemakaian IP Address atau VLAN"
               className="w-full flex-1"
             />
-            <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground sm:w-28">
+            <span className="inline-flex shrink-0 items-center gap-1.5 px-0.5 text-[11px] leading-none text-muted-foreground sm:w-28 sm:px-0">
               {loading ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />
@@ -203,22 +203,24 @@ export function NocNetworkLookup() {
           </div>
 
           {examples.length > 0 ? (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">
+            <div className="mt-3 border-t border-border/70 pt-2.5">
+              <p className="text-[11px] font-medium text-muted-foreground">
                 Contoh yang sudah tercatat:
-              </span>
-              {examples.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => applyQuery(item.value)}
-                  disabled={loading}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <span className="text-primary">{item.label}</span>
-                  <span className="max-w-36 truncate">{item.value}</span>
-                </button>
-              ))}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {examples.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => applyQuery(item.value)}
+                    disabled={loading}
+                    className="inline-flex min-w-0 flex-1 basis-[calc(50%-0.375rem)] cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-card px-2.5 py-2 text-[11px] font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none sm:basis-auto sm:py-1.5"
+                  >
+                    <span className="shrink-0 text-primary">{item.label}</span>
+                    <span className="min-w-0 truncate">{item.value}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           ) : null}
         </div>

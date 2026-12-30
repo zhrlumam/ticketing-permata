@@ -64,13 +64,19 @@ export function AddTechnicianDialog({
 
   const comboboxOptions = useMemo(() => {
     const assigned = new Set(assignedTechnicianIds);
+    const roleLabel = (roleName) =>
+      roleName === "HELPDESK" ? "Helpdesk" : "Teknisi";
     return options
       .filter((technician) => !assigned.has(technician.id))
       .map((technician) => ({
         value: technician.id,
         label: technician.name,
-        sublabel: technician.email || undefined,
-        searchText: `${technician.name} ${technician.email || ""}`,
+        sublabel: `${roleLabel(technician.roleName)}${
+          technician.email ? ` · ${technician.email}` : ""
+        }`,
+        searchText: `${technician.name} ${technician.email || ""} ${
+          technician.roleName || ""
+        }`,
       }));
   }, [options, assignedTechnicianIds]);
 
@@ -119,16 +125,16 @@ export function AddTechnicianDialog({
       <DialogContent maxWidth="max-w-md">
         <form onSubmit={handleSubmit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Tambah Teknisi</DialogTitle>
+            <DialogTitle>Tambah Petugas</DialogTitle>
             <DialogDescription>
-              Pilih teknisi tambahan untuk tiket ini. Teknisi yang ditambahkan
-              langsung bergabung pada pengerjaan tiket.
+              Pilih teknisi atau helpdesk tambahan untuk tiket ini. Petugas
+              yang ditambahkan langsung bergabung pada pengerjaan tiket.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-foreground">
-              Teknisi
+              Teknisi / Helpdesk
             </label>
             <SearchableCombobox
               value={selectedTechnicianId}
@@ -137,19 +143,19 @@ export function AddTechnicianDialog({
               options={comboboxOptions}
               loading={loading}
               disabled={submitting}
-              placeholder="Cari nama teknisi..."
-              searchPlaceholder="Ketik nama atau email teknisi..."
+              placeholder="Cari nama teknisi atau helpdesk..."
+              searchPlaceholder="Ketik nama atau email petugas..."
               emptyText={
                 loading
-                  ? "Memuat teknisi..."
-                  : "Tidak ada teknisi yang tersedia."
+                  ? "Memuat petugas..."
+                  : "Tidak ada petugas yang tersedia."
               }
             />
             {loadError ? (
               <p className="text-[11px] font-medium text-danger">{loadError}</p>
             ) : null}
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Teknisi yang sudah ditugaskan ke tiket ini tidak ditampilkan.
+              Petugas yang sudah ditugaskan ke tiket ini tidak ditampilkan.
             </p>
           </div>
 
@@ -174,7 +180,7 @@ export function AddTechnicianDialog({
               ) : (
                 <UserPlus className="size-4" />
               )}
-              {submitting ? "Menambahkan..." : "Tambah Teknisi"}
+              {submitting ? "Menambahkan..." : "Tambah Petugas"}
             </Button>
           </DialogFooter>
         </form>

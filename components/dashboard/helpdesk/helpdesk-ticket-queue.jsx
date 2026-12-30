@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Inbox, RefreshCw } from "lucide-react";
 import { EmptyState } from "@/components/shared/states";
@@ -43,6 +44,7 @@ function AgingBadge({ ticket }) {
 }
 
 export function HelpdeskTicketQueue({ tickets, queueByType = {}, summary }) {
+  const router = useRouter();
   const [typeFilter, setTypeFilter] = useState("all");
   const [sort, setSort] = useState("oldest");
   const [isRefreshing, startRefresh] = useTransition();

@@ -126,7 +126,9 @@ export function TicketWorkActivities({
 
   function handleGalleryChange(event) {
     const input = event.target;
-    const files = input.files;
+    // Salin daftar file sebelum input dikosongkan; FileList bersifat live
+    // sehingga value = "" dapat mengosongkannya di sebagian browser mobile.
+    const files = Array.from(input.files || []);
     input.value = "";
     addPhotoFiles(files);
   }
@@ -459,15 +461,6 @@ export function TicketWorkActivities({
         )}
       </CardContent>
 
-      <input
-        ref={galleryInputRef}
-        type="file"
-        accept={IMAGE_ACCEPT_ATTR}
-        multiple
-        className="hidden"
-        onChange={handleGalleryChange}
-      />
-
       <Dialog open={sourceDialogOpen} onOpenChange={setSourceDialogOpen}>
         <DialogContent maxWidth="max-w-lg">
           <DialogHeader>
@@ -500,10 +493,9 @@ export function TicketWorkActivities({
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => galleryInputRef.current?.click()}
-              className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-left transition hover:border-primary/50 hover:bg-muted/40 sm:flex-col sm:items-center sm:justify-center sm:gap-2 sm:py-3 sm:text-center"
+            <label
+              htmlFor="work-activity-gallery-input"
+              className="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-left transition hover:border-primary/50 hover:bg-muted/40 sm:flex-col sm:items-center sm:justify-center sm:gap-2 sm:py-3 sm:text-center"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Images className="size-4.5" />
@@ -516,7 +508,16 @@ export function TicketWorkActivities({
                   Foto tersimpan di HP
                 </span>
               </span>
-            </button>
+            </label>
+            <input
+              id="work-activity-gallery-input"
+              ref={galleryInputRef}
+              type="file"
+              accept={IMAGE_ACCEPT_ATTR}
+              multiple
+              className="sr-only"
+              onChange={handleGalleryChange}
+            />
           </div>
           <div className="flex justify-end">
             <Button
