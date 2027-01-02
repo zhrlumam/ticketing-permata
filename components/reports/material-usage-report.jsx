@@ -67,21 +67,22 @@ function ResellerMaterialSection({ summary }) {
     <Card className="overflow-hidden">
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <div>
-          <CardTitle>Rekap Material per Reseller</CardTitle>
+          <CardTitle>Rekap Pemakaian Material per Mitra (Reseller)</CardTitle>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Material yang dipakai dari gudang reseller, sebagai dasar evaluasi
-            sharing fee mitra. Jumlah bersih setelah retur.
+            Seluruh pemakaian material pada tiket pelanggan mitra reseller, baik
+            dari gudang kantor maupun gudang reseller. Jumlah bersih setelah
+            retur.
           </p>
         </div>
-        <Badge variant="outline">{totals.resellerCount} reseller</Badge>
+        <Badge variant="outline">{totals.resellerCount} mitra</Badge>
       </CardHeader>
 
       <CardContent className="p-0 sm:p-0">
         {resellers.length === 0 ? (
           <EmptyState
             icon={Boxes}
-            title="Belum ada material reseller"
-            description="Belum ada pemakaian material dari gudang reseller pada periode dan filter ini."
+            title="Belum ada pemakaian material mitra"
+            description="Belum ada pemakaian material pada tiket pelanggan mitra reseller untuk periode dan filter ini."
             className="py-10"
           />
         ) : (
@@ -106,7 +107,11 @@ function ResellerMaterialSection({ summary }) {
                         {reseller.ticketCount}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-right font-stat text-xs text-muted-foreground">
-                        {reseller.lineCount} baris
+                        <span className="block">{reseller.lineCount} baris</span>
+                        <span className="block text-[10px]">
+                          Kantor {reseller.officeLineCount ?? 0} · Reseller{" "}
+                          {reseller.resellerLineCount ?? 0}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
@@ -138,7 +143,9 @@ function ResellerMaterialSection({ summary }) {
                     </Badge>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    {reseller.lineCount} baris pemakaian
+                    {reseller.lineCount} baris pemakaian · Kantor{" "}
+                    {reseller.officeLineCount ?? 0} · Reseller{" "}
+                    {reseller.resellerLineCount ?? 0}
                   </p>
                   <div className="flex flex-wrap gap-1">
                     {reseller.items.map((item) => (
@@ -156,11 +163,12 @@ function ResellerMaterialSection({ summary }) {
 
             <div className="p-4 sm:p-5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Matriks Material × Reseller
+                Matriks Material × Mitra (Reseller)
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
                 Angka bersih setelah dikurangi retur yang terhubung ke
-                pemakaian reseller tersebut.
+                pemakaian mitra tersebut, gabungan gudang kantor dan gudang
+                reseller.
               </p>
               <div className="mt-2 hidden overflow-x-auto md:block">
                 <Table>

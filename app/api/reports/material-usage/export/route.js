@@ -29,22 +29,26 @@ function styleHeaderRow(row) {
 function buildResellerSheets(workbook, summary, periodLabel) {
   const resellerSheet = workbook.addWorksheet("Rekap per Reseller");
   resellerSheet.columns = [
-    { header: "Reseller", key: "name", width: 24 },
+    { header: "Mitra (Reseller)", key: "name", width: 24 },
     { header: "Tiket", key: "tickets", width: 10 },
     { header: "Baris Pemakaian", key: "lines", width: 16 },
+    { header: "Baris Kantor", key: "officeLines", width: 14 },
+    { header: "Baris Reseller", key: "resellerLines", width: 14 },
     { header: "Total per Satuan", key: "totals", width: 20 },
     { header: "Material yang Dipakai", key: "materials", width: 60 },
   ];
   styleHeaderRow(resellerSheet.getRow(1));
 
   if (summary.resellers.length === 0) {
-    resellerSheet.addRow({ name: "Belum ada material reseller" });
+    resellerSheet.addRow({ name: "Belum ada pemakaian material mitra" });
   } else {
     for (const reseller of summary.resellers) {
       resellerSheet.addRow({
         name: reseller.name,
         tickets: reseller.ticketCount,
         lines: reseller.lineCount,
+        officeLines: reseller.officeLineCount ?? 0,
+        resellerLines: reseller.resellerLineCount ?? 0,
         totals:
           reseller.totalByUnit
             .map((entry) => `${entry.totalLabel} ${entry.unit}`)
@@ -62,6 +66,8 @@ function buildResellerSheets(workbook, summary, periodLabel) {
       name: "Total",
       tickets: summary.totals.ticketCount,
       lines: summary.totals.lineCount,
+      officeLines: summary.totals.officeLineCount ?? 0,
+      resellerLines: summary.totals.resellerLineCount ?? 0,
       totals:
         summary.totals.totalByUnit
           .map((entry) => `${entry.totalLabel} ${entry.unit}`)
@@ -89,7 +95,7 @@ function buildResellerSheets(workbook, summary, periodLabel) {
   matrixSheet.getRow(1).alignment = { vertical: "middle", wrapText: true };
 
   if (summary.materials.length === 0) {
-    matrixSheet.addRow({ name: "Belum ada material reseller" });
+    matrixSheet.addRow({ name: "Belum ada pemakaian material mitra" });
   } else {
     for (const material of summary.materials) {
       const row = {
@@ -162,7 +168,7 @@ export async function GET(request) {
         search,
         source,
       }),
-      getResellerMaterialSummary({ periodKey, type, search }),
+      getResellerMaterialSummary({ periodKey, type, search, source }),
     ]);
 
     const workbook = new ExcelJS.Workbook();

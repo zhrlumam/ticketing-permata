@@ -51,7 +51,7 @@ async function MaterialUsageReportContent({ searchParams }) {
     getTicketPeriods(),
     listMaterialUsageReport({ periodKey, type, search, source, page, limit }),
     getMaterialUsageSummary({ periodKey, type, search, source }),
-    getResellerMaterialSummary({ periodKey, type, search }),
+    getResellerMaterialSummary({ periodKey, type, search, source }),
   ]);
 
   return (
