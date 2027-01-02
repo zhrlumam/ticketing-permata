@@ -917,6 +917,7 @@ export function TicketsClient({
               areas={formOptions.areas || []}
               resellers={formOptions.resellers || []}
               assignees={formOptions.assignees || []}
+              salesNames={formOptions.salesNames || []}
               canAssignAssignee={!isTechnician && canCreate}
               creatorName={currentUserName}
               canUseMaterial={canUseMaterial}

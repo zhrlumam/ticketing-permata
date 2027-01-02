@@ -62,6 +62,7 @@ async function EditTicketContent({ params }) {
     areas,
     resellers,
     assignees,
+    salesNames,
   } = await getTicketFormOptions();
 
   const canUseMaterial = hasPermission(
@@ -109,6 +110,7 @@ async function EditTicketContent({ params }) {
         areas={areas}
         resellers={resellers}
         assignees={assignees}
+        salesNames={salesNames}
         creatorName={user.name}
         mode="edit"
         ticket={ticket}

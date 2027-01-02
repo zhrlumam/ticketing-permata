@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { FormField } from "@/components/shared/data-controls";
+import { FreeTextCombobox } from "@/components/shared/free-text-combobox";
 import { SearchableCombobox } from "@/components/shared/searchable-combobox";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -398,6 +399,7 @@ export function TicketCreateForm({
   areas = [],
   resellers = [],
   assignees = [],
+  salesNames = [],
   canAssignAssignee = false,
   canEditAssignee = false,
   mode = "create",
@@ -415,6 +417,9 @@ export function TicketCreateForm({
   const [type, setType] = useState(isEdit ? ticket.type : allowedTypes[0]);
   const [maintenanceObjectOptions, setMaintenanceObjectOptions] = useState(
     PEMELIHARAAN_OBJECT_OPTIONS
+  );
+  const [salesSuggestions, setSalesSuggestions] = useState(() =>
+    Array.isArray(salesNames) ? salesNames : []
   );
   const isNewTermination = !isEdit && type === "TERMINASI";
   const [selectedTechnicianIds, setSelectedTechnicianIds] = useState(() =>
@@ -442,6 +447,21 @@ export function TicketCreateForm({
           payload.data.length > 0
         ) {
           setMaintenanceObjectOptions(payload.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/tickets/sales-options")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (active && payload?.success && Array.isArray(payload.data)) {
+          setSalesSuggestions(payload.data);
         }
       })
       .catch(() => {});
@@ -1926,17 +1946,19 @@ export function TicketCreateForm({
           required={isNewInstallation}
           hint={
             isNewInstallation
-              ? "Wajib diisi untuk Instalasi Baru. Nama sales akan tampil di detail tiket."
-              : "Nama sales (teks bebas)."
+              ? "Wajib diisi untuk Instalasi Baru. Pilih dari daftar sales yang pernah tersimpan atau ketik nama baru; nama akan otomatis tersimpan untuk pilihan berikutnya."
+              : "Pilih dari daftar atau ketik nama sales baru."
           }
         >
-          <Input
+          <FreeTextCombobox
             id={name}
             name={name}
             value={value}
-            onChange={(event) => setValue(name, event.target.value)}
+            onChange={(nextValue) => setValue(name, nextValue)}
+            options={salesSuggestions}
             required={isNewInstallation}
-            placeholder="Nama sales"
+            placeholder="Pilih atau ketik nama sales"
+            emptyText="Belum ada nama sales tersimpan. Ketik untuk menambah baru."
           />
         </FormField>
       );
@@ -2242,6 +2264,22 @@ export function TicketCreateForm({
       const successMessage = isEdit
         ? "Tiket berhasil diperbarui."
         : "Tiket berhasil diterbitkan.";
+
+      if (type === "INSTALASI") {
+        const savedSalesName = String(values.salesName || "").trim();
+        if (savedSalesName) {
+          setSalesSuggestions((previous) => {
+            const exists = previous.some(
+              (item) =>
+                item.toLowerCase() === savedSalesName.toLowerCase()
+            );
+            if (exists) return previous;
+            return [...previous, savedSalesName].sort((a, b) =>
+              a.localeCompare(b, "id")
+            );
+          });
+        }
+      }
 
       toast.success(successMessage);
 
