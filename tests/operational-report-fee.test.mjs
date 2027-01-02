@@ -11,6 +11,7 @@ test("daftar fee sales sesuai ketentuan", () => {
   assert.deepEqual(
     SALES_FEE_SCHEDULE.map((item) => [item.speedMbps, item.fee]),
     [
+      [10, 35000],
       [15, 35000],
       [25, 50000],
       [40, 70000],

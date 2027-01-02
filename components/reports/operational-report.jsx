@@ -336,7 +336,8 @@ function MitraPieChart({ data }) {
           </p>
         </div>
         <Badge variant="outline">
-          {formatNumber(total)} Instalasi Baru
+          {formatNumber(total)} Instalasi Baru ·{" "}
+          {formatNumber(data.mitraTotal.totalMbps ?? 0)} Mbps
         </Badge>
       </CardHeader>
       <CardContent className="p-0 sm:p-0">
@@ -440,6 +441,7 @@ function MitraPieChart({ data }) {
                       </p>
                       <p className="font-stat text-[10px] text-muted-foreground">
                         {formatNumber(slice.customers)} pelanggan ·{" "}
+                        {formatNumber(slice.totalMbps ?? 0)} Mbps ·{" "}
                         {slice.percentageLabel} dari pelanggan mitra
                       </p>
                     </div>
@@ -514,12 +516,109 @@ function FeeSalesCard({ schedule, totalFee }) {
 }
 
 function InstalasiSection({ data }) {
+  const packageMatrix = data.mitraPackages || {
+    columns: [],
+    rows: [],
+    totals: { counts: {}, fees: {}, total: 0, totalFee: 0 },
+  };
+
   return (
     <div className="space-y-4">
       <FeeSalesCard
         schedule={data.feeSchedule}
         totalFee={data.salesTotalFee}
       />
+
+      <TableCard
+        title="Rekap Fee Sales per Kecepatan (Mbps)"
+        description="Ringkasan untuk manager keuangan: daftar tarif fee per kecepatan paket, jumlah tiket, dan total fee yang harus dibayarkan."
+        badge={`${formatNumber(data.speedTotal)} tiket · ${formatRupiah(data.speedTotalFee)}`}
+      >
+        <PaginatedTable
+          tableClassName="min-w-[560px]"
+          rows={data.speeds || []}
+          header={
+            <TableRow>
+              <TableHead className="w-12">No</TableHead>
+              <TableHead>Kecepatan</TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Fee per Tiket
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Jumlah Tiket
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Total Fee
+              </TableHead>
+            </TableRow>
+          }
+          renderRow={(row, index) => (
+            <TableRow key={row.label}>
+              <TableCell className="text-xs text-muted-foreground">
+                {index + 1}
+              </TableCell>
+              <TableCell className="text-xs font-medium text-foreground">
+                {row.label}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs">
+                {row.feeMixed
+                  ? "Beragam"
+                  : row.fee !== null
+                    ? formatRupiah(row.fee)
+                    : "-"}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs font-semibold">
+                {formatNumber(row.count)}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
+                {formatRupiah(row.totalFee)}
+              </TableCell>
+            </TableRow>
+          )}
+          totalRow={
+            <TotalRow>
+              <TableCell />
+              <TableCell className="text-xs">Total</TableCell>
+              <TableCell />
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(data.speedTotal)}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatRupiah(data.speedTotalFee)}
+              </TableCell>
+            </TotalRow>
+          }
+          renderMobileRow={(row, index) => (
+            <MobileRow
+              key={row.label}
+              index={index}
+              title={row.label}
+              badge={`${formatNumber(row.count)} tiket`}
+            >
+              <MobileField
+                label="Fee per tiket"
+                value={
+                  row.feeMixed
+                    ? "Beragam"
+                    : row.fee !== null
+                      ? formatRupiah(row.fee)
+                      : "-"
+                }
+              />
+              <MobileField
+                label="Total fee"
+                value={formatRupiah(row.totalFee)}
+                strong
+              />
+            </MobileRow>
+          )}
+          mobileTotal={
+            <MobileTotal
+              value={`${formatNumber(data.speedTotal)} tiket · ${formatRupiah(data.speedTotalFee)}`}
+            />
+          }
+        />
+      </TableCard>
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <SimpleBarCard
@@ -551,16 +650,18 @@ function InstalasiSection({ data }) {
 
       <TableCard
         title="Rekap per Sales"
-        description="Jumlah tiket instalasi dan total fee sales berdasarkan sales yang diinput manual pada tiket."
-        badge={`${formatNumber(data.salesTotal)} tiket`}
+        description="Jumlah tiket instalasi, total Mbps, dan total fee sales berdasarkan sales yang diinput manual pada tiket."
+        badge={`${formatNumber(data.salesTotal)} tiket · ${formatNumber(data.salesTotalMbps ?? 0)} Mbps`}
       >
         <PaginatedTable
+          tableClassName="min-w-[600px]"
           rows={data.sales}
           header={
             <TableRow>
               <TableHead className="w-12">No</TableHead>
               <TableHead>Sales</TableHead>
               <TableHead className="whitespace-nowrap text-right">Jumlah</TableHead>
+              <TableHead className="whitespace-nowrap text-right">Total Mbps</TableHead>
               <TableHead className="whitespace-nowrap text-right">Total Fee</TableHead>
             </TableRow>
           }
@@ -574,6 +675,9 @@ function InstalasiSection({ data }) {
                 {formatNumber(row.count)}
               </TableCell>
               <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
+                {formatNumber(row.totalMbps ?? 0)} Mbps
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
                 {formatRupiah(row.totalFee)}
               </TableCell>
             </TableRow>
@@ -585,6 +689,9 @@ function InstalasiSection({ data }) {
               <TableCell className="text-right font-stat text-xs">
                 {formatNumber(data.salesTotal)}
               </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs">
+                {formatNumber(data.salesTotalMbps ?? 0)} Mbps
+              </TableCell>
               <TableCell className="text-right font-stat text-xs">
                 {formatRupiah(data.salesTotalFee)}
               </TableCell>
@@ -594,15 +701,19 @@ function InstalasiSection({ data }) {
             <MobileRow key={row.name} index={index} title={row.name}>
               <MobileField label="Jumlah tiket" value={formatNumber(row.count)} />
               <MobileField
+                label="Total Mbps"
+                value={`${formatNumber(row.totalMbps ?? 0)} Mbps`}
+                strong
+              />
+              <MobileField
                 label="Total fee"
                 value={formatRupiah(row.totalFee)}
-                strong
               />
             </MobileRow>
           )}
           mobileTotal={
             <MobileTotal
-              value={`${formatNumber(data.salesTotal)} tiket · ${formatRupiah(data.salesTotalFee)}`}
+              value={`${formatNumber(data.salesTotal)} tiket · ${formatNumber(data.salesTotalMbps ?? 0)} Mbps · ${formatRupiah(data.salesTotalFee)}`}
             />
           }
         />
@@ -737,6 +848,227 @@ function InstalasiSection({ data }) {
       </div>
 
       <MitraPieChart data={data} />
+
+      <TableCard
+        title="Rekap Mbps per Mitra (Reseller)"
+        description="Total Mbps dari tiket instalasi selesai pada setiap mitra reseller."
+        badge={`${formatNumber(data.mitraTotal.totalMbps ?? 0)} Mbps · ${formatRupiah(data.mitraTotal.totalFee ?? 0)}`}
+      >
+        <PaginatedTable
+          tableClassName="min-w-[640px]"
+          rows={data.mitra}
+          header={
+            <TableRow>
+              <TableHead className="w-12">No</TableHead>
+              <TableHead>Mitra (Reseller)</TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Instalasi Baru
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Total Mbps
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Total Fee
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Pelanggan
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Persentase
+              </TableHead>
+            </TableRow>
+          }
+          renderRow={(row, index) => (
+            <TableRow key={row.id}>
+              <TableCell className="text-xs text-muted-foreground">
+                {index + 1}
+              </TableCell>
+              <TableCell className="text-xs text-foreground">
+                {row.name}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs font-semibold">
+                {formatNumber(row.instalasiBaru)}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
+                {formatNumber(row.totalMbps ?? 0)} Mbps
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
+                {formatRupiah(row.totalFee ?? 0)}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(row.customers)}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {row.percentageLabel}
+              </TableCell>
+            </TableRow>
+          )}
+          totalRow={
+            <TotalRow>
+              <TableCell />
+              <TableCell className="text-xs">Total</TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(data.mitraTotal.instalasiBaru)}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs">
+                {formatNumber(data.mitraTotal.totalMbps ?? 0)} Mbps
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatRupiah(data.mitraTotal.totalFee ?? 0)}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(data.mitraTotal.customers)}
+              </TableCell>
+              <TableCell className="text-right font-stat text-xs">
+                {data.mitraTotal.percentageLabel}
+              </TableCell>
+            </TotalRow>
+          }
+          renderMobileRow={(row, index) => (
+            <MobileRow key={row.id} index={index} title={row.name}>
+              <MobileField
+                label="Total Mbps"
+                value={`${formatNumber(row.totalMbps ?? 0)} Mbps`}
+                strong
+              />
+              <MobileField
+                label="Total fee"
+                value={formatRupiah(row.totalFee ?? 0)}
+              />
+              <MobileField
+                label="Instalasi baru"
+                value={formatNumber(row.instalasiBaru)}
+              />
+              <MobileField
+                label="Pelanggan"
+                value={formatNumber(row.customers)}
+              />
+              <MobileField
+                label="Persentase"
+                value={row.percentageLabel}
+              />
+            </MobileRow>
+          )}
+          mobileTotal={
+            <MobileTotal
+              value={`${formatNumber(data.mitraTotal.totalMbps ?? 0)} Mbps · ${formatRupiah(data.mitraTotal.totalFee ?? 0)} · ${data.mitraTotal.percentageLabel}`}
+            />
+          }
+        />
+      </TableCard>
+
+      <TableCard
+        title="Rekap Tiket Instalasi Baru per Mitra per Paket"
+        description="Jumlah tiket Instalasi Baru selesai pada setiap mitra reseller berdasarkan paket Mbps yang tersedia beserta fee sales."
+        badge={`${formatNumber(packageMatrix.totals.total ?? 0)} tiket · ${formatRupiah(packageMatrix.totals.totalFee ?? 0)}`}
+      >
+        <PaginatedTable
+          tableClassName="min-w-max"
+          rows={packageMatrix.rows}
+          header={
+            <TableRow>
+              <TableHead className="w-12">No</TableHead>
+              <TableHead>Mitra (Reseller)</TableHead>
+              {packageMatrix.columns.map((column) => (
+                <TableHead
+                  key={column.key}
+                  className="whitespace-nowrap text-right"
+                >
+                  {column.name}
+                </TableHead>
+              ))}
+              <TableHead className="whitespace-nowrap text-right">
+                Jumlah
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                Total Fee
+              </TableHead>
+            </TableRow>
+          }
+          renderRow={(row, index) => (
+            <TableRow key={row.id}>
+              <TableCell className="text-xs text-muted-foreground">
+                {index + 1}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-xs text-foreground">
+                {row.name}
+              </TableCell>
+              {packageMatrix.columns.map((column) => (
+                <TableCell
+                  key={`${row.id}-${column.key}`}
+                  className="text-right font-stat text-xs"
+                >
+                  <span className="block">
+                    {formatNumber(row.counts[column.key] || 0)}
+                  </span>
+                  <span className="block text-[10px] font-normal text-muted-foreground">
+                    {formatRupiah(row.fees?.[column.key] || 0)}
+                  </span>
+                </TableCell>
+              ))}
+              <TableCell className="text-right font-stat text-xs font-semibold">
+                {formatNumber(row.total)}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs font-semibold">
+                {formatRupiah(row.totalFee ?? 0)}
+              </TableCell>
+            </TableRow>
+          )}
+          totalRow={
+            <TotalRow>
+              <TableCell />
+              <TableCell className="text-xs">Total</TableCell>
+              {packageMatrix.columns.map((column) => (
+                <TableCell
+                  key={`total-${column.key}`}
+                  className="text-right font-stat text-xs"
+                >
+                  <span className="block">
+                    {formatNumber(packageMatrix.totals.counts[column.key] || 0)}
+                  </span>
+                  <span className="block text-[10px] font-normal text-muted-foreground">
+                    {formatRupiah(packageMatrix.totals.fees?.[column.key] || 0)}
+                  </span>
+                </TableCell>
+              ))}
+              <TableCell className="text-right font-stat text-xs">
+                {formatNumber(packageMatrix.totals.total ?? 0)}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right font-stat text-xs">
+                {formatRupiah(packageMatrix.totals.totalFee ?? 0)}
+              </TableCell>
+            </TotalRow>
+          }
+          renderMobileRow={(row, index) => (
+            <MobileRow
+              key={row.id}
+              index={index}
+              title={row.name}
+              badge={`${formatNumber(row.total)} tiket · ${formatRupiah(row.totalFee ?? 0)}`}
+            >
+              {packageMatrix.columns.length > 0 ? (
+                <MobileBreakdown
+                  items={packageMatrix.columns.map((column) => ({
+                    label: column.name,
+                    value: `${formatNumber(row.counts[column.key] || 0)} · ${formatRupiah(row.fees?.[column.key] || 0)}`,
+                  }))}
+                />
+              ) : null}
+            </MobileRow>
+          )}
+          mobileTotal={
+            <MobileTotal
+              value={`${formatNumber(packageMatrix.totals.total ?? 0)} tiket · ${formatRupiah(packageMatrix.totals.totalFee ?? 0)}`}
+              breakdown={packageMatrix.columns.map((column) => ({
+                label: column.name,
+                value: `${formatNumber(
+                  packageMatrix.totals.counts[column.key] || 0
+                )} · ${formatRupiah(packageMatrix.totals.fees?.[column.key] || 0)}`,
+              }))}
+            />
+          }
+        />
+      </TableCard>
     </div>
   );
 }

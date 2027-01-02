@@ -29,6 +29,7 @@ export const SERVICE_PACKAGE_SEED = [
 ];
 
 const DEFAULT_SALES_FEE_BY_SPEED = new Map([
+  [10, 35000],
   [15, 35000],
   [25, 50000],
   [40, 70000],
